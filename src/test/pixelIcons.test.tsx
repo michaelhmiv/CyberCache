@@ -15,6 +15,11 @@ import React from 'react';
 import { PX_ICONS, PX_ICON_NAMES, PX_ICON_SIZES, PX_ICON_TONE_FILLS } from '@/lib/pixel/icons';
 import { PxIcon } from '@/components/pixelArt/PxIcon';
 import { hasPainting } from '@/lib/pixel/iconPaintings';
+// PR-04: the extended painting atlas registers on import (in the app
+// it arrives with the lazy screens / idle warm-up). This suite asserts
+// the painted rendering for every glyph, so it loads the atlas up
+// front; the assertions below are unchanged.
+import '@/lib/pixel/iconPaintingsExtended';
 
 /** The 52 icons of the redesign v2 sheet, verbatim. */
 const V2_SHEET = [

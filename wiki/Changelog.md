@@ -9,6 +9,7 @@ Per-release notes for CyberCache, newest first. Entries are written by hand in t
 - **Market and Hunter load before you ask** — while you sit on Home and the game is quiet, the Market and Hunter screens' code loads in the background, so the first tap on either tab opens without the download wait. Nothing loads while a claim is running or while you're playing.
 - **Same paintings, smaller pack** — a few hundred of the game's sprites (skill medallions, item and material art, camp pieces) were re-encoded into a tighter format that decodes to the exact same pixels — verified picture-by-picture against the originals, not eyeballed — and the app icon and touch icon were cut to the sizes their slots actually display. The game's download shed about two and a half megabytes; nothing on screen looks any different.
 - **The instruments are in** — the game now measures its own long frames during play, so the next round of speed work aims at measured stalls instead of guesses.
+- **Cold start travels lighter still** — the icon paintings and small sprites used to be packed inside the game's code files themselves, so the phone parsed over a megabyte of pictures before the first screen, whether or not they ever appeared. They ship as picture files now and load only when something actually shows them; the code the game boots with shed about 1.2 megabytes, and nothing on screen looks any different.
 
 ## 2026-11-30 — The chrome minds its manners
 

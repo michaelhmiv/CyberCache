@@ -2,9 +2,14 @@
  * Skill Tree Visual Registry — sigils and visual identity for skill trees.
  *
  * Used by SkillTreeScreen tab headers and DashboardScreen skill summary.
+ * The meta fields (sigil, colors, label, description) are owned by
+ * skillTreeMeta.ts (PR-04 boot import split) and re-shaped here into
+ * the long-standing SkillTreeVisual records; consumers that need only
+ * the meta should import skillTreeMeta.ts directly.
  */
 import { SkillTreeType } from '@/types/game';
 import type { PxIconName } from '@/lib/pixel/icons';
+import { SKILL_TREE_META, getSkillTreeMeta } from './skillTreeMeta';
 
 export interface SkillTreeVisual {
   id: SkillTreeType;
@@ -15,48 +20,33 @@ export interface SkillTreeVisual {
   description: string;
 }
 
+function toVisual(tree: SkillTreeType): SkillTreeVisual {
+  const meta = SKILL_TREE_META[tree];
+  return {
+    id: meta.id,
+    sigil: meta.icon,
+    color: meta.color,
+    accentColor: meta.accentColor,
+    label: meta.label,
+    description: meta.description,
+  };
+}
+
 export const SKILL_TREE_VISUALS: Record<SkillTreeType, SkillTreeVisual> = {
-  [SkillTreeType.Gunslinger]: {
-    id: SkillTreeType.Gunslinger,
-    sigil: 'bullseye',
-    color: '#FF4B5C',
-    accentColor: '#FFEA3A',
-    label: 'Gunslinger',
-    description: 'Weapon damage, crits, and attack speed.',
-  },
-  [SkillTreeType.Demolition]: {
-    id: SkillTreeType.Demolition,
-    sigil: 'diamondIn',
-    color: '#FF9000',
-    accentColor: '#FFEA3A',
-    label: 'Demolition',
-    description: 'Explosives, armor break, and stagger.',
-  },
-  [SkillTreeType.Scavenger]: {
-    id: SkillTreeType.Scavenger,
-    sigil: 'recycle',
-    color: '#7CFC00',
-    accentColor: '#B2FF59',
-    label: 'Scavenger',
-    description: 'Idle, loot, and economy boosts.',
-  },
-  [SkillTreeType.Fixer]: {
-    id: SkillTreeType.Fixer,
-    sigil: 'hammer',
-    color: '#2EC4B6',
-    accentColor: '#FFD166',
-    label: 'Fixer',
-    description: 'Crafting, repair, vehicles, and trade.',
-  },
+  [SkillTreeType.Gunslinger]: toVisual(SkillTreeType.Gunslinger),
+  [SkillTreeType.Demolition]: toVisual(SkillTreeType.Demolition),
+  [SkillTreeType.Scavenger]: toVisual(SkillTreeType.Scavenger),
+  [SkillTreeType.Fixer]: toVisual(SkillTreeType.Fixer),
 };
 
 export function getSkillTreeVisual(tree: SkillTreeType): SkillTreeVisual {
-  return SKILL_TREE_VISUALS[tree] ?? {
-    id: tree,
-    sigil: 'bullseye',
-    color: '#B8B0A8',
-    accentColor: '#34303A',
-    label: String(tree),
-    description: 'Unknown skill tree.',
+  const meta = getSkillTreeMeta(tree);
+  return {
+    id: meta.id,
+    sigil: meta.icon,
+    color: meta.color,
+    accentColor: meta.accentColor,
+    label: meta.label,
+    description: meta.description,
   };
 }

@@ -166,6 +166,17 @@ function App() {
     () => import('./screens/MarketScreen'),
     () => import('./screens/ProfileScreen'),
   ]);
+  // Extended painted-icon atlas (PR-04): the fn-* paintings outside
+  // the shell/HUD core set live in their own chunk, registered on
+  // import. Lazy screens import it themselves so their glyphs are
+  // painted on first render; this warms it during idle for the
+  // shell-level surfaces (onboarding sheets, claim chips) that can
+  // mount before any screen chunk lands. Until it registers, those
+  // glyphs render their stencil — the long-standing fallback for
+  // glyphs without a painting.
+  useIdleWarmOnce(!loading, () => {
+    void import('@/lib/pixel/iconPaintingsExtended');
+  });
   const [subScreen, setSubScreen] = useState<SubScreen>(null);
   const [bossSelectOpen, setBossSelectOpen] = useState(false);
   // Deep-link focus inside the Profile tab: 'skills' lands the player

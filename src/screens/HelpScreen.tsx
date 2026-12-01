@@ -22,6 +22,8 @@
  * Deep links: the host routes 'help' (index) and 'help:<Page>'
  * (straight to that page) here via initialPageId/intentSeq.
  */
+// PR-04: register the extended painted-icon atlas before this screen renders.
+import '@/lib/pixel/iconPaintingsExtended';
 import React from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
