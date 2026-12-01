@@ -292,6 +292,21 @@ export interface EconomyConfigValues {
   standingOrderPrice: number;
   /** Signature Order kill switch (1 = enabled). */
   standingOrderEnabled: number;
+  // Weekly World Boss (0107) — content owner: src/content/worldBoss.ts.
+  /** Scalar on every world boss credit/XP payout. */
+  worldBossRewardScalar: number;
+  /** Attempts per player per UTC day. */
+  worldBossDailyAttemptCap: number;
+  /** Overkill escalation: Tier N+1 HP = round(Tier N HP × this). */
+  worldBossTierScalingFactor: number;
+  /** The 4.5 in the adaptive Tier 1 HP formula. */
+  worldBossTier1HpFactor: number;
+  /** Max communal cache keys per player per week. */
+  worldBossWeeklyKeyCap: number;
+  /** The 8 in max(participants, 8) for the Tier 1 HP formula. */
+  worldBossMinParticipants: number;
+  /** Median-attempt-damage floor when prior-week telemetry is empty. */
+  worldBossColdStartMedianDamage: number;
 }
 
 export type EconomyConfigKey = keyof EconomyConfigValues;
@@ -400,6 +415,13 @@ export const ECONOMY_CONFIG_DEFAULTS: EconomyConfigValues = {
   standingTributeScalar: 1,
   standingOrderPrice: 150000,
   standingOrderEnabled: 1,
+  worldBossRewardScalar: 1,
+  worldBossDailyAttemptCap: 10,
+  worldBossTierScalingFactor: 1.6,
+  worldBossTier1HpFactor: 4.5,
+  worldBossWeeklyKeyCap: 3,
+  worldBossMinParticipants: 8,
+  worldBossColdStartMedianDamage: 40000,
 };
 
 export interface EconomyConfigKeySpec {
@@ -820,6 +842,34 @@ export const ECONOMY_CONFIG_KEYS: Record<EconomyConfigKey, EconomyConfigKeySpec>
   standingOrderEnabled: {
     key: 'standingOrderEnabled', min: 0, max: 1, integer: true,
     defaultOwner: 'src/content/manufacturerStanding.ts STANDING_LEVER_DEFAULTS',
+  },
+  worldBossRewardScalar: {
+    key: 'worldBossRewardScalar', min: 0, max: 3, integer: false,
+    defaultOwner: 'src/content/worldBoss.ts WORLD_BOSS_LEVER_DEFAULTS',
+  },
+  worldBossDailyAttemptCap: {
+    key: 'worldBossDailyAttemptCap', min: 1, max: 100, integer: true,
+    defaultOwner: 'src/content/worldBoss.ts WORLD_BOSS_LEVER_DEFAULTS',
+  },
+  worldBossTierScalingFactor: {
+    key: 'worldBossTierScalingFactor', min: 1.1, max: 3, integer: false,
+    defaultOwner: 'src/content/worldBoss.ts WORLD_BOSS_LEVER_DEFAULTS',
+  },
+  worldBossTier1HpFactor: {
+    key: 'worldBossTier1HpFactor', min: 1, max: 10, integer: false,
+    defaultOwner: 'src/content/worldBoss.ts WORLD_BOSS_LEVER_DEFAULTS',
+  },
+  worldBossWeeklyKeyCap: {
+    key: 'worldBossWeeklyKeyCap', min: 0, max: 10, integer: true,
+    defaultOwner: 'src/content/worldBoss.ts WORLD_BOSS_LEVER_DEFAULTS',
+  },
+  worldBossMinParticipants: {
+    key: 'worldBossMinParticipants', min: 1, max: 100, integer: true,
+    defaultOwner: 'src/content/worldBoss.ts WORLD_BOSS_LEVER_DEFAULTS',
+  },
+  worldBossColdStartMedianDamage: {
+    key: 'worldBossColdStartMedianDamage', min: 1000, max: 1000000, integer: true,
+    defaultOwner: 'src/content/worldBoss.ts WORLD_BOSS_LEVER_DEFAULTS',
   },
 };
 

@@ -150,6 +150,13 @@ export interface EconomyMetricsRow {
   creditsMintedLoginStreak: number;
   cacheFragmentsFromLoginStreak: number;
   cacheKeysFromLoginStreak: number;
+  /** Weekly World Boss meters (migration 0107): settlement credits
+   *  are a real faucet and fold into creditsMintedTotal; attempts
+   *  and tiers cleared count the day's cc_apply_world_boss_attempt
+   *  ledger rows. */
+  creditsMintedWorldBoss: number;
+  worldBossAttempts: number;
+  worldBossTiersCleared: number;
   /** Research meters (migration 0038): enrollments started and
    *  courses completed that day, plus the enrollment fees destroyed
    *  at enroll — the fees are a sink and are included in
@@ -237,6 +244,9 @@ interface PgMetricsRow {
   credits_minted_login_streak?: string;
   cache_fragments_from_login_streak?: string;
   cache_keys_from_login_streak?: number;
+  credits_minted_world_boss?: string;
+  world_boss_attempts?: number;
+  world_boss_tiers_cleared?: string;
   research_enrollments_started?: number;
   research_courses_completed?: number;
   research_credits_destroyed?: number;
@@ -358,6 +368,9 @@ function mapMetricsRow(r: PgMetricsRow): EconomyMetricsRow {
     creditsMintedLoginStreak: Number(r.credits_minted_login_streak ?? 0),
     cacheFragmentsFromLoginStreak: Number(r.cache_fragments_from_login_streak ?? 0),
     cacheKeysFromLoginStreak: Number(r.cache_keys_from_login_streak ?? 0),
+    creditsMintedWorldBoss: Number(r.credits_minted_world_boss ?? 0),
+    worldBossAttempts: Number(r.world_boss_attempts ?? 0),
+    worldBossTiersCleared: Number(r.world_boss_tiers_cleared ?? 0),
     researchEnrollmentsStarted: Number(r.research_enrollments_started ?? 0),
     researchCoursesCompleted: Number(r.research_courses_completed ?? 0),
     researchCreditsDestroyed: Number(r.research_credits_destroyed ?? 0),
@@ -404,6 +417,7 @@ const METRICS_COLUMNS = `
   cache_keys_from_leaderboards,
   credits_minted_login_streak, cache_fragments_from_login_streak,
   cache_keys_from_login_streak,
+  credits_minted_world_boss, world_boss_attempts, world_boss_tiers_cleared,
   research_enrollments_started, research_courses_completed,
   research_credits_destroyed,
   standing_points_awarded, standing_items_destroyed,

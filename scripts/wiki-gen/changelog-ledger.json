@@ -6,12 +6,24 @@
       "date": "2026-12-01",
       "merges": [
         {
+          "number": 557,
+          "title": "fix(chef): enforce strict roaming token bucket and post-settle bank cap"
+        },
+        {
+          "number": 557,
+          "title": "fix(roaming): enforce server-owned roaming authority and survival state"
+        },
+        {
           "number": 653,
           "title": "perf: LoAF long-frame probe + CI chunk/LoAF measurement (MWG PR A)"
         },
         {
           "number": 654,
           "title": "Perf (MWG PR B): self-host the brand fonts — kill the Google Fonts @import chain"
+        },
+        {
+          "number": 655,
+          "title": "perf(sprites): lossless WebP pipeline — payload 38,206,153 → 36,504,402 B (MWG PR D)"
         },
         {
           "number": 656,
