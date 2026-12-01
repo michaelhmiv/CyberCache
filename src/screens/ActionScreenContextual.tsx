@@ -769,11 +769,14 @@ export const ActionScreenContextual: React.FC<{
   // first-class doors, it does not remove the sheet's.
   const railActiveStop: HomeModeRailStop | null =
     isRoaming ? 'roam'
-    : (isBossPrep || isBossFight || isBossResolved || showWorldBoss) ? 'boss'
+    : (isBossPrep || isBossFight || isBossResolved) ? 'boss'
     : (currentKind === 'endless_run' || showEndless) ? 'endless'
     : (currentKind === 'extraction' || showExtraction) ? 'extract'
     : (currentKind === 'crafting' || currentKind === 'workshop_service' || showCraftBench) ? 'craft'
     : null;
+  // The World Boss view (PR-09) lights the same Boss stop — it is
+  // a segment of the Boss workspace, not a sixth rail stop.
+  const railStop: HomeModeRailStop | null = showWorldBoss ? 'boss' : railActiveStop;
 
   const handleRailSelect = useCallback((stop: HomeModeRailStop) => {
     switch (stop) {
@@ -893,7 +896,7 @@ export const ActionScreenContextual: React.FC<{
           and the Switch Action sheet below keeps every path it
           had, Salvage included. */}
       <div className="relative">
-        <HomeModeRail activeStop={railActiveStop} onSelect={handleRailSelect} />
+        <HomeModeRail activeStop={railStop} onSelect={handleRailSelect} />
       </div>
 
       {/* 2. Stage + hero rundown — the rundown attaches to the
@@ -1008,6 +1011,7 @@ export const ActionScreenContextual: React.FC<{
               role="tab"
               aria-selected="true"
               data-testid="boss-segment-regional"
+              onClick={() => setShowWorldBoss(false)}
               className="min-h-[44px] border-2 border-amber bg-amber/10 px-2 py-2 text-xs font-black uppercase tracking-wider text-amber"
             >
               Regional Bosses
