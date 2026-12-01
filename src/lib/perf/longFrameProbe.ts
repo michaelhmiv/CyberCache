@@ -381,7 +381,8 @@ export function detectLongFrameProbeMode(supportedEntryTypes: readonly string[])
 
 function defaultSupportedEntryTypes(): readonly string[] {
   try {
-    const po = (globalThis as { PerformanceObserver?: { supportedEntryTypes?: string[] } }).PerformanceObserver;
+    const po = (globalThis as unknown as { PerformanceObserver?: { supportedEntryTypes?: readonly string[] } })
+      .PerformanceObserver;
     return po?.supportedEntryTypes ?? [];
   } catch {
     return [];
