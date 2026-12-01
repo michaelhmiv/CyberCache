@@ -31,7 +31,7 @@
  * prompt, behind its value moment and session-scoped answer.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PxIcon } from '@/components/pixelArt/PxIcon';
 import { motion, useReducedMotion } from 'framer-motion';
 import { X, Clock } from 'lucide-react';
@@ -39,9 +39,10 @@ import { PixelWalletIcon } from '@/components/pixelArt/PixelWalletIcon';
 import { MaterialBadge } from '@/components/common/MaterialBadge';
 import { getVisualAsset } from '@/constants/visualAssets';
 import { getCraftRecipe } from '@/content/crafting';
-import { useOfflineRecapStore } from '@/store/slices/offlineRecapSlice';
+import { recapAwayDurationMs, useOfflineRecapStore } from '@/store/slices/offlineRecapSlice';
 import { RARITY_RANK, lootCelebrationForRarity, lootRiseBudgetMs } from '@/lib/pixel/lootMoment';
 import { celebrationEntranceProps } from '@/lib/animation/uiMotion';
+import { trackReturnSummaryViewed } from '@/lib/analytics/analytics';
 import type { GearItem } from '@/types/items';
 import { PushPrimerRow } from './PushPrimer';
 
@@ -183,6 +184,27 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
   const [claimFailed, setClaimFailed] = useState(false);
   const reduceMotion = useReducedMotion();
   const cardEntrance = celebrationEntranceProps(reduceMotion);
+
+  useEffect(() => {
+    if (!lastSettlement) return;
+    const awayMs = recapAwayDurationMs(lastSettlement);
+    const awayMinutes =
+      typeof awayMs === 'number' && Number.isFinite(awayMs)
+        ? Math.max(0, Math.round(awayMs / 60_000))
+        : 0;
+    const isRoaming = !('crafting' in lastSettlement) && !('extraction' in lastSettlement);
+    const hadHold = isRoaming && lastSettlement.held === true;
+    const capHit = isRoaming ? Boolean(lastSettlement.capReached) : false;
+    const dedupeKey = 'crafting' in lastSettlement
+      ? `craft:${lastSettlement.crafting.advancedMs}:${lastSettlement.crafting.jobsCompleted}:${lastSettlement.crafting.xpAwarded}`
+      : 'extraction' in lastSettlement
+        ? `extract:${lastSettlement.extraction.advancedMs}:${lastSettlement.extraction.passesCompleted}:${lastSettlement.extraction.xpAwarded}`
+        : `roam:${lastSettlement.startTick}:${lastSettlement.endTick}:${lastSettlement.elapsedMs}`;
+    trackReturnSummaryViewed(
+      { away_minutes: awayMinutes, had_hold: hadHold, cap_hit: capHit },
+      dedupeKey,
+    );
+  }, [lastSettlement]);
 
   if (!lastSettlement) return null;
 
