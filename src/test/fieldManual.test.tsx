@@ -62,11 +62,16 @@ describe('Field Manual (HelpScreen)', () => {
     // [[Endless Mode|Chaos Chamber]]) and +1 Bosses (the
     // prep-bar note cross-references
     // [[Endless Mode|Chaos Chamber]]).
+    // The World Boss page (0107, #223) moves the census
+    // 337 -> 342: the new page's own outbound links
+    // ([[Bosses]], [[Collections]], [[Leaderboards and
+    // Streaks|weekly leaderboards]]) plus inbound links from
+    // the Changelog bullet and the Economy faucet list.
     // Bump the pin in
     // the same change as any wiki edit that moves the census.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(337);
-    await waitFor(() => expect(screen.getByText('337')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(342);
+    await waitFor(() => expect(screen.getByText('342')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {
