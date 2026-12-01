@@ -522,7 +522,7 @@ describe('roaming server authority (R01, #557, migration 0106)', () => {
     expect(Number(survival.currentHp)).toBeLessThanOrEqual(canonicalMaxHp);
   });
 
-  it('7. migration 0106 SQL enforces active_actions, atomic wall-clock pacing, revokes, and cc_resurrect reset', () => {
+  it('7. migration 0106 SQL enforces active_actions, strict atomic wall-clock pacing, revokes, and cc_resurrect reset', () => {
     const sql = readFileSync(
       resolve(process.cwd(), 'db/migrations/0106_roaming_authority_r01.sql'),
       'utf8',
@@ -537,9 +537,188 @@ describe('roaming server authority (R01, #557, migration 0106)', () => {
     expect(sql).toContain('roaming_area_mismatch');
     expect(sql).toContain('claim_rate_limited');
     expect(sql).toContain('greatest(p.last_roaming_claim_at, p.last_roaming_settled_at)');
+    expect(sql).toContain('base_banked_ticks := least(coalesce(p.roaming_claim_banked_ticks, 4::numeric), 2::numeric)');
+    expect(sql).toContain('if claimed_ticks > available_ticks then');
+    expect(sql).not.toContain('ceil(available_ticks + 2');
     expect(sql).toContain('revoke execute on function public.cc_apply_chef_rewards(');
     expect(sql).toContain(') from public;');
     expect(sql).toContain('create or replace function public.cc_resurrect(');
     expect(sql).toContain('roaming_survival_state = null');
+  });
+
+  it('8. blocks zero-dt small-tick (ticks <= 2) and 1ms ticks=3 bursts once initial bank is drained', async () => {
+    let clockMs = 1_700_000_000_000;
+    const now = () => new Date(clockMs);
+    const store = new InMemoryChefGameplayStore(now);
+    store.seedProfile({ id: PLAYER_A, player_level: 10, credits: 0 });
+    store.seedActiveAction({
+      user_id: PLAYER_A,
+      active_action: 'roaming_loot',
+      target_id: SAFE_AREA.id,
+    });
+    const base = await makeStandaloneClaimServer(store, {
+      enforceWallClockPacing: true,
+      now,
+    });
+    const tokenA = issueAccessToken(SECRET, PLAYER_A, false);
+
+    // Bootstrap claim initializes bank to 4.
+    const c0 = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 2, tickCount: 2 },
+      tokenA,
+    );
+    expect(c0.status).toBe(200);
+    expect(store.profiles.get(PLAYER_A)!.roaming_claim_banked_ticks).toBe(4);
+
+    // Drain the 4-tick bank at dt = 0ms (2 + 2 = 4).
+    const c1 = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 2, tickCount: 4 },
+      tokenA,
+    );
+    expect(c1.status).toBe(200);
+    expect(store.profiles.get(PLAYER_A)!.roaming_claim_banked_ticks).toBe(2);
+
+    const c2 = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 2, tickCount: 6 },
+      tokenA,
+    );
+    expect(c2.status).toBe(200);
+    expect(store.profiles.get(PLAYER_A)!.roaming_claim_banked_ticks).toBe(0);
+
+    const creditsBeforeSpam = store.profiles.get(PLAYER_A)!.credits;
+    const xpBeforeSpam = store.profiles.get(PLAYER_A)!.player_xp;
+    const ledgerBeforeSpam = store.ledger.size;
+
+    // Subsequent ticks: 2 and ticks: 1 claims at dt = 0ms must return 429 and pay 0.
+    const spamTwo = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 2, tickCount: 8 },
+      tokenA,
+    );
+    expect(spamTwo.status).toBe(429);
+    expect(spamTwo.json.error).toBe('claim_rate_limited');
+
+    const spamOne = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 1, tickCount: 7 },
+      tokenA,
+    );
+    expect(spamOne.status).toBe(429);
+    expect(spamOne.json.error).toBe('claim_rate_limited');
+
+    // Even at dt = 1ms, ticks: 3 and ticks: 1 must still return 429 and pay 0.
+    clockMs += 1;
+    const spamThreeAt1ms = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 3, tickCount: 9 },
+      tokenA,
+    );
+    expect(spamThreeAt1ms.status).toBe(429);
+    expect(spamThreeAt1ms.json.error).toBe('claim_rate_limited');
+
+    expect(store.profiles.get(PLAYER_A)!.credits).toBe(creditsBeforeSpam);
+    expect(store.profiles.get(PLAYER_A)!.player_xp).toBe(xpBeforeSpam);
+    expect(store.profiles.get(PLAYER_A)!.last_claimed_tick).toBe(6);
+    expect(store.ledger.size).toBe(ledgerBeforeSpam);
+
+    // Waiting a full 3s cadence allows 1 tick again.
+    clockMs += 3_000;
+    const afterCadence = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 1, tickCount: 7 },
+      tokenA,
+    );
+    expect(afterCadence.status).toBe(200);
+    expect(store.profiles.get(PLAYER_A)!.last_claimed_tick).toBe(7);
+  });
+
+  it('9. caps stale accumulated banked ticks after offline settlement to block post-settle 20-tick burst', async () => {
+    let clockMs = 1_700_000_000_000;
+    const now = () => new Date(clockMs);
+    const store = new InMemoryChefGameplayStore(now);
+    store.seedProfile({ id: PLAYER_A, player_level: 10, credits: 0 });
+    store.seedActiveAction({
+      user_id: PLAYER_A,
+      active_action: 'roaming_loot',
+      target_id: SAFE_AREA.id,
+      started_at: new Date(clockMs).toISOString(),
+      last_heartbeat_at: new Date(clockMs).toISOString(),
+    });
+    const { base, tokenA } = await makeFullServer(store, {
+      enforceWallClockPacing: true,
+      now,
+    });
+
+    // Step 1: Initial foreground claim -> banked = 4.
+    const c1 = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 1, tickCount: 1 },
+      tokenA,
+    );
+    expect(c1.status).toBe(200);
+    expect(store.profiles.get(PLAYER_A)!.roaming_claim_banked_ticks).toBe(4);
+
+    // Step 2: Advance clock 60s+ (20 ticks) and claim 1 tick -> accumulates 23 banked ticks.
+    clockMs += 60_000;
+    const c2 = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 1, tickCount: 2 },
+      tokenA,
+    );
+    expect(c2.status).toBe(200);
+    expect(store.profiles.get(PLAYER_A)!.roaming_claim_banked_ticks).toBeGreaterThanOrEqual(20);
+
+    // Step 3: Go offline for 2 minutes and run POST /api/settle-offline.
+    clockMs += 120_000;
+    const settle = await post(
+      base,
+      '/api/settle-offline',
+      { playerId: PLAYER_A, settlementNonce: 'settle:r01-stale-bank-1' },
+      tokenA,
+    );
+    expect(settle.status).toBe(200);
+    expect(settle.json.settled).toBe(true);
+
+    const settledTick = store.profiles.get(PLAYER_A)!.last_claimed_tick;
+    const creditsAfterSettle = store.profiles.get(PLAYER_A)!.credits;
+    const xpAfterSettle = store.profiles.get(PLAYER_A)!.player_xp;
+    const ledgerAfterSettle = store.ledger.size;
+
+    // Step 4: Immediate (dt = 0ms) 20-tick foreground claim must be rejected with 429 and pay 0.
+    const burst = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 20, tickCount: settledTick + 20 },
+      tokenA,
+    );
+    expect(burst.status).toBe(429);
+    expect(burst.json.error).toBe('claim_rate_limited');
+    expect(store.profiles.get(PLAYER_A)!.credits).toBe(creditsAfterSettle);
+    expect(store.profiles.get(PLAYER_A)!.player_xp).toBe(xpAfterSettle);
+    expect(store.profiles.get(PLAYER_A)!.last_claimed_tick).toBe(settledTick);
+    expect(store.ledger.size).toBe(ledgerAfterSettle);
+
+    // Step 5: A legitimate 1-tick claim still succeeds after settlement.
+    clockMs += 3_000;
+    const legit = await post(
+      base,
+      '/api/claim',
+      { areaId: SAFE_AREA.id, ticks: 1, tickCount: settledTick + 1 },
+      tokenA,
+    );
+    expect(legit.status).toBe(200);
+    expect(store.profiles.get(PLAYER_A)!.last_claimed_tick).toBe(settledTick + 1);
   });
 });

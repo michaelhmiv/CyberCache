@@ -3140,11 +3140,16 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
       const refMs = Math.max(claimAtMs, settledAtMs);
       if (Number.isFinite(refMs)) {
         const elapsedTicks = Math.max(0, (nowTs.getTime() - refMs) / 3000);
-        const available = Math.min(25, (p.roaming_claim_banked_ticks ?? 4) + elapsedTicks);
-        if (claimedTicks > Math.ceil(available + 2)) {
+        const settledAfterLastClaim =
+          Number.isFinite(settledAtMs) && (!Number.isFinite(claimAtMs) || settledAtMs > claimAtMs);
+        const baseBankedTicks = settledAfterLastClaim
+          ? Math.min(p.roaming_claim_banked_ticks ?? 4, 2)
+          : (p.roaming_claim_banked_ticks ?? 4);
+        const availableTicks = Math.min(25, baseBankedTicks + elapsedTicks);
+        if (claimedTicks > availableTicks) {
           throw new GameplayStoreError('claim_rate_limited: Claim arrived faster than tick cadence allows');
         }
-        nextBankedTicks = Math.max(0, available - claimedTicks);
+        nextBankedTicks = Math.max(0, availableTicks - claimedTicks);
       } else {
         nextBankedTicks = 4;
       }

@@ -72,6 +72,7 @@ declare
   claimed_ticks integer;
   claim_ref_ts timestamptz;
   elapsed_ticks numeric;
+  base_banked_ticks numeric;
   available_ticks numeric;
   next_banked_ticks numeric;
 begin
@@ -113,8 +114,14 @@ begin
     claim_ref_ts := greatest(p.last_roaming_claim_at, p.last_roaming_settled_at);
     if claim_ref_ts is not null then
       elapsed_ticks := greatest(0::numeric, extract(epoch from (now_ts - claim_ref_ts))::numeric / 3.0);
-      available_ticks := least(25::numeric, coalesce(p.roaming_claim_banked_ticks, 4::numeric) + elapsed_ticks);
-      if claimed_ticks > ceil(available_ticks + 2::numeric) then
+      if p.last_roaming_settled_at is not null
+         and (p.last_roaming_claim_at is null or p.last_roaming_settled_at > p.last_roaming_claim_at) then
+        base_banked_ticks := least(coalesce(p.roaming_claim_banked_ticks, 4::numeric), 2::numeric);
+      else
+        base_banked_ticks := coalesce(p.roaming_claim_banked_ticks, 4::numeric);
+      end if;
+      available_ticks := least(25::numeric, base_banked_ticks + elapsed_ticks);
+      if claimed_ticks > available_ticks then
         raise exception 'claim_rate_limited: Claim arrived faster than tick cadence allows'
           using errcode = 'P0001';
       end if;
