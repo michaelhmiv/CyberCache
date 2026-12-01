@@ -59,6 +59,24 @@ const hangingFetch = vi.fn(
     }),
 );
 
+/**
+ * AbortSignal.timeout runs on the platform's own clock, which
+ * vitest's fake timers do not drive (session.ts's refresh adopted
+ * the primitive in the MWG batch, replacing the hand-rolled
+ * AbortController + setTimeout the fake clock used to fire). For
+ * the fake-timer tests below, stand the primitive in with the
+ * equivalent AbortController + setTimeout construction so
+ * advancing the fake clock aborts on schedule — the contract
+ * under test (the refresh is bounded by API_REQUEST_TIMEOUT_MS)
+ * is unchanged.
+ */
+const stubAbortSignalTimeout = () =>
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), ms);
+    return controller.signal;
+  });
+
 const jsonResponse = (status: number, body: unknown) => ({
   ok: status >= 200 && status < 300,
   status,
@@ -82,6 +100,7 @@ beforeEach(() => {
 afterEach(() => {
   stopRuntimeStorePersistence();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -105,6 +124,7 @@ describe('transport timeout (http.ts)', () => {
 
   it('a 401 whose refresh never answers still surfaces the original 401 (refresh is bounded too)', async () => {
     vi.useFakeTimers();
+    stubAbortSignalTimeout();
     await setSession(sessionBody());
     vi.stubGlobal(
       'fetch',
@@ -130,6 +150,7 @@ describe('transport timeout (http.ts)', () => {
 
   it('refreshSession resolves null (session kept) when the refresh response never arrives', async () => {
     vi.useFakeTimers();
+    stubAbortSignalTimeout();
     await setSession(sessionBody());
     vi.stubGlobal('fetch', hangingFetch);
     const pending = refreshSession();
