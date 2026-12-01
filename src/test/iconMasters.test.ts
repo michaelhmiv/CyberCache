@@ -161,6 +161,9 @@ describe('INT-9 painted icon masters', () => {
 //    painting (stencil residue), and uncalled glyphs were not built.
 import { FN_FIXED_GLYPHS, FN_RAIL_COLORS, FN_VARIANT_COLORS } from '@/lib/pixel/iconPaintingsData';
 import { bakedColorsFor, colorFromClassName, hasPainting, normalizeIconColor, paintedIconFor } from '@/lib/pixel/iconPaintings';
+// PR-04: load the extended painting atlas up front (in the app it
+// arrives with the lazy screens / idle warm-up); assertions unchanged.
+import '@/lib/pixel/iconPaintingsExtended';
 
 function paletteMean(file: string): [number, number, number] {
   const buf = readFileSync(resolve(ICONS_DIR, file));

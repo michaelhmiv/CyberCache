@@ -11,6 +11,10 @@ Per-release notes for CyberCache, newest first. Entries are written by hand in t
 - **The instruments are in** — the game now measures its own long frames during play, so the next round of speed work aims at measured stalls instead of guesses.
 - **A World Boss wakes up** — the server now runs a weekly communal damage race: one shared health pool on a monthly-rotating chassis with two seeded weekly modifiers, infinite Overkill tiers when the pool breaks, and an automatic 60/40 personal/communal payout when the week closes. The full rules live on the [[World Boss]] page; the fighting surface arrives in a follow-up.
 
+## 2026-12-02 — Under the hood, continued
+
+- **Cold start travels lighter still** — the icon paintings and small sprites used to be packed inside the game's code files themselves, so the phone parsed over a megabyte of pictures before the first screen, whether or not they ever appeared. They ship as picture files now and load only when something actually shows them; the code the game boots with shed about 1.2 megabytes, and nothing on screen looks any different.
+
 ## 2026-11-30 — The chrome minds its manners
 
 - **Sheets answer to the keyboard now** — every picker and sheet closes with **Esc**, the way desktop players expect; while a sheet is open, Tab stays inside it instead of wandering the page behind, closing hands focus back to whatever opened it, and the page behind no longer scrolls along while you work a sheet's own list — a flick at the end of a list stops at the end of the list.
