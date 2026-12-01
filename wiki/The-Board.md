@@ -39,9 +39,11 @@ Directly under the resource bar sit the progress display, two action buttons, an
 Under the claim chips sits the **announcement line** — at most one announcement at a time, for earnings that happened somewhere else:
 
 - **Sold** — a listing of yours sold on the player market. The chip names the item and shows the credits you actually received (the price minus the sale fee, plus any proceeds bonus) — the same amount that just pulsed green in the resource bar. Tapping it opens your trade record (Market → Sell → History). If several listings sold, they gather into one chip with the total. Opening your trade history yourself clears the announcement too.
+- **Deep Delve < ×0.80** — a warning, not an earning: your live Deep Delve's gear factor has slipped below ×0.80, so the delve is paying as Surface. The chip prints the factor itself; tapping it takes you to the extraction rundown, which carries the same warning and, while the delve is paused, its Resume. Tapping also acknowledges that factor — the warning returns only if the factor slides further, and clears itself the moment the delve recovers.
+- **Dispatch ready** — a dispatch crew returned while you were elsewhere, its payout waiting on your recall. Tapping it opens Dispatch. Several returned crews gather into one chip with the count.
 - **Bench ready** — a Workshop job finished while you were elsewhere. Tapping it opens the Workshop. If you are already looking at the Workshop when a job finishes, there is no announcement — you can see it happen.
 
-Announcements stay until you tap them. Sale proceeds announce first when both are waiting.
+Announcements stay until you tap them. When several are waiting they present in one order: sale proceeds first, then the Deep Delve warning, then dispatch-ready, then bench-ready.
 
 Claimable state is designed to be glanceable: if something is waiting for you, the top bar says so before you scroll anywhere.
 
@@ -122,7 +124,7 @@ That is the whole deck. The doors that used to stack here moved to their canonic
 
 Your hunter keeps working while you're gone, up to your offline cap (see [[Progression]]). When you return, the window is computed and the earnings are **held** — nothing is paid until you claim it. The **offline button** in the top bar shows the true held amount, and tapping it opens the **Return Sheet**.
 
-The Return Sheet presents the absence in the loot language: a **totals row** with the headline earnings, the absence's **best drop as a poster card**, the itemised rewards below, and one **Claim** button — the tap that actually pays: credits, XP, keys, materials, and items land at that moment, exactly once. The primer about **notifications** rides the sheet's footer — a single row inside the recap is the one place the app will ever offer to turn push notifications on, at the moment you can see exactly what a notification would have told you. The level sheet itself holds level specifics only.
+The Return Sheet presents the absence in the loot language: a **totals row** with the headline earnings, the absence's **best drop as a poster card**, the itemised rewards below, and one **Claim** button — the tap that actually pays: credits, XP, keys, materials, and items land at that moment, exactly once. The totals row also prints what the away window **burned** — a **Consumables** count, with each burned consumable itemised below (your belt kept you alive out there; the sheet shows the cost). And when the absence ran into your offline cap while Research can still raise that cap, the sheet says so and carries the remedy on the same line: **Cap hit at Nh — Research raises it to 12h**, one tap to Hunter → Research. The primer about **notifications** rides the sheet's footer — a single row inside the recap is the one place the app will ever offer to turn push notifications on, at the moment you can see exactly what a notification would have told you. The level sheet itself holds level specifics only.
 
 One exception: if you were away **less than five minutes**, the recap never presents itself. The settlement still lands in full — it simply stays tucked behind the offline button for you to claim and read if you want it, instead of interrupting a quick check-in.
 

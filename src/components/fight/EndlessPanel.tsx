@@ -23,6 +23,7 @@ import type { ActionSkillStateView } from '@/content/actionSkills';
 import type { SkillTreeType } from '@/types/game';
 import { ActionSkillCard } from './ActionSkillCard';
 import { PrepActionBar } from './PrepActionBar';
+import { PresetSwitcher } from '@/components/action/PresetSwitcher';
 import { QuickBuyPlus } from '@/components/quickbuy/QuickBuyPlus';
 import { endlessDepthBand, endlessEncounterForDepth } from '../../content/endless';
 import { cacheRankBonuses } from '@/content/cacheRank';
@@ -688,6 +689,14 @@ export const EndlessPanel: React.FC<{ onLeave: () => void }> = ({ onLeave }) => 
               Entry fee escalated ×{intel.entry.feeMultiplier} — {intel.entry.runsStartedToday} {intel.entry.runsStartedToday === 1 ? 'run' : 'runs'} started today. Resets at 00:00 UTC.
             </div>
           )}
+
+          {/* One-tap build switching at the point of decision
+              (PR-07): the shipped PresetSwitcher strip rides
+              directly above the prep bar — swap Roam / Boss /
+              Deep Delve builds without leaving prep. */}
+          <div data-testid="endless-prep-presets">
+            <PresetSwitcher />
+          </div>
 
           {/* The prep action bar (first-screen fix R2): the entry
               decision pinned at the fold as the prep fragment's last

@@ -28,6 +28,7 @@ const REPAIR_SORT_OPTIONS: ServiceBoardSortOption[] = [
 ];
 import { ServiceBoardControls, type ServiceBoardSortOption } from '@/components/market/ServiceBoardControls';
 import { MarketSupplyDoor, VendorSupplyDoor } from '@/components/market/SupplyDoors';
+import { BoardCallout } from '@/components/common/BoardCallout';
 import { RepairBayScene } from '@/components/pixelArt/ActionScenes';
 import { QuickBuyPlus } from '@/components/quickbuy/QuickBuyPlus';
 
@@ -272,6 +273,7 @@ export const RepairBoard: React.FC<{
 
   return (
     <div className="space-y-3" data-testid="repair-board">
+      <BoardCallout board="repair" />
       <div className="border border-border bg-surface/95 p-2.5 space-y-1.5">
         {/* Compressed header (drift-fix F3, mock m43): the title
             and Refresh share one row and the explainer runs the

@@ -29,6 +29,13 @@
  * lives inside each variant body below — it moved WITH the recap
  * and remains the only surface that can surface a permission
  * prompt, behind its value moment and session-scoped answer.
+ *
+ * PR-07 enrichment (roaming variant): the Totals Row also prints
+ * the consumables the away window burned (the settle/claim
+ * responses' consumedConsumables — the burn is never invisible),
+ * and a cap-hit settlement whose binding cap sits below the
+ * Research horizon carries its remedy as a one-tap row to
+ * Hunter → Research (every "no" carries its remedy).
  */
 
 import React, { useEffect, useState } from 'react';
@@ -40,11 +47,35 @@ import { MaterialBadge } from '@/components/common/MaterialBadge';
 import { getVisualAsset } from '@/constants/visualAssets';
 import { getCraftRecipe } from '@/content/crafting';
 import { recapAwayDurationMs, useOfflineRecapStore } from '@/store/slices/offlineRecapSlice';
+import { earnedOfflineCapHours, RESEARCH_OFFLINE_CAP_HOURS_TOTAL } from '@/content/offlineCap';
+import { CONSUMABLES } from '@/constants/consumables';
 import { RARITY_RANK, lootCelebrationForRarity, lootRiseBudgetMs } from '@/lib/pixel/lootMoment';
 import { celebrationEntranceProps } from '@/lib/animation/uiMotion';
 import { trackReturnSummaryViewed } from '@/lib/analytics/analytics';
 import type { GearItem } from '@/types/items';
 import { PushPrimerRow } from './PushPrimer';
+
+/** The most offline cap Research alone can earn (base + every
+ *  Logistics & Markets grant) — the remedy row's horizon. */
+export const MAX_RESEARCH_CAP_HOURS = earnedOfflineCapHours(RESEARCH_OFFLINE_CAP_HOURS_TOTAL);
+
+/**
+ * The cap-hit remedy (PR-07): the settlement hit the offline
+ * cap AND the cap that bound it sits below what Research can
+ * still earn — so the "no" (earnings stopped at the cap)
+ * carries its remedy (Hunter → Research raises the cap).
+ * At or above the Research horizon there is nothing Research
+ * left to sell, and no remedy row prints.
+ */
+export function offlineCapRemedyApplies(capReached: boolean, capHours: number): boolean {
+  return capReached && capHours > 0 && capHours < MAX_RESEARCH_CAP_HOURS;
+}
+
+/** Total consumables burned across a settlement's consumed map. */
+export function consumablesUsedTotal(consumed: Record<string, number> | undefined): number {
+  if (!consumed) return 0;
+  return Object.values(consumed).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
+}
 
 function formatNumber(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -178,7 +209,14 @@ function BestDropPoster({ items }: { items: GearItem[] }) {
   );
 }
 
-export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
+export function OfflineRecapCard({
+  onDone,
+  onNavigate,
+}: {
+  onDone?: () => void;
+  /** App navigation for the cap remedy's door (Hunter → Research). */
+  onNavigate?: (screen: string) => void;
+}) {
   const { lastSettlement, dismiss } = useOfflineRecapStore();
   const [claiming, setClaiming] = useState(false);
   const [claimFailed, setClaimFailed] = useState(false);
@@ -402,6 +440,8 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
   }
 
   const s = lastSettlement;
+  const consumablesUsed = consumablesUsedTotal(s.consumedConsumables);
+  const capRemedy = offlineCapRemedyApplies(s.capReached, s.capHours);
   const hasRewards =
     s.rewards.creditsAwarded > 0 ||
     s.rewards.scrapAwarded > 0 ||
@@ -410,6 +450,7 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
     Object.keys(s.rewards.materials).length > 0 ||
     Object.keys(s.rewards.essences).length > 0 ||
     (s.autoSalvage != null && s.autoSalvage.salvaged_count > 0) ||
+    consumablesUsed > 0 ||
     s.items.length > 0;
   // Hold-and-claim (0083): a HELD recap's amounts are waiting, not
   // banked — claimable when anything in it would actually pay
@@ -484,6 +525,20 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
               : 'Held by the Chef — nothing payable in this stretch.'}
           </p>
         )}
+        {capRemedy && (
+          <button
+            type="button"
+            data-testid="return-cap-remedy"
+            onClick={() => onNavigate?.('research')}
+            className="flex w-full items-center justify-between gap-2 pt-1 text-left"
+            aria-label={`Offline cap hit at ${s.capHours} hours. Research raises the cap to ${MAX_RESEARCH_CAP_HOURS} hours. Opens Hunter, Research.`}
+          >
+            <span className="text-xs font-bold text-amber">
+              Cap hit at {s.capHours}h — Research raises it to {MAX_RESEARCH_CAP_HOURS}h
+            </span>
+            <PxIcon name="chevR" size={14} />
+          </button>
+        )}
       </div>
 
       {/* Totals row + best-drop poster (the Return Sheet form) */}
@@ -500,6 +555,9 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
             : []),
           ...(s.rewards.cacheKeysAwarded > 0
             ? [{ label: 'Cache Keys', value: `+${s.rewards.cacheKeysAwarded}` }]
+            : []),
+          ...(consumablesUsed > 0
+            ? [{ label: 'Consumables', value: String(consumablesUsed) }]
             : []),
         ]}
       />
@@ -540,6 +598,17 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
               accent="text-cyan-400"
             />
           )}
+          {Object.entries(s.consumedConsumables ?? {})
+            .filter(([, count]) => count > 0)
+            .map(([id, count]) => (
+              <RewardRow
+                key={`con-${id}`}
+                icon={<PixelWalletIcon id="loot" size={17} />}
+                label={`${CONSUMABLES[id]?.name ?? id} used`}
+                value={`×${count}`}
+                accent="text-zinc-300"
+              />
+            ))}
           {s.standing && s.standing.points > 0 && (
             <RewardRow
               icon={<PixelWalletIcon id="masteryPoint" size={17} />}

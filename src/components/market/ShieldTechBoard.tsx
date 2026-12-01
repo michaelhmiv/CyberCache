@@ -21,6 +21,7 @@ import type { GearItem, Shield } from '@/types/items';
 import type { Rarity } from '@/types/game';
 import { ShieldTechBayScene } from '@/components/pixelArt/ActionScenes';
 import { QuickBuyPlus } from '@/components/quickbuy/QuickBuyPlus';
+import { BoardCallout } from '@/components/common/BoardCallout';
 
 /**
  * Shield-Tech Services board (migration 0044).
@@ -293,6 +294,7 @@ export const ShieldTechBoard: React.FC<{
 
   return (
     <div className="space-y-3" data-testid="shieldtech-board">
+      <BoardCallout board="shield-tech" />
       <div className="border border-border bg-surface/95 p-2.5 space-y-1.5">
         {/* Compressed header (drift-fix F3, mock m43): title and
             Refresh share one row; the explainer runs full width in
