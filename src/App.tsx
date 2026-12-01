@@ -120,10 +120,12 @@ function App() {
   const { user, account, loading, authError, bootstrapError, retryBootstrap, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState<TabId>('home');
   // Keep-alive (tab-switch latency, 2026-11-12): a tab's screen
-  // mounts on FIRST visit and then stays mounted, hidden with
-  // display:none — switching tabs never unmounts/remounts a screen
-  // again (the Pixi stage init, the market fetches, and each pane's
-  // scroll position all survive a switch).
+  // mounts on FIRST visit and then stays mounted — switching tabs
+  // never unmounts/remounts a screen again (the Pixi stage init,
+  // the market fetches, and each pane's scroll position all survive
+  // a switch). Hidden panes use content-visibility:hidden since
+  // MWG perf PR C (see ScreenWrapper); display:none survives only
+  // as the no-support fallback and for the sub-screen takeover.
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<TabId>>(() => new Set<TabId>(['home']));
   // Every tab activation goes through here so the visited set (the
   // keep-alive mount list) grows in the same event as the switch —
@@ -511,14 +513,24 @@ function App() {
       )}
 
       {/* Keep-alive tab panes (2026-11-12): every visited tab stays
-          mounted in its own ScreenWrapper scroller; the inactive
-          panes (and all panes while a sub-screen takes over) are
-          display:none. Intent props (profileFocus,
-          inventoryTabIntent, homeCraftIntent) are App state passed
-          as props, and each screen applies them via seq-guarded
-          render-phase adjustments — they reach already-mounted
-          screens exactly as they reached freshly-mounted ones.
-          TabErrorBoundary still wraps each screen individually. */}
+          mounted in its own ScreenWrapper scroller. Pane stack
+          (MWG perf PR C, 2026-12-01): the panes are absolutely
+          stacked inside this relative flex-1 slot, so a hidden pane
+          keeps the exact box it has when visible and hides with
+          content-visibility:hidden (rendering state cached) instead
+          of display:none; while a sub-screen takes over, the whole
+          stack collapses with display:none — the takeover behavior
+          panes always had — and the sub-screen takes the full
+          column. Intent props (profileFocus, inventoryTabIntent,
+          homeCraftIntent) are App state passed as props, and each
+          screen applies them via seq-guarded render-phase
+          adjustments — they reach already-mounted screens exactly
+          as they reached freshly-mounted ones. TabErrorBoundary
+          still wraps each screen individually. */}
+      <div
+        className="relative min-h-0 flex-1"
+        style={subScreen ? { display: 'none' } : undefined}
+      >
       {visitedTabs.has('home') && (
         <ScreenWrapper hidden={!!subScreen || activeTab !== 'home'}>
           <TabErrorBoundary surface="Home">
@@ -559,6 +571,7 @@ function App() {
           </TabErrorBoundary>
         </ScreenWrapper>
       )}
+      </div>
 
       {subScreen ? renderSubScreen() : null}
 
