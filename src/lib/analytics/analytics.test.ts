@@ -40,6 +40,8 @@ import {
   observePlayerLevel,
   resolveAnalyticsConfig,
   setAccountTypeProperty,
+  setReminderOptInProperty,
+  trackBootInteractive,
   trackBossAttempt,
   trackCacheOpen,
   trackCraftCompletions,
@@ -50,11 +52,16 @@ import {
   trackGuestStart,
   trackMarketBuy,
   trackMarketList,
+  trackOnboardingStep,
+  trackReturnSummaryViewed,
+  trackRewardedAd,
   trackRoamStart,
   trackRoamStop,
   trackSalvage,
   trackScreen,
+  trackSessionCacheOrdinal,
   trackSignIn,
+  trackWorldBossAttempt,
 } from './analytics';
 
 const FULL_ENV = {
@@ -157,8 +164,16 @@ describe('off states are silent no-ops', () => {
     trackSignIn('google');
     trackScreen('Home');
     trackSalvage(2);
+    trackBootInteractive({ duration_ms: 420, loaf_count: 1 });
+    trackOnboardingStep('bundle_opened');
+    trackSessionCacheOrdinal(1);
+    trackReturnSummaryViewed({ away_minutes: 30, had_hold: true, cap_hit: false }, 'roam:1:10:1800000');
+    trackRewardedAd('requested', 'cache');
+    trackWorldBossAttempt({ boss_id: 'iron_leviathan', tier: 2, damage_band: '10k-25k' });
+    setReminderOptInProperty('on');
     expect(sdk.initializeApp).not.toHaveBeenCalled();
     expect(sdk.logEvent).not.toHaveBeenCalled();
+    expect(sdk.setUserProperties).not.toHaveBeenCalled();
   });
 
   it('disabled by config: init never touches the SDK even with a full config', () => {
@@ -222,10 +237,16 @@ describe('ready path', () => {
   it('applies user properties set before init once ready', async () => {
     stubFullEnv();
     setAccountTypeProperty('guest');
+    setReminderOptInProperty('off');
     await initToReady();
-    expect(sdk.setUserProperties).toHaveBeenCalledWith(expect.anything(), { account_type: 'guest' });
+    expect(sdk.setUserProperties).toHaveBeenCalledWith(expect.anything(), {
+      account_type: 'guest',
+      reminder_opt_in: 'off',
+    });
     setAccountTypeProperty('linked');
     expect(sdk.setUserProperties).toHaveBeenCalledWith(expect.anything(), { account_type: 'linked' });
+    setReminderOptInProperty('on');
+    expect(sdk.setUserProperties).toHaveBeenCalledWith(expect.anything(), { reminder_opt_in: 'on' });
   });
 });
 
@@ -254,7 +275,7 @@ describe('taxonomy mapping', () => {
     expect(events.map((e) => e.name)).toEqual([
       'sign_in', 'guest_start', 'roam_start', 'roam_stop', 'boss_attempt',
       'craft_queue', 'craft_complete', 'market_buy', 'market_list',
-      'cache_open', 'salvage', 'equip',
+      'cache_open', 'session_cache_ordinal', 'salvage', 'equip',
     ]);
     const byName = Object.fromEntries(events.map((e) => [e.name, e.params]));
     expect(byName.sign_in).toEqual(expect.objectContaining({ method: 'email' }));
@@ -265,6 +286,7 @@ describe('taxonomy mapping', () => {
     expect(byName.market_buy).toEqual(expect.objectContaining({ kind: 'consumable' }));
     expect(byName.market_list).toEqual(expect.objectContaining({ kind: 'material' }));
     expect(byName.cache_open).toEqual(expect.objectContaining({ source: 'ad' }));
+    expect(byName.session_cache_ordinal).toEqual(expect.objectContaining({ ordinal: 1 }));
     expect(byName.salvage).toEqual(expect.objectContaining({ count: 4 }));
     expect(byName.equip).toEqual(expect.objectContaining({ slot: 'weapon' }));
   });
@@ -346,6 +368,22 @@ describe('endless run observer', () => {
     trackEndlessRunEnd('run-y', Number.NaN);
     expect(sdk.logEvent).not.toHaveBeenCalled();
   });
+
+  it('includes outcome when supplied and omits it when omitted', () => {
+    trackEndlessRunEnd('run-bank', 8, 'bank');
+    trackEndlessRunEnd('run-death', 14, 'death');
+    trackEndlessRunEnd('run-cap', 30, 'cap');
+    trackEndlessRunEnd('run-abandoned', 4, 'abandoned');
+    trackEndlessRunEnd('run-legacy', 6);
+    const runs = loggedEvents().filter((e) => e.name === 'endless_run');
+    expect(runs).toHaveLength(5);
+    expect(runs[0].params).toEqual(expect.objectContaining({ depth: 8, outcome: 'bank' }));
+    expect(runs[1].params).toEqual(expect.objectContaining({ depth: 14, outcome: 'death' }));
+    expect(runs[2].params).toEqual(expect.objectContaining({ depth: 30, outcome: 'cap' }));
+    expect(runs[3].params).toEqual(expect.objectContaining({ depth: 4, outcome: 'abandoned' }));
+    expect(runs[4].params).toEqual(expect.objectContaining({ depth: 6 }));
+    expect(runs[4].params).not.toHaveProperty('outcome');
+  });
 });
 
 describe('craft completion observer', () => {
@@ -388,5 +426,148 @@ describe('craft completion observer', () => {
     const done = loggedEvents().filter((e) => e.name === 'craft_complete');
     expect(done).toHaveLength(1);
     expect(done[0].params).toEqual(expect.objectContaining({ recipe: 'shield_cell' }));
+  });
+});
+
+describe('engagement funnel events', () => {
+  beforeEach(async () => {
+    stubFullEnv();
+    await initToReady();
+    sdk.logEvent.mockClear();
+  });
+
+  it('trackBootInteractive fires once per session, rounds values, and ignores invalid inputs', async () => {
+    trackBootInteractive({ duration_ms: -5, loaf_count: 1 });
+    trackBootInteractive({ duration_ms: Number.NaN, loaf_count: 1 });
+    trackBootInteractive({ duration_ms: 100, loaf_count: -1 });
+    expect(sdk.logEvent).not.toHaveBeenCalled();
+
+    trackBootInteractive({ duration_ms: 812.6, loaf_count: 2.4 });
+    trackBootInteractive({ duration_ms: 1500, loaf_count: 5 });
+    const events = loggedEvents().filter((e) => e.name === 'boot_interactive');
+    expect(events).toHaveLength(1);
+    expect(events[0].params).toEqual(expect.objectContaining({ duration_ms: 813, loaf_count: 2 }));
+
+    __resetAnalyticsForTests();
+    await initToReady();
+    sdk.logEvent.mockClear();
+    trackBootInteractive({ duration_ms: 250, loaf_count: 0 });
+    expect(loggedEvents().filter((e) => e.name === 'boot_interactive')).toHaveLength(1);
+  });
+
+  it('trackOnboardingStep fires at most once per step per session', () => {
+    trackOnboardingStep('bundle_opened');
+    trackOnboardingStep('bundle_opened');
+    trackOnboardingStep('handle_set');
+    trackOnboardingStep('handle_set');
+    trackOnboardingStep('hunter_picked');
+    trackOnboardingStep('hunter_picked');
+    const steps = loggedEvents()
+      .filter((e) => e.name === 'onboarding_step')
+      .map((e) => (e.params as { step: string }).step);
+    expect(steps).toEqual(['bundle_opened', 'handle_set', 'hunter_picked']);
+  });
+
+  it('trackCacheOpen auto-emits session_cache_ordinal for opens 1 and 2 only', () => {
+    trackCacheOpen('key');
+    trackCacheOpen('ad');
+    trackCacheOpen('key');
+    const events = loggedEvents();
+    expect(events.map((e) => e.name)).toEqual([
+      'cache_open',
+      'session_cache_ordinal',
+      'cache_open',
+      'session_cache_ordinal',
+      'cache_open',
+    ]);
+    const ordinals = events
+      .filter((e) => e.name === 'session_cache_ordinal')
+      .map((e) => (e.params as { ordinal: number }).ordinal);
+    expect(ordinals).toEqual([1, 2]);
+  });
+
+  it('trackSessionCacheOrdinal dedupes direct calls per ordinal', () => {
+    trackSessionCacheOrdinal(1);
+    trackSessionCacheOrdinal(1);
+    trackSessionCacheOrdinal(2);
+    trackSessionCacheOrdinal(2);
+    const ordinals = loggedEvents()
+      .filter((e) => e.name === 'session_cache_ordinal')
+      .map((e) => (e.params as { ordinal: number }).ordinal);
+    expect(ordinals).toEqual([1, 2]);
+  });
+
+  it('trackReturnSummaryViewed dedupes by settlement key and guards invalid away_minutes', () => {
+    trackReturnSummaryViewed({ away_minutes: -10, had_hold: false, cap_hit: false }, 'bad-1');
+    trackReturnSummaryViewed({ away_minutes: Number.NaN, had_hold: false, cap_hit: false }, 'bad-2');
+    expect(sdk.logEvent).not.toHaveBeenCalled();
+
+    trackReturnSummaryViewed({ away_minutes: 45.4, had_hold: true, cap_hit: false }, 'roam:10:55:2700000');
+    trackReturnSummaryViewed({ away_minutes: 45.4, had_hold: false, cap_hit: false }, 'roam:10:55:2700000');
+    trackReturnSummaryViewed({ away_minutes: 480, had_hold: false, cap_hit: true }, 'roam:56:536:28800000');
+    const events = loggedEvents().filter((e) => e.name === 'return_summary_viewed');
+    expect(events).toHaveLength(2);
+    expect(events[0].params).toEqual(expect.objectContaining({ away_minutes: 45, had_hold: true, cap_hit: false }));
+    expect(events[1].params).toEqual(expect.objectContaining({ away_minutes: 480, had_hold: false, cap_hit: true }));
+  });
+
+  it('trackRewardedAd records all stages across cache and bench_time surfaces', () => {
+    trackRewardedAd('requested', 'cache');
+    trackRewardedAd('completed', 'cache');
+    trackRewardedAd('failed', 'cache');
+    trackRewardedAd('requested', 'bench_time');
+    trackRewardedAd('completed', 'bench_time');
+    trackRewardedAd('failed', 'bench_time');
+    const ads = loggedEvents().filter((e) => e.name === 'rewarded_ad');
+    expect(ads).toHaveLength(6);
+    expect(ads.map((e) => e.params)).toEqual([
+      expect.objectContaining({ stage: 'requested', surface: 'cache' }),
+      expect.objectContaining({ stage: 'completed', surface: 'cache' }),
+      expect.objectContaining({ stage: 'failed', surface: 'cache' }),
+      expect.objectContaining({ stage: 'requested', surface: 'bench_time' }),
+      expect.objectContaining({ stage: 'completed', surface: 'bench_time' }),
+      expect.objectContaining({ stage: 'failed', surface: 'bench_time' }),
+    ]);
+  });
+
+  it('trackWorldBossAttempt records valid attempts and suppresses invalid params', () => {
+    trackWorldBossAttempt({ boss_id: '', tier: 1, damage_band: '10k-25k' });
+    trackWorldBossAttempt({ boss_id: 'iron_leviathan', tier: 0, damage_band: '10k-25k' });
+    trackWorldBossAttempt({ boss_id: 'iron_leviathan', tier: Number.NaN, damage_band: '10k-25k' });
+    trackWorldBossAttempt({ boss_id: 'iron_leviathan', tier: 1, damage_band: '' });
+    expect(sdk.logEvent).not.toHaveBeenCalled();
+
+    trackWorldBossAttempt({ boss_id: 'iron_leviathan', tier: 3.2, damage_band: '50k-100k' });
+    const attempts = loggedEvents().filter((e) => e.name === 'world_boss_attempt');
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0].params).toEqual(expect.objectContaining({
+      boss_id: 'iron_leviathan',
+      tier: 3,
+      damage_band: '50k-100k',
+    }));
+  });
+
+  it('emits zero PII keys across all engagement funnel events', () => {
+    const FORBIDDEN_PII_KEYS = new Set([
+      'email', 'username', 'handle', 'user_id', 'userId', 'player_id', 'playerId', 'account_id', 'accountId',
+    ]);
+    trackBootInteractive({ duration_ms: 500, loaf_count: 1 });
+    trackOnboardingStep('bundle_opened');
+    trackOnboardingStep('handle_set');
+    trackOnboardingStep('hunter_picked');
+    trackCacheOpen('key');
+    trackReturnSummaryViewed({ away_minutes: 60, had_hold: true, cap_hit: false }, 'roam:1:2:3600000');
+    trackEndlessRunEnd('run-pii-check', 10, 'bank');
+    trackRewardedAd('completed', 'cache');
+    trackWorldBossAttempt({ boss_id: 'iron_leviathan', tier: 1, damage_band: '10k-25k' });
+
+    const events = loggedEvents();
+    expect(events.length).toBeGreaterThanOrEqual(9);
+    for (const event of events) {
+      const params = (event.params ?? {}) as Record<string, unknown>;
+      for (const key of Object.keys(params)) {
+        expect(FORBIDDEN_PII_KEYS.has(key)).toBe(false);
+      }
+    }
   });
 });

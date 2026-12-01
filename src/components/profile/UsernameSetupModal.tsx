@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { isUsernameAvailable, setUsername } from '@/lib/api/usernameService';
 import { validateUsername } from '@/lib/validation/username';
 import { MobileCard } from '@/components/layout/MobileCard';
+import { trackOnboardingStep } from '@/lib/analytics/analytics';
 
 type Mode = 'create' | 'rename';
 
@@ -98,6 +99,9 @@ export const UsernameSetupModal: React.FC<Props> = ({
       return;
     }
     await auth.refreshAccount();
+    if (!isRename) {
+      trackOnboardingStep('handle_set');
+    }
     onComplete?.();
   };
 

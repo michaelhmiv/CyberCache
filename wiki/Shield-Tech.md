@@ -10,6 +10,11 @@ because the outcome is the one you picked.
 
 Like repair, there is **no NPC shield tech**. The work runs in two lanes:
 the **Shield Tech** board inside [[The Market]], or your own workshop.
+
+The first time you open the board, a one-line callout at its head says
+what the board is; tap it and it never prints again — the same
+first-arrival line that introduces [[The Market]] and the
+[[Repair Board]].
 You can hold at most **3 self-lane recalibration jobs at once**.
 
 The work is visible while it runs: the board's bay scene — and the

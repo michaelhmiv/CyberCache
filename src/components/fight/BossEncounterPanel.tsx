@@ -18,6 +18,7 @@ import { getSkillTreeVisual } from '@/constants/skillTreeVisuals';
 import type { SkillTreeType } from '@/types/game';
 import { ActionSkillCard } from './ActionSkillCard';
 import { PrepActionBar } from './PrepActionBar';
+import { PresetSwitcher } from '@/components/action/PresetSwitcher';
 import { bossFeeMultiplier, bossBaseFee, escalatedBossFee } from '../../lib/bossFees';
 import { applyBossConsumableDisplayEvents } from '../../lib/chef/bossResultAdapter';
 import { syncBossAttemptResult } from '../../lib/api/verifiedStateSync';
@@ -879,7 +880,17 @@ export const BossEncounterPanel: React.FC<{
           win chance. The in-flow start button it replaces is gone;
           locked bosses get no bar — the lock card above owns them. */}
       {stage === 'prep' && unlocked && (
-        <PrepActionBar
+        <>
+          {/* One-tap build switching at the point of decision
+              (PR-07): the shipped PresetSwitcher strip rides
+              directly above the prep bar — swap Roam / Boss /
+              Deep Delve builds without leaving prep. The switcher
+              is the loadout presets store's own surface (the
+              cc_apply_build op); no second switcher exists. */}
+          <div data-testid="boss-prep-presets" className="px-1 pb-1">
+            <PresetSwitcher />
+          </div>
+          <PrepActionBar
           testId="boss-prep-bar"
           buttonTestId="boss-start"
           title={boss.name}
@@ -898,7 +909,8 @@ export const BossEncounterPanel: React.FC<{
           buttonLabel={activity.pending ? 'Staging…' : 'Start Encounter'}
           onAction={handleStart}
           disabled={!canAfford || activity.pending}
-        />
+          />
+        </>
       )}
 
       {/* Boss LootMoment over the victory result — the rarity ladder

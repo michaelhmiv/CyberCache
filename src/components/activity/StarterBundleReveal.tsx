@@ -18,6 +18,7 @@ import { X } from 'lucide-react';
 import { PixelWalletIcon } from '@/components/pixelArt/PixelWalletIcon';
 import { useInitialBundleRevealStore } from '@/store/slices/initialBundleRevealSlice';
 import { listEntranceProps } from '@/lib/animation/uiMotion';
+import { trackOnboardingStep } from '@/lib/analytics/analytics';
 
 function formatNumber(n: number): string {
   return n.toLocaleString('en-US');
@@ -51,6 +52,10 @@ export function StarterBundleReveal() {
   const grant = useInitialBundleRevealStore((state) => state.grant);
   const dismiss = useInitialBundleRevealStore((state) => state.dismiss);
   const reduceMotion = useReducedMotion();
+  const handleDismiss = () => {
+    trackOnboardingStep('bundle_opened');
+    dismiss();
+  };
 
   // Rows in grant order, indexed for the entrance stagger.
   const rows: React.ReactNode[] = [];
@@ -118,7 +123,7 @@ export function StarterBundleReveal() {
         transition={{ duration: reduceMotion ? 0 : 0.18 }}
         className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center"
         onClick={(e) => {
-          if (e.target === e.currentTarget) dismiss();
+          if (e.target === e.currentTarget) handleDismiss();
         }}
       >
         <motion.div
@@ -146,7 +151,7 @@ export function StarterBundleReveal() {
                 </p>
               </div>
               <button
-                onClick={dismiss}
+                onClick={handleDismiss}
                 className="bl-secondary -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded"
                 aria-label="Dismiss"
               >
@@ -156,7 +161,7 @@ export function StarterBundleReveal() {
           </div>
           <div className="space-y-1 px-5 py-3">{rows}</div>
           <div className="px-5 pb-5 pt-2">
-            <button onClick={dismiss} className="bl-primary min-h-11 w-full py-2 text-sm font-black">
+            <button onClick={handleDismiss} className="bl-primary min-h-11 w-full py-2 text-sm font-black">
               Collect
             </button>
           </div>

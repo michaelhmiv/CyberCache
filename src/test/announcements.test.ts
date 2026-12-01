@@ -25,9 +25,20 @@ vi.mock('@/lib/api/activityLogService', () => ({
   fetchActivityLog: vi.fn(),
 }));
 
+vi.mock('@/lib/chef/chefClient', () => ({
+  getDispatchState: vi.fn(),
+}));
+
 import { fetchActivityLog, type ActivityRecord } from '@/lib/api/activityLogService';
 import {
+  getDispatchState,
+  type ChefDispatchMission,
+  type ChefExtractionState,
+} from '@/lib/chef/chefClient';
+import {
   __resetAnnouncementsForTests,
+  deepDelveWarning,
+  dispatchMissionReady,
   soldProceeds,
   useAnnouncementsStore,
   visibleAnnouncement,
@@ -35,6 +46,7 @@ import {
 } from '@/store/slices/announcementsSlice';
 
 const fetchMock = vi.mocked(fetchActivityLog);
+const dispatchMock = vi.mocked(getDispatchState);
 
 const T1 = '2026-11-04T10:00:00.000Z';
 const T2 = '2026-11-04T11:00:00.000Z';
@@ -140,6 +152,17 @@ describe('visibleAnnouncement — one chip, owner order', () => {
     expect(visibleAnnouncement({ sold, bench })).toBe('sold');
     expect(visibleAnnouncement({ sold: null, bench })).toBe('bench');
     expect(visibleAnnouncement({ sold: null, bench: null })).toBeNull();
+  });
+
+  it('PR-07 order: Sold, then the live delve warning, then dispatch, then bench', () => {
+    const sold = { count: 1, totalProceeds: 100, itemName: 'Rifle' };
+    const bench = { count: 1, latestName: 'Med Kit' };
+    const dispatch = { count: 1 };
+    const delve = { gearFactor: 0.62 };
+    expect(visibleAnnouncement({ sold, bench, dispatch, delve })).toBe('sold');
+    expect(visibleAnnouncement({ sold: null, bench, dispatch, delve })).toBe('delve');
+    expect(visibleAnnouncement({ sold: null, bench, dispatch, delve: null })).toBe('dispatch');
+    expect(visibleAnnouncement({ sold: null, bench, dispatch: null, delve: null })).toBe('bench');
   });
 });
 
@@ -311,5 +334,130 @@ describe('observeWorkshop — bench-ready news and the in-view suppression', () 
     expect(store().bench).toEqual({ count: 2, latestName: 'Ammo Pack' });
     store().acknowledgeBench();
     expect(store().bench).toBeNull();
+  });
+});
+
+describe('dispatch-ready (PR-07) — returned crews announce as news', () => {
+  const NOW = Date.parse('2026-12-01T15:00:00.000Z');
+
+  function mission(over: Partial<ChefDispatchMission>): ChefDispatchMission {
+    return {
+      id: 'm1',
+      contract_family: 'foot',
+      offer_id: 'o1',
+      destination_area_id: 'dustwaste',
+      duration_hours: 4,
+      status: 'active',
+      loadout_item_ids: [],
+      payout_credits: 500,
+      payout_scrap: 10,
+      payout_material_id: null,
+      payout_material_units: 0,
+      vehicle_item_id: null,
+      vehicle_class_id: null,
+      fuel_charged_units: 0,
+      fuel_refunded_units: 0,
+      wear_projected: null,
+      wear_applied: null,
+      breakdown_fraction: null,
+      payout_fraction: null,
+      departed_at: '2026-12-01T10:00:00.000Z',
+      ends_at: '2026-12-01T16:00:00.000Z',
+      settled_at: null,
+      ...over,
+    } as ChefDispatchMission;
+  }
+
+  function board(missions: ChefDispatchMission[]) {
+    return { verified: true as const, dispatch: { missions } as never };
+  }
+
+  beforeEach(() => {
+    useAnnouncementsStore.setState({ dispatch: null, delve: null });
+    dispatchMock.mockReset();
+  });
+
+  it('dispatchMissionReady: active + ends_at passed; anything else is not ready', () => {
+    expect(dispatchMissionReady(mission({ ends_at: '2026-12-01T14:00:00.000Z' }), NOW)).toBe(true);
+    expect(dispatchMissionReady(mission({ ends_at: '2026-12-01T16:00:00.000Z' }), NOW)).toBe(false);
+    expect(dispatchMissionReady(mission({ status: 'settled', ends_at: '2026-12-01T14:00:00.000Z' }), NOW)).toBe(false);
+  });
+
+  it('a crew seen out that returns announces once; re-checks never double-count', async () => {
+    dispatchMock.mockResolvedValue(board([mission({})]));
+    await store().checkDispatch(NOW);
+    expect(store().dispatch).toBeNull();
+    dispatchMock.mockResolvedValue(board([mission({ ends_at: '2026-12-01T14:30:00.000Z' })]));
+    await store().checkDispatch(NOW);
+    expect(store().dispatch).toEqual({ count: 1 });
+    await store().checkDispatch(NOW);
+    expect(store().dispatch).toEqual({ count: 1 });
+    store().acknowledgeDispatch();
+    expect(store().dispatch).toBeNull();
+    await store().checkDispatch(NOW);
+    expect(store().dispatch).toBeNull();
+  });
+
+  it('a crew that returned inside the freshness window announces even if never seen out', async () => {
+    dispatchMock.mockResolvedValue(board([mission({ ends_at: '2026-12-01T14:55:00.000Z' })]));
+    await store().checkDispatch(NOW);
+    expect(store().dispatch).toEqual({ count: 1 });
+  });
+
+  it('a long-returned crew never seen out is history, not news', async () => {
+    dispatchMock.mockResolvedValue(board([mission({ ends_at: '2026-12-01T10:00:00.000Z' })]));
+    await store().checkDispatch(NOW);
+    expect(store().dispatch).toBeNull();
+  });
+
+  it('a failed board read is silent', async () => {
+    dispatchMock.mockRejectedValue(new Error('offline'));
+    await store().checkDispatch(NOW);
+    expect(store().dispatch).toBeNull();
+  });
+});
+
+describe('deepDelveWarning + observeExtraction (PR-07)', () => {
+  function extraction(over: Record<string, unknown>): ChefExtractionState {
+    return {
+      active: true,
+      hasState: true,
+      areaId: 'deep-reef',
+      method: 'deep',
+      passAreaId: 'deep-reef',
+      passMethod: 'deep',
+      preview: { gearFactor: 0.62 },
+      ...over,
+    } as unknown as ChefExtractionState;
+  }
+
+  beforeEach(() => {
+    useAnnouncementsStore.setState({ dispatch: null, delve: null });
+  });
+
+  it('the derivation matches ExtractRundown: deep pass + factor below ×0.80', () => {
+    expect(deepDelveWarning(extraction({}))).toEqual({ gearFactor: 0.62 });
+    expect(deepDelveWarning(extraction({ preview: { gearFactor: 0.8 } }))).toBeNull();
+    expect(deepDelveWarning(extraction({ preview: { gearFactor: 0.95 } }))).toBeNull();
+    expect(deepDelveWarning(extraction({ passMethod: 'surface' }))).toBeNull();
+    expect(deepDelveWarning(extraction({ hasState: false }))).toBeNull();
+    expect(deepDelveWarning(null)).toBeNull();
+  });
+
+  it('observing a degraded delve raises the warning; recovery clears it', () => {
+    store().observeExtraction(extraction({}));
+    expect(store().delve).toEqual({ gearFactor: 0.62 });
+    store().observeExtraction(extraction({ preview: { gearFactor: 0.9 } }));
+    expect(store().delve).toBeNull();
+  });
+
+  it('acknowledging suppresses that exact factor; a further slide re-arms it', () => {
+    store().observeExtraction(extraction({}));
+    store().acknowledgeDelve();
+    expect(store().delve).toBeNull();
+    store().observeExtraction(extraction({}));
+    expect(store().delve).toBeNull();
+    store().observeExtraction(extraction({ preview: { gearFactor: 0.5 } }));
+    expect(store().delve).toEqual({ gearFactor: 0.5 });
   });
 });

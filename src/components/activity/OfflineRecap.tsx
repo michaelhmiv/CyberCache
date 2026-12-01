@@ -29,9 +29,16 @@
  * lives inside each variant body below — it moved WITH the recap
  * and remains the only surface that can surface a permission
  * prompt, behind its value moment and session-scoped answer.
+ *
+ * PR-07 enrichment (roaming variant): the Totals Row also prints
+ * the consumables the away window burned (the settle/claim
+ * responses' consumedConsumables — the burn is never invisible),
+ * and a cap-hit settlement whose binding cap sits below the
+ * Research horizon carries its remedy as a one-tap row to
+ * Hunter → Research (every "no" carries its remedy).
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PxIcon } from '@/components/pixelArt/PxIcon';
 import { motion, useReducedMotion } from 'framer-motion';
 import { X, Clock } from 'lucide-react';
@@ -39,9 +46,16 @@ import { PixelWalletIcon } from '@/components/pixelArt/PixelWalletIcon';
 import { MaterialBadge } from '@/components/common/MaterialBadge';
 import { getVisualAsset } from '@/constants/visualAssets';
 import { getCraftRecipe } from '@/content/crafting';
-import { useOfflineRecapStore } from '@/store/slices/offlineRecapSlice';
+import { recapAwayDurationMs, useOfflineRecapStore } from '@/store/slices/offlineRecapSlice';
+import {
+  consumablesUsedTotal,
+  offlineCapRemedyApplies,
+  MAX_RESEARCH_CAP_HOURS,
+} from '@/lib/activity/returnSheetFacts';
+import { CONSUMABLES } from '@/constants/consumables';
 import { RARITY_RANK, lootCelebrationForRarity, lootRiseBudgetMs } from '@/lib/pixel/lootMoment';
 import { celebrationEntranceProps } from '@/lib/animation/uiMotion';
+import { trackReturnSummaryViewed } from '@/lib/analytics/analytics';
 import type { GearItem } from '@/types/items';
 import { PushPrimerRow } from './PushPrimer';
 
@@ -177,12 +191,40 @@ function BestDropPoster({ items }: { items: GearItem[] }) {
   );
 }
 
-export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
+export function OfflineRecapCard({
+  onDone,
+  onNavigate,
+}: {
+  onDone?: () => void;
+  /** App navigation for the cap remedy's door (Hunter → Research). */
+  onNavigate?: (screen: string) => void;
+}) {
   const { lastSettlement, dismiss } = useOfflineRecapStore();
   const [claiming, setClaiming] = useState(false);
   const [claimFailed, setClaimFailed] = useState(false);
   const reduceMotion = useReducedMotion();
   const cardEntrance = celebrationEntranceProps(reduceMotion);
+
+  useEffect(() => {
+    if (!lastSettlement) return;
+    const awayMs = recapAwayDurationMs(lastSettlement);
+    const awayMinutes =
+      typeof awayMs === 'number' && Number.isFinite(awayMs)
+        ? Math.max(0, Math.round(awayMs / 60_000))
+        : 0;
+    const isRoaming = !('crafting' in lastSettlement) && !('extraction' in lastSettlement);
+    const hadHold = isRoaming && lastSettlement.held === true;
+    const capHit = isRoaming ? Boolean(lastSettlement.capReached) : false;
+    const dedupeKey = 'crafting' in lastSettlement
+      ? `craft:${lastSettlement.crafting.advancedMs}:${lastSettlement.crafting.jobsCompleted}:${lastSettlement.crafting.xpAwarded}`
+      : 'extraction' in lastSettlement
+        ? `extract:${lastSettlement.extraction.advancedMs}:${lastSettlement.extraction.passesCompleted}:${lastSettlement.extraction.xpAwarded}`
+        : `roam:${lastSettlement.startTick}:${lastSettlement.endTick}:${lastSettlement.elapsedMs}`;
+    trackReturnSummaryViewed(
+      { away_minutes: awayMinutes, had_hold: hadHold, cap_hit: capHit },
+      dedupeKey,
+    );
+  }, [lastSettlement]);
 
   if (!lastSettlement) return null;
 
@@ -380,6 +422,8 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
   }
 
   const s = lastSettlement;
+  const consumablesUsed = consumablesUsedTotal(s.consumedConsumables);
+  const capRemedy = offlineCapRemedyApplies(s.capReached, s.capHours);
   const hasRewards =
     s.rewards.creditsAwarded > 0 ||
     s.rewards.scrapAwarded > 0 ||
@@ -388,6 +432,7 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
     Object.keys(s.rewards.materials).length > 0 ||
     Object.keys(s.rewards.essences).length > 0 ||
     (s.autoSalvage != null && s.autoSalvage.salvaged_count > 0) ||
+    consumablesUsed > 0 ||
     s.items.length > 0;
   // Hold-and-claim (0083): a HELD recap's amounts are waiting, not
   // banked — claimable when anything in it would actually pay
@@ -462,6 +507,20 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
               : 'Held by the Chef — nothing payable in this stretch.'}
           </p>
         )}
+        {capRemedy && (
+          <button
+            type="button"
+            data-testid="return-cap-remedy"
+            onClick={() => onNavigate?.('research')}
+            className="flex w-full items-center justify-between gap-2 pt-1 text-left"
+            aria-label={`Offline cap hit at ${s.capHours} hours. Research raises the cap to ${MAX_RESEARCH_CAP_HOURS} hours. Opens Hunter, Research.`}
+          >
+            <span className="text-xs font-bold text-amber">
+              Cap hit at {s.capHours}h — Research raises it to {MAX_RESEARCH_CAP_HOURS}h
+            </span>
+            <PxIcon name="chevR" size={14} />
+          </button>
+        )}
       </div>
 
       {/* Totals row + best-drop poster (the Return Sheet form) */}
@@ -478,6 +537,9 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
             : []),
           ...(s.rewards.cacheKeysAwarded > 0
             ? [{ label: 'Cache Keys', value: `+${s.rewards.cacheKeysAwarded}` }]
+            : []),
+          ...(consumablesUsed > 0
+            ? [{ label: 'Consumables', value: String(consumablesUsed) }]
             : []),
         ]}
       />
@@ -518,6 +580,17 @@ export function OfflineRecapCard({ onDone }: { onDone?: () => void }) {
               accent="text-cyan-400"
             />
           )}
+          {Object.entries(s.consumedConsumables ?? {})
+            .filter(([, count]) => count > 0)
+            .map(([id, count]) => (
+              <RewardRow
+                key={`con-${id}`}
+                icon={<PixelWalletIcon id="loot" size={17} />}
+                label={`${CONSUMABLES[id]?.name ?? id} used`}
+                value={`×${count}`}
+                accent="text-zinc-300"
+              />
+            ))}
           {s.standing && s.standing.points > 0 && (
             <RewardRow
               icon={<PixelWalletIcon id="masteryPoint" size={17} />}
