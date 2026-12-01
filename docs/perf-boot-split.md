@@ -75,12 +75,20 @@ The baseline's top boot scripts were minified entry-chunk listeners
 (`cp` 7 frames / 363 ms, `te` 5 / 186 ms). Identifying them needs an
 unminified dev-build LoAF pass against the e2e fixture (real Chef +
 Postgres), which is the perf-measure lane's environment, not this
-VM's. This PR's production LoAF comparison comes from the
-perf-measure CI lane on the PR itself (the lane triggers on
-`vite.config.ts` changes); its summary is quoted in the PR body.
-The dev-build identification of `cp`/`te` remains open — it is the
-first follow-up if the lane's boot share does not fall below the
-50% target (baseline: 1,216 ms of 1,811 ms total, 67%).
+VM's. The perf-measure CI lane ran on this PR (run 46720261894, head
+`d4cb638f`): **21 long frames / 2,131 ms total; boot 14 frames /
+1,460 ms = 68.5% share** (worst frame 322 ms). Against the baseline
+(18 / 1,811 ms; boot 67%), **the boot-share target (<50%) is NOT
+met** — the share is flat within run-to-run noise on the throttled
+runner. The top scripts are unchanged: `cp` (6 frames / 428 ms) and
+`te` (6 / 247 ms), both entry-chunk event listeners, plus one
+238 ms `http`-chunk resolve-promise frame during session settle.
+Reading: boot long-frame time in this fixture is listener/CPU work,
+not byte weight — removing 1.36 MB of JS did not move it, which is
+itself the useful measurement. The dev-build identification of
+`cp`/`te` remains the open follow-up, and it is now clearly the
+highest-value next step for boot LoAF (the byte problem is solved;
+the listener problem is named but not yet identified).
 
 ## Dropped from the brief, honestly
 
