@@ -73,6 +73,30 @@ export interface EndlessPresence {
   band: number;
 }
 
+/**
+ * The live WORLD BOSS fight's presentation (PR-09, the same
+ * One-Stage Law pattern): while the World Boss panel walks a
+ * Chef-decided attempt, it publishes each timeline snapshot here
+ * and the MAIN STAGE renders the animated fight from it — the
+ * panel mounts no fight stage of its own. Identity is the WEEK +
+ * CHASSIS: the diorama renders this only while the staged boss
+ * activity's targetId equals `chassisId`, so a stale presentation
+ * can never wear the wrong arena. The timeline's boss pool is the
+ * TIER's shared pool (tierHpMax), not a private boss health bar.
+ * Presentation only — the Chef's returned attempt is already
+ * settled; nothing here produces gameplay state.
+ */
+export interface WorldBossFightPresentation {
+  timeline: FightTimeline;
+  phases: PhaseAnalysis[];
+  /** The week's ISO week key (e.g. '2026-11-30'). */
+  isoWeek: string;
+  /** The chassis id — also the staged activity's targetId. */
+  chassisId: string;
+  weapon?: Weapon;
+  signatureFire?: SkillTreeType | null;
+}
+
 export type BossFightStatus = 'idle' | 'active' | 'victory' | 'defeat';
 
 export interface BossFightState {
@@ -135,6 +159,10 @@ export interface BossState extends BossFightState {
   endlessPresence: EndlessPresence | null;
   setEndlessPresence: (presence: EndlessPresence) => void;
   clearEndlessPresence: () => void;
+  // PR-09 — the world boss fight on the main stage
+  worldBossPresentation: WorldBossFightPresentation | null;
+  setWorldBossPresentation: (presentation: WorldBossFightPresentation) => void;
+  clearWorldBossPresentation: () => void;
 }
 
 const initialFight: BossFightState = {
@@ -233,4 +261,7 @@ export const useBossStore = create<BossState>()((set) => ({
   endlessPresence: null,
   setEndlessPresence: (presence) => set({ endlessPresence: presence }),
   clearEndlessPresence: () => set({ endlessPresence: null }),
+  worldBossPresentation: null,
+  setWorldBossPresentation: (presentation) => set({ worldBossPresentation: presentation }),
+  clearWorldBossPresentation: () => set({ worldBossPresentation: null }),
 }));

@@ -15,6 +15,10 @@ The roster by band:
 - **The high ladder (levels 50–65)** — Widow-9, the Spinneret (50), The Mnemosyne Mirror (55), The Static Choir (60), and The Verdant Maw (65). Expect adaptive and multi-phase fights that punish a one-note build.
 - **The endgame (levels 70–75)** — Sister Null, the Void Anchor (70), and Vaultkeeper Omega (75). The last word, for now, in single-boss difficulty.
 
+## The weekly World Boss
+
+One boss is not on the ladder at all. The [[World Boss]] is a weekly communal fight — one shared health pool that every hunter burns together, on a chassis that rotates monthly with two seeded modifiers per week. It lives in the same Boss workspace as the ladder: the boss picker's segment switch at the top flips between **Regional Bosses** and **World Boss**. There is no unlock and no level gate, an attempt costs nothing but one of your daily attempts, and there is no win or loss — only damage against the pool, Overkill tiers when it breaks, and an automatic 60/40 payout when the week closes. Its full rules live on its own page: [[World Boss]].
+
 ## Boss intel — and what it never shows
 
 Before an attempt, prep shows you the boss itself: its stats, its mechanic, its phases and what each phase checks, its weaknesses and resistances, and the consumables it recommends bringing. Read it — a phase's failure reason tells you plainly what kind of build the phase is testing.

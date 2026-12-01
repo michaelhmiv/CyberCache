@@ -58,7 +58,7 @@ type FirebaseAnalyticsModule = typeof import('firebase/analytics');
 /** Documented screen names (DESIGN.md §2 four tabs + §9 doors). */
 export type ScreenName =
   | 'Home' | 'Gear' | 'Market' | 'Hunter'
-  | 'Workshop' | 'Boss' | 'Endless' | 'Garage' | 'Standings' | 'Cache'
+  | 'Workshop' | 'Boss' | 'World Boss' | 'Endless' | 'Garage' | 'Standings' | 'Cache'
   | 'Dispatch' | 'Collections' | 'Settings' | 'Help' | 'Activity Log';
 
 export type SignInMethod = 'google' | 'email' | 'apple';
