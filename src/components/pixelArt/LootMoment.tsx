@@ -660,22 +660,24 @@ export const LootMoment: React.FC<LootMomentProps> = ({
   const beamStep = currentStep;
   const riseBudgetMs = Math.max(300, Math.min(MOVEMENT.LOOT_RISE_MS, currentStep.celebration.durationMs - 300));
 
+  const interactiveTap = full && state.status === 'playing';
+
   return (
     <div
       ref={rootRef}
       data-testid={testId ?? 'loot-moment'}
       data-mode={mode}
       data-step={state.stepIndex}
-      className={`absolute inset-0 z-40 ${full ? '' : 'pointer-events-none'}`}
-      onPointerDown={full ? () => dispatch({ type: 'tap', seenBefore: hasSeenLootMoment(), holdSettled }) : undefined}
-      role={full ? 'button' : undefined}
-      aria-label={full ? 'Loot celebration — tap to skip' : undefined}
+      className={`absolute inset-0 z-40 ${interactiveTap ? '' : 'pointer-events-none'}`}
+      onPointerDown={interactiveTap ? () => dispatch({ type: 'tap', seenBefore: hasSeenLootMoment(), holdSettled }) : undefined}
+      role={interactiveTap ? 'button' : undefined}
+      aria-label={interactiveTap ? 'Loot celebration — tap to skip' : undefined}
     >
       {/* World dim — legendary steps only (spec: ~40%) */}
       {full && (
         <motion.div
           data-testid="loot-dim"
-          className="absolute inset-0 bg-black"
+          className="pointer-events-none absolute inset-0 bg-black"
           initial={false}
           animate={{ opacity: legendaryShowing ? MOVEMENT.LOOT_DIM_OPACITY : 0 }}
           transition={{ duration: reduced ? 0 : 0.45 }}

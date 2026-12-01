@@ -416,92 +416,16 @@ async function observeReveal(page, c, label, t0) {
   return holdAt !== null;
 }
 
-// Leave the settled deck. "Collect" is the primary path: it
-// finishes the reveal and returns toward the cache screen. The
-// caller RELOADS and re-enters the cache screen between opens
-// (round-10 calibration call): the post-Collect cache screen
-// renders its item stat deck OVER the OPEN WITH KEY button (round-5
-// five-point probe — every tap point covered), and the deck's own
-// "Open Another" button is likewise covered by the deck's visual
-// layers for automated hit-testing (round 8–9 click errors; the
-// round-9 force click closed the deck but started nothing — a
-// blind dispatch during the exit animation). Both coverage
-// findings are filed as issue #572 for on-device verification;
-// the per-open timing assertions this case exists for are
-// unaffected by which clean entry each open starts from.
-async function settleDeck(page, c) {
-  // Hold-at-settled (owner ruling, 2026-11-20): the reveal parks
-  // on its own Collect / Open Another row and the deck presents
-  // only after that Collect. Release the hold first when it is up,
-  // then the deck's own Collect below finishes the reveal.
-  const hold = page.locator('[data-testid="cache-reveal-hold-actions"]').first();
-  if (await hold.isVisible().catch(() => false)) {
-    const holdCollect = hold.getByRole('button', { name: /^Collect$/ });
-    await holdCollect
-      .click({ timeout: 3500 })
-      .catch(() => holdCollect.click({ timeout: 8000, force: true }).catch(() => {}));
-    await page
-      .locator('[data-testid="cache-reveal-deck"]')
-      .first()
-      .waitFor({ state: 'visible', timeout: 10000 })
-      .catch(() => {});
-  }
-  const collect = page.getByRole('button', { name: /^Collect$/ }).first();
-  if (await collect.isVisible().catch(() => false)) {
-    await collect
-      .click({ timeout: 3500 })
-      .catch(() => collect.click({ timeout: 8000, force: true }).catch(() => {}));
-    // Wait for the deck to actually leave before touching the cache
-    // screen again — clicking OPEN WITH KEY through the deck's exit
-    // overlay is what timed the first calibration run out.
-    await page
-      .locator('[data-testid="cache-reveal-deck"]')
-      .first()
-      .waitFor({ state: 'detached', timeout: 10000 })
-      .catch(() => {});
-    const back = await page
-      .getByRole('button', { name: /OPEN WITH KEY/i })
-      .first()
-      .waitFor({ state: 'visible', timeout: 6000 })
-      .then(() => true)
-      .catch(() => false);
-    if (!back && c) {
-      const blocker = await page
-        .evaluate(() => {
-          const b = [...document.querySelectorAll('button')].find((x) => /OPEN WITH KEY/i.test(x.textContent ?? ''));
-          if (!b) return 'open-with-key button absent';
-          const r = b.getBoundingClientRect();
-          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-          return `blocked by: ${top ? `${top.tagName}.${(top.className ?? '').toString().slice(0, 60)} testid=${top.getAttribute?.('data-testid') ?? ''}` : 'nothing'}`;
-        })
-        .catch(() => 'blocker probe failed');
-      c.note(`settleDeck: deck collected but cache screen not ready — ${blocker}`);
-    }
-    return back ? 'collected' : 'unknown';
-  }
-  return 'unknown';
-}
-
-async function openOneCache(page, c, label) {
-  const t0 = Date.now();
-  const btn = page.getByRole('button', { name: /OPEN WITH KEY/i }).first();
-  // Actionability probe (calibration round 3): in both prior rounds
-  // this click timed out with the locator resolved to the real
-  // button — something covers its click point or the button never
-  // settles. Record what sits at the centre, keep the screenshot,
-  // and fall back to a force click so the reveal assertions still
-  // get exercised; the probe note carries the finding either way.
-  // Multi-point cover probe (round 5): sample elementFromPoint
-  // across the button's width. Rounds 3–4 showed the CENTRE covered
-  // by non-interactive overlays on post-first opens; if any sampled
-  // point is clear, a raw mouse tap there is exactly what a
-  // player's thumb does. If every point is covered, the covering
-  // element's identity is the finding.
-  const probe = await page
-    .evaluate(() => {
-      const b = [...document.querySelectorAll('button')].find((x) => /OPEN WITH KEY/i.test(x.textContent ?? ''));
-      if (!b) return null;
+// Five-point hit-testing probe (issue #572 regression guard):
+// sample elementFromPoint across the button's width at mid-height
+// and verify every point lands directly on the button (no covering
+// decorative layer, exiting overlay, or item-stat-deck descendant).
+async function probeButtonClear(locator) {
+  return locator
+    .evaluate((b) => {
+      if (!(b instanceof HTMLElement)) return null;
       const r = b.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return { disabled: b.disabled ?? false, points: [], allClear: false };
       const points = [0.11, 0.3, 0.5, 0.7, 0.89].map((fx) => {
         const x = r.x + r.width * fx;
         const y = r.y + r.height / 2;
@@ -519,21 +443,86 @@ async function openOneCache(page, c, label) {
               : 'nothing',
         };
       });
-      return { disabled: b.disabled, rect: { x: r.x, y: r.y, width: r.width, height: r.height }, points };
+      return {
+        disabled: 'disabled' in b ? Boolean(b.disabled) : false,
+        rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+        points,
+        allClear: points.length > 0 && points.every((p) => p.clear),
+      };
     })
     .catch(() => null);
-  const clearPoint = probe?.points?.find((p) => p.clear);
-  if (probe && !probe.disabled && clearPoint) {
-    await page.mouse.click(clearPoint.x, clearPoint.y);
-  } else {
-    c.note(
-      `${label}: no clear tap point on OPEN WITH KEY — probe: ${JSON.stringify(probe)?.slice(0, 380)}; falling back to force click`,
+}
+
+// Leave the held reveal and settled deck via plain Collect clicks
+// (issue #572 resolved: no force-clicks, no reload/re-entry needed).
+async function settleDeck(page, c, label = 'settleDeck') {
+  const hold = page.locator('[data-testid="cache-reveal-hold-actions"]').first();
+  if (await hold.isVisible().catch(() => false)) {
+    const holdCollect = hold.getByRole('button', { name: /^Collect$/ });
+    const holdProbe = await probeButtonClear(holdCollect);
+    c.check(
+      `${label}: hold Collect unobstructed (5-point probe)`,
+      !!holdProbe?.allClear,
+      JSON.stringify(holdProbe?.points?.filter((p) => !p.clear) ?? holdProbe)?.slice(0, 240),
     );
-    await shot(page, 'decrypt-blocked.png');
-    await btn.click({ timeout: 15000, force: true }).catch((e) => {
-      c.note(`${label}: OPEN WITH KEY force click failed — ${String(e).slice(0, 120)}`);
-    });
+    await holdCollect.click({ timeout: 8000 });
+    await page.locator('[data-testid="cache-reveal-deck"]').first().waitFor({ state: 'visible', timeout: 10000 });
   }
+  const deckCollect = page.locator('[data-testid="cache-reveal-deck-actions"]').getByRole('button', { name: /^Collect$/ }).first();
+  if (await deckCollect.isVisible().catch(() => false)) {
+    const deckProbe = await probeButtonClear(deckCollect);
+    c.check(
+      `${label}: deck Collect unobstructed (5-point probe)`,
+      !!deckProbe?.allClear,
+      JSON.stringify(deckProbe?.points?.filter((p) => !p.clear) ?? deckProbe)?.slice(0, 240),
+    );
+    await deckCollect.click({ timeout: 8000 });
+    await page
+      .locator('[data-testid="cache-reveal-overlay"]')
+      .first()
+      .waitFor({ state: 'detached', timeout: 10000 })
+      .catch(() => {});
+    const back = await page
+      .getByRole('button', { name: /OPEN WITH KEY/i })
+      .first()
+      .waitFor({ state: 'visible', timeout: 6000 })
+      .then(() => true)
+      .catch(() => false);
+    return back ? 'collected' : 'unknown';
+  }
+  return 'unknown';
+}
+
+async function openOneCache(page, c, label) {
+  const t0 = Date.now();
+  const btn = page.getByRole('button', { name: /OPEN WITH KEY/i }).first();
+  await btn.waitFor({ state: 'visible', timeout: 10000 });
+  const probe = await probeButtonClear(btn);
+  c.check(
+    `${label}: OPEN WITH KEY unobstructed (5-point probe)`,
+    !!probe && !probe.disabled && probe.allClear,
+    probe ? JSON.stringify(probe.points.filter((p) => !p.clear)).slice(0, 280) : 'probe=null',
+  );
+  if (!probe?.allClear) await shot(page, 'decrypt-blocked.png');
+  await btn.click({ timeout: 8000 });
+  return observeReveal(page, c, label, t0);
+}
+
+async function openAnotherFromHold(page, c, label) {
+  const t0 = Date.now();
+  const hold = page.locator('[data-testid="cache-reveal-hold-actions"]').first();
+  const btn = hold.getByRole('button', { name: /^Open Another$/ });
+  await btn.waitFor({ state: 'visible', timeout: 8000 });
+  const probe = await probeButtonClear(btn);
+  c.check(
+    `${label}: hold Open Another unobstructed (5-point probe)`,
+    !!probe && !probe.disabled && probe.allClear,
+    probe ? JSON.stringify(probe.points.filter((p) => !p.clear)).slice(0, 280) : 'probe=null',
+  );
+  if (!probe?.allClear) await shot(page, 'decrypt-open-another-blocked.png');
+  await btn.click({ timeout: 8000 });
+  // Wait for the fresh open's reveal moment (after the previous hold clears).
+  await page.locator('[data-testid="cache-reveal-hold-actions"]').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
   return observeReveal(page, c, label, t0);
 }
 
@@ -548,7 +537,10 @@ async function enterCacheScreen(page) {
 
 async function caseDecrypt(browser) {
   const c = new Case('decrypt-completion');
-  // Variant 1 — normal transport: open every seeded key.
+  // Variant 1 — normal transport: exercise BOTH consecutive-open
+  // paths from issue #572 with zero page reloads and zero force clicks:
+  //   open 1 (OPEN WITH KEY) -> open 2 (hold Open Another) ->
+  //   Collect -> Collect -> open 3 (OPEN WITH KEY directly on ChestScreen).
   {
     const { context, page } = await newGuestContext(browser);
     try {
@@ -556,19 +548,16 @@ async function caseDecrypt(browser) {
       const keys = await enterCacheScreen(page);
       c.check('guest holds seeded cache keys', keys !== null && keys >= 1, `keys=${keys}`);
       const opens = Math.min(keys ?? 0, 3);
-      for (let i = 0; i < opens; i++) {
-        await openOneCache(page, c, `normal open ${i + 1}`);
-        if (i < opens - 1) {
-          const settled = await settleDeck(page, c);
-          if (settled !== 'collected') c.note(`open ${i + 1}: deck settle path not recognised (${settled})`);
-          // Clean re-entry between opens (see settleDeck's
-          // comment): reload and re-enter the cache screen so the
-          // next open starts from the state open 1 proved, with
-          // the key balance re-read from the server.
-          await page.reload({ waitUntil: 'domcontentloaded' });
-          await page.waitForFunction((m) => eval(m), MARKERS.HOME, { timeout: 30000 });
-          await enterCacheScreen(page);
-        }
+      if (opens >= 1) {
+        await openOneCache(page, c, 'normal open 1');
+      }
+      if (opens >= 2) {
+        await openAnotherFromHold(page, c, 'normal open 2 (Open Another)');
+      }
+      if (opens >= 3) {
+        const settled = await settleDeck(page, c, 'post-open-2 settle');
+        c.check('post-open-2 Collect returns cleanly to ChestScreen', settled === 'collected', `settled=${settled}`);
+        await openOneCache(page, c, 'normal open 3 (post-Collect OPEN WITH KEY)');
       }
       await shot(page, 'decrypt-normal.png');
     } finally {
