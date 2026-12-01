@@ -7,6 +7,7 @@ Per-release notes for CyberCache, newest first. Entries are written by hand in t
 - **The brand type rides with the game now** — the display fonts used to be fetched from Google on every cold start; they ship inside the build now, so the game opens in its own voice even on a bad connection, with no extra round trip before the first screen settles.
 - **Tabs remember themselves** — switching away from a tab and back used to throw away the pane's rendered state and build it again; panes now keep their rendering while hidden, so coming back is a flip, not a rebuild — scroll and state exactly where you left them.
 - **Market and Hunter load before you ask** — while you sit on Home and the game is quiet, the Market and Hunter screens' code loads in the background, so the first tap on either tab opens without the download wait. Nothing loads while a claim is running or while you're playing.
+- **Same paintings, smaller pack** — a few hundred of the game's sprites (skill medallions, item and material art, camp pieces) were re-encoded into a tighter format that decodes to the exact same pixels — verified picture-by-picture against the originals, not eyeballed — and the app icon and touch icon were cut to the sizes their slots actually display. The game's download shed about two and a half megabytes; nothing on screen looks any different.
 - **The instruments are in** — the game now measures its own long frames during play, so the next round of speed work aims at measured stalls instead of guesses.
 
 ## 2026-11-30 — The chrome minds its manners
