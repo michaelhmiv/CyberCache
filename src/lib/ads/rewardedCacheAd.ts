@@ -8,6 +8,7 @@
  */
 import { AdMob, AdmobConsentStatus, type RewardAdOptions } from '@capacitor-community/admob';
 import { Capacitor } from '@capacitor/core';
+import { trackRewardedAd } from '@/lib/analytics/analytics';
 import { presentRewardedAd } from './rewardedAdPresentation';
 
 const TEST_REWARDED_AD_UNIT_ID = 'ca-app-pub-3940256099942544/5224354917';
@@ -68,25 +69,32 @@ export async function showRewardedCacheAd(userId?: string): Promise<RewardedCach
     throw new Error('Rewarded ads are available in the Android app.');
   }
 
-  await initializeAdMob();
+  trackRewardedAd('requested', 'cache');
+  try {
+    await initializeAdMob();
 
-  const adUnitId = rewardedCacheAdUnitId();
-  const options: RewardAdOptions = {
-    adId: adUnitId,
-    isTesting: shouldUseTestAds(),
-    immersiveMode: true,
-    ...(userId ? { ssv: { userId } } : {}),
-  };
+    const adUnitId = rewardedCacheAdUnitId();
+    const options: RewardAdOptions = {
+      adId: adUnitId,
+      isTesting: shouldUseTestAds(),
+      immersiveMode: true,
+      ...(userId ? { ssv: { userId } } : {}),
+    };
 
-  // Presentation settles on EVERY outcome (reward, dismiss,
-  // fail-to-show, timeout) via the shared helper — the plugin's
-  // raw show call alone never settles on dismiss/fail-to-show,
-  // which hung this lane's button with no notice (2026-11-19).
-  const reward = await presentRewardedAd(options);
+    // Presentation settles on EVERY outcome (reward, dismiss,
+    // fail-to-show, timeout) via the shared helper — the plugin's
+    // raw show call alone never settles on dismiss/fail-to-show,
+    // which hung this lane's button with no notice (2026-11-19).
+    const reward = await presentRewardedAd(options);
+    trackRewardedAd('completed', 'cache');
 
-  return {
-    adUnitId,
-    rewardAmount: Number(reward.amount ?? 1),
-    rewardType: String(reward.type ?? 'cache_box'),
-  };
+    return {
+      adUnitId,
+      rewardAmount: Number(reward.amount ?? 1),
+      rewardType: String(reward.type ?? 'cache_box'),
+    };
+  } catch (err) {
+    trackRewardedAd('failed', 'cache');
+    throw err;
+  }
 }

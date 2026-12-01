@@ -54,6 +54,7 @@ import {
   initAnalytics,
   observePlayerLevel,
   setAccountTypeProperty,
+  trackBootInteractive,
   trackScreen,
   type ScreenName,
 } from './lib/analytics/analytics';
@@ -251,6 +252,25 @@ function App() {
   useEffect(() => {
     initAnalytics();
   }, []);
+
+  // Boot-to-interactive telemetry: fire once per session once the
+  // authenticated shell has finished hydrating without a bootstrap error.
+  useEffect(() => {
+    if (!user || loading || bootstrapError) return;
+    const durationMs =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? Math.max(0, Math.round(performance.now()))
+        : 0;
+    let loafCount = 0;
+    try {
+      if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+        loafCount = performance.getEntriesByType('long-animation-frame').length;
+      }
+    } catch {
+      loafCount = 0;
+    }
+    trackBootInteractive({ duration_ms: durationMs, loaf_count: loafCount });
+  }, [user, loading, bootstrapError]);
 
   // The current surface as a GA4 screen_view: a sub-screen outranks
   // the tab beneath it; the boss door and the Garage (the Loadout
