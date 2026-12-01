@@ -343,6 +343,7 @@ describe('cache rank grants — in-memory gameplay store (the trigger twin)', ()
   it('roaming claim: crossing 9 -> 10 pays 6 (level + milestone bundle), once', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: A, player_level: 9, player_xp: xpToNextLevel(9) - 5 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: '' });
     await store.grantCacheRankTokens(A); // watermark sync: pays 8 for levels 2..9
     expect(store.cacheRankGrantLog).toEqual([
       { playerId: A, fromLevel: 0, toLevel: 9, tokens: 8 },
@@ -419,6 +420,7 @@ describe('cache rank grants — in-memory gameplay store (the trigger twin)', ()
   it('boundary 99 -> 100 pays 26 (level + the final bundle); L100 is the cap', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: A, player_level: 99, player_xp: xpToNextLevel(99) - 1 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: '' });
     await store.grantCacheRankTokens(A);
     expect(store.profiles.get(A)?.cache_rank_tokens).toBe(148);
     await store.applyChefRewards(A, rewards(1), 1, '');
@@ -632,6 +634,7 @@ describe('cache rank routes', () => {
   it('a claim body\'s forged cache-rank fields do not move the server record', async () => {
     const h = await makeRouteServer();
     h.store.seedProfile({ id: A, player_level: 1, credits: 0 });
+    h.store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const res = await post(h, '/api/claim', {
       playerId: A, areaId: 'dustwaste_frontier', ticks: 5, tickCount: 5,
       playerLevel: 10, idleMods: { offlineEarningsMod: 0, scrapYieldMod: 0, rareDropChanceMod: 0 },

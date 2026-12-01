@@ -62,11 +62,25 @@ describe('Field Manual (HelpScreen)', () => {
     // [[Endless Mode|Chaos Chamber]]) and +1 Bosses (the
     // prep-bar note cross-references
     // [[Endless Mode|Chaos Chamber]]).
+    // The World Boss page (0107, #223) moves the census
+    // 337 -> 342: the new page's own outbound links
+    // ([[Bosses]], [[Collections]], [[Leaderboards and
+    // Streaks|weekly leaderboards]]) plus inbound links from
+    // the Changelog bullet and the Economy faucet list.
+    // PR-09 (the World Boss fighting surface, #223) moves the
+    // census 342 -> 344 on this composed stack: +2 Bosses (the
+    // weekly World Boss section links [[World Boss]] twice),
+    // +1 World-Boss (the Finding-the-fight section links
+    // [[Bosses]]), -1 World-Boss (the history line's
+    // [[Leaderboards and Streaks|weekly leaderboards]] link is
+    // retired — the history lives in the panel now). Stack
+    // accounting: master 337 + PR-08's page 5 = this branch's
+    // 342 baseline; PR-05 and PR-06 contribute no wiki links.
     // Bump the pin in
     // the same change as any wiki edit that moves the census.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(337);
-    await waitFor(() => expect(screen.getByText('337')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(344);
+    await waitFor(() => expect(screen.getByText('344')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {

@@ -45,6 +45,7 @@ import {
 } from '../economy/config';
 import type { EconomyStore } from '../economy/store';
 import type { LeaderboardStore } from '../leaderboards/store';
+import type { WorldBossStore } from '../worldBoss/store';
 
 export interface JobRoutesConfig extends AuthConfig {
   /** CHEF_JOB_SECRET; when empty the /api/jobs/* routes are not mounted. */
@@ -57,6 +58,8 @@ export interface JobRoutesConfig extends AuthConfig {
   economyConfig?: EconomyConfig;
   /** Weekly leaderboard settlement (0035); absent = settlement skipped. */
   leaderboardStore?: LeaderboardStore;
+  /** Weekly World Boss settlement (0107); absent = settlement skipped. */
+  worldBossStore?: WorldBossStore;
 }
 
 /** UTC day (YYYY-MM-DD) `offsetDays` before today. */
@@ -149,7 +152,27 @@ export function mountJobRoutes(app: Express, store: JobStore, config: JobRoutesC
           leaderboardSettlement = { error: 'leaderboard_settlement_failed' };
         }
       }
-      return { job: 'daily-heartbeat', recorded, economyMetrics, leaderboardSettlement };
+      // Weekly World Boss settlement (0107): every closed week
+      // settles exactly once inside cc_settle_world_boss_week; the
+      // heartbeat is just the vehicle, same posture as the
+      // leaderboard settlement above — reported, never fatal,
+      // retried tomorrow.
+      let worldBossSettlement: Record<string, unknown> | null = null;
+      if (config.worldBossStore) {
+        try {
+          const settled = await config.worldBossStore.settleClosedWorldBossWeeks(new Date());
+          worldBossSettlement = {
+            settledWeeks: settled.settledWeeks,
+            payoutsPaid: settled.payoutsPaid,
+            creditsPaid: settled.creditsPaid,
+            cacheKeysPaid: settled.cacheKeysPaid,
+          };
+        } catch (err) {
+          console.error('[chef-jobs] world boss settlement failed', err);
+          worldBossSettlement = { error: 'world_boss_settlement_failed' };
+        }
+      }
+      return { job: 'daily-heartbeat', recorded, economyMetrics, leaderboardSettlement, worldBossSettlement };
     });
 
     // --- Economy admin (0018) -------------------------------------

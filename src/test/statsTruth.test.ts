@@ -210,6 +210,8 @@ describe('stats truth — roaming claim (HTTP)', () => {
     });
     store.seedProfile({ id: A, player_level: 10 });
     store.seedProfile({ id: B, player_level: 10 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
+    store.seedActiveAction({ user_id: B, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     const weapon = makeWeapon();
     const classMod = makeClassMod();
@@ -258,6 +260,8 @@ describe('stats truth — roaming claim (HTTP)', () => {
     });
     store.seedProfile({ id: A, player_level: 10 });
     store.seedProfile({ id: B, player_level: 10 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
+    store.seedActiveAction({ user_id: B, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     const weapon = makeWeapon();
     const classMod = makeClassMod();
@@ -282,8 +286,17 @@ describe('stats truth — roaming claim (HTTP)', () => {
 
   it('(b) shield mitigation is real in roaming: an 80% mitigation shield cuts HP damage vs the same shield at 0%', async () => {
     const { base, store, tokenA, tokenB } = await makeServer();
-    store.seedProfile({ id: A, player_level: 10 });
-    store.seedProfile({ id: B, player_level: 10 });
+    const depletedShieldState = {
+      currentHp: computeHunterMaxHp(10, 500),
+      shieldHp: 0,
+      shieldNovaArmed: false,
+      trickleArmed: true,
+      tickCount: 0,
+    };
+    store.seedProfile({ id: A, player_level: 10, roaming_survival_state: { ...depletedShieldState } });
+    store.seedProfile({ id: B, player_level: 10, roaming_survival_state: { ...depletedShieldState } });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
+    store.seedActiveAction({ user_id: B, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     const survival = { currentHp: 10000, shieldHp: 0, maxHp: 10000 };
     // T1R (passive shield recharge, 2026-11-10): a live recharge rate
@@ -321,6 +334,7 @@ describe('stats truth — roaming claim (HTTP)', () => {
   it('(d) no area gate: an under-level claim on the top area is served — danger is a warning, not a wall', async () => {
     const { base, store, tokenA } = await makeServer();
     store.seedProfile({ id: A, player_level: 1, credits: 50 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'helixworks_labyrinth' });
 
     // HelixWorks Labyrinth was the level-25 area. Owner ruling
     // 2026-11-02 removed the lock: the level-1 hunter's claim is
@@ -337,6 +351,7 @@ describe('stats truth — roaming claim (HTTP)', () => {
     expect(profile.last_claimed_tick).toBe(5);
 
     // Control: the same player claims the starting area fine.
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const ok = await post(base, '/api/claim', {
       playerId: A, areaId: 'dustwaste_frontier', ticks: 5, tickCount: 10, playerLevel: 1,
       survival: ALIVE,

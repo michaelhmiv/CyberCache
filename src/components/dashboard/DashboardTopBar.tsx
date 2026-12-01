@@ -151,6 +151,7 @@ function CornerBadge({ text, icon, color }: { text?: string; icon?: PxIconName; 
 
 const SOLD_ACCENT = GAIN_GREEN;
 const BENCH_ACCENT = '#FFA01F';
+const WORLD_BOSS_ACCENT = '#FF5A48';
 
 interface DashboardTopBarProps {
   /** App navigation for the announcement chips' destinations
@@ -181,9 +182,11 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
   const lastSettlement = useOfflineRecapStore((s) => s.lastSettlement);
   const soldAnnouncement = useAnnouncementsStore((s) => s.sold);
   const benchAnnouncement = useAnnouncementsStore((s) => s.bench);
+  const worldBossAnnouncement = useAnnouncementsStore((s) => s.worldboss);
   const checkSales = useAnnouncementsStore((s) => s.checkSales);
   const acknowledgeSold = useAnnouncementsStore((s) => s.acknowledgeSold);
   const acknowledgeBench = useAnnouncementsStore((s) => s.acknowledgeBench);
+  const acknowledgeWorldBoss = useAnnouncementsStore((s) => s.acknowledgeWorldBoss);
   const [sheet, setSheet] = useState<TopSheet>(null);
 
   // The check-in + board reads fire HERE, on Dashboard mount —
@@ -221,7 +224,7 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
   // this row — past tense, pulsing until acknowledged, opening
   // their destination. One at a time, in the owner's order:
   // market sale proceeds first, then a finished bench job.
-  const announcement = visibleAnnouncement({ sold: soldAnnouncement, bench: benchAnnouncement });
+  const announcement = visibleAnnouncement({ sold: soldAnnouncement, bench: benchAnnouncement, worldboss: worldBossAnnouncement });
 
   // Unspent skill points (Arena Plates follow-on, owner-approved
   // 2026-11-05): a standing state, not an event, so it does not
@@ -249,6 +252,10 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
   const openBench = () => {
     acknowledgeBench();
     onNavigate?.('workshop');
+  };
+  const openWorldBoss = () => {
+    acknowledgeWorldBoss();
+    onNavigate?.('world-boss');
   };
 
   // The level pop-up's Home door: the Strip's LV segment (Home
@@ -669,6 +676,37 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
             style={{ color: SOLD_ACCENT }}
           >
             +{soldAnnouncement.totalProceeds.toLocaleString()} cr
+          </span>
+        </button>
+      )}
+      {announcement === 'worldboss' && worldBossAnnouncement && (
+        <button
+          type="button"
+          data-testid="announce-worldboss-chip"
+          aria-label={
+            worldBossAnnouncement.count === 1
+              ? `World Boss paid — +${worldBossAnnouncement.totalCredits.toLocaleString()} credits, already in your balance. Opens the World Boss.`
+              : `World Boss paid — ${worldBossAnnouncement.count} weeks settled, +${worldBossAnnouncement.totalCredits.toLocaleString()} credits, already in your balance. Opens the World Boss.`
+          }
+          onClick={openWorldBoss}
+          className="bl-panel relative flex min-h-[40px] w-full items-center gap-2 overflow-hidden px-2.5 py-1.5 text-left"
+        >
+          <ClaimPulse color={WORLD_BOSS_ACCENT} testId="announce-worldboss-pulse" />
+          <PxIcon name="skull" size={15} />
+          <span
+            className="whitespace-nowrap text-[11px] font-black uppercase tracking-wider"
+            style={{ color: WORLD_BOSS_ACCENT }}
+          >
+            {worldBossAnnouncement.count === 1 ? 'World Boss paid' : `World Boss paid ×${worldBossAnnouncement.count}`}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-xs font-bold text-text-primary">
+            {worldBossAnnouncement.latestWeek ? `Week of ${worldBossAnnouncement.latestWeek} settled — payout landed automatically` : 'Weekly payout landed automatically'}
+          </span>
+          <span
+            className="shrink-0 whitespace-nowrap text-[13px] font-black tabular-nums"
+            style={{ color: WORLD_BOSS_ACCENT }}
+          >
+            +{worldBossAnnouncement.totalCredits.toLocaleString()} cr{worldBossAnnouncement.totalKeys > 0 ? ` · ${worldBossAnnouncement.totalKeys} key${worldBossAnnouncement.totalKeys === 1 ? '' : 's'}` : ''}
           </span>
         </button>
       )}

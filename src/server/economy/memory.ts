@@ -457,10 +457,19 @@ export class InMemoryEconomyStore implements EconomyStore {
 
     const creditsMintedVendorBuyback = sumBy(['cc_vendor_sell'], (p) =>
       num(dig(p, 'total_payout')));
+    // Weekly World Boss meters (0107): settlement credits fold
+    // into the minted total, exactly as in SQL; attempts and
+    // tiers cleared count the day's attempt ledger rows.
+    const creditsMintedWorldBoss = sumBy(['cc_settle_world_boss_week'], (p) =>
+      num(dig(p, 'credits_awarded')));
+    const worldBossAttempts = rows.filter(
+      (r) => r.action_type === 'cc_apply_world_boss_attempt').length;
+    const worldBossTiersCleared = sumBy(['cc_apply_world_boss_attempt'], (p) =>
+      num(dig(p, 'tiers_cleared')));
     const creditsMintedTotal =
       creditsMintedRoaming + creditsMintedBoss + creditsMintedOffline + creditsMintedOther
       + creditsMintedVendorBuyback + endlessCreditsPaid + creditsMintedDispatch + creditsMintedCourier
-      + creditsMintedLoginStreak;
+      + creditsMintedLoginStreak + creditsMintedWorldBoss;
     const creditsDestroyedTotal =
       creditsDestroyedMarketFees + creditsDestroyedVendor + creditsDestroyedResurrection
       + creditsDestroyedRespec + creditsDestroyedBossEntryFees + creditsDestroyedBossDeathFees
@@ -568,6 +577,9 @@ export class InMemoryEconomyStore implements EconomyStore {
       creditsMintedLoginStreak,
       cacheFragmentsFromLoginStreak,
       cacheKeysFromLoginStreak,
+      creditsMintedWorldBoss,
+      worldBossAttempts,
+      worldBossTiersCleared,
       researchEnrollmentsStarted,
       researchCoursesCompleted,
       researchCreditsDestroyed,

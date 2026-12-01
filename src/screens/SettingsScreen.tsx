@@ -10,6 +10,7 @@ import { setOfflineCapLimiter } from '@/lib/api/offlineCapService';
 import { getAutoSalvageRule, setAutoSalvageRule, type AutoSalvageRule } from '@/lib/api/autoSalvageService';
 import { getResearchState } from '@/lib/chef/chefClient';
 import { DeleteAccountControl } from '@/components/profile/DeleteAccountControl';
+import { HapticsSettingsCard, TimerRemindersSettingsCard } from '@/components/profile/DeviceFeedbackSettings';
 
 const SUPPORT_URL = 'https://chef-production.up.railway.app/support.html';
 
@@ -312,6 +313,10 @@ export const SettingsScreen: React.FC = () => {
           Applied as roaming and offline drops land. Boss loot, cache contents, market goods, and crafted items are never auto-salvaged, and gear already in your bag is never swept.
         </div>
       </MobileCard>
+
+      <HapticsSettingsCard />
+
+      <TimerRemindersSettingsCard />
 
       <MobileCard className="space-y-2" rarityColor="#3B82F6">
         <div className="flex items-center gap-2">

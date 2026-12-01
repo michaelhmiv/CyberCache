@@ -223,6 +223,7 @@ describe('cache-key remainder round-trip (F3)', () => {
       economyConfig: economy({ cacheKeyChance: 0.03, eventChanceBase: 0 }),
     });
     store.seedProfile({ id: A });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     const first = await post(base, '/api/claim', claimBody(20, 20), tokenA);
     expect(first.status).toBe(200);
@@ -251,6 +252,7 @@ describe('cache-key remainder round-trip (F3)', () => {
       economyConfig: economy({ cacheKeyChance: 0.15, eventChanceBase: 0 }),
     });
     store.seedProfile({ id: A });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const res = await post(base, '/api/claim', claimBody(20, 20), tokenA);
     expect(res.status).toBe(200);
     const rewards = res.json.rewards as ClaimRewards;
@@ -268,6 +270,7 @@ describe('cache-key remainder round-trip (F3)', () => {
       economyConfig: economy({ eventChanceBase: 0 }),
     });
     store.seedProfile({ id: A, cache_key_remainder: 0.999999 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const res = await post(base, '/api/claim', claimBody(1, 1), tokenA);
     expect(res.status).toBe(200);
     const rewards = res.json.rewards as ClaimRewards;

@@ -78,6 +78,14 @@ import {
   ACTION_SKILL_DEFS,
   type ActionSkillFirePlan,
 } from '../content/actionSkills';
+import {
+  WORLD_BOSS_MODIFIER_BY_ID,
+  attemptDamageFromSim,
+  combinedModifierFold,
+  fnv1a,
+  worldBossDefFor,
+  type WorldBossCycleFacts,
+} from '../content/worldBoss';
 import { getEligibleLegendaryEffects } from '../constants/legendaryEffects';
 import {
   getBossConsumableUsage,
@@ -184,7 +192,12 @@ export interface ClaimRequest {
     totalKills: number;
     lastKilledMonsterId: string | null;
   };
-  /** Current survival HP and shield from the client. */
+  /**
+   * Authoritative starting survival HP and shield for the claim.
+   * Foreground routes populate this exclusively from server-persisted
+   * `profiles.roaming_survival_state` (migration 0106) and canonical
+   * gear/level ceilings — never from the client request body.
+   */
   survival?: {
     currentHp: number;
     shieldHp: number;
@@ -3057,6 +3070,80 @@ export function processEndlessEncounter(request: EndlessEncounterRequest): Endle
       adjustedWinChance,
       effectiveDps: serverGearEffectiveDps,
       timeToKill: sim.timeToKill,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Weekly World Boss (0107, #223) — the communal damage race.
+// ---------------------------------------------------------------------------
+
+export interface WorldBossAttemptRequest extends Omit<BossSimulationInput, 'boss' | 'consumables'> {
+  playerId: string;
+  /** The attempt nonce (the applier's idempotency key). */
+  nonce: string;
+  /** The current cycle facts, read from the server cycle row by the route. */
+  cycle: WorldBossCycleFacts;
+}
+
+export interface WorldBossAttemptChefResult {
+  actionType: 'cc_apply_world_boss_attempt';
+  /** Damage the applier burns into the shared pool. */
+  damage: number;
+  telemetry: {
+    serverRolled: true;
+    effectiveDps: number;
+    survivalScore: number;
+    chaos: number;
+  };
+}
+
+/**
+ * Price one world boss attempt: the shared boss simulator runs the
+ * player's server-derived build against the chassis def for the
+ * cycle's CURRENT tier (content: src/content/worldBoss.ts), and the
+ * attempt's damage is the deterministic fold attemptDamageFromSim —
+ * effective DPS over the engagement window, prorated by how long
+ * the build survives the chassis's damage budget, with the
+ * nonce-seeded chaos wobble every boss resolution carries. There
+ * is no win/lose roll: the boss is a shared pool, and the applier
+ * (cc_apply_world_boss_attempt) owns the burn + tier escalation.
+ *
+ * Attempts price NO consumables in v1 (the request carries none):
+ * an uncountered raw build race — prepared-consumable pricing is
+ * PR-09 scope, so nothing here grants a buff nothing paid for.
+ */
+export function processWorldBossAttempt(request: WorldBossAttemptRequest): WorldBossAttemptChefResult {
+  const boss = worldBossDefFor(request.cycle);
+  const input: BossSimulationInput = { ...request, boss, consumables: {} };
+  const sim = simulateBoss(input);
+
+  const modifiers = request.cycle.modifierIds
+    .map((id) => WORLD_BOSS_MODIFIER_BY_ID.get(id))
+    .filter((m): m is NonNullable<typeof m> => !!m);
+  const fold = combinedModifierFold(modifiers);
+
+  // One RNG stream per (player, week, nonce) — a replay re-derives
+  // the identical damage, and the applier's ledger makes it free.
+  const rng = createTickRng(request.playerId, `world-boss:${request.cycle.isoWeek}`, fnv1a(request.nonce));
+  const rm = getBossRiskModifiers(request.risk);
+  const chaos = (rng() - 0.5) * 0.1 + rm.chaos;
+
+  const damage = attemptDamageFromSim({
+    effectiveDPS: sim.effectiveDPS,
+    survivalScore: sim.survivalScore,
+    attemptDamageMult: fold.attemptDamageMult,
+    chaos,
+  });
+
+  return {
+    actionType: 'cc_apply_world_boss_attempt',
+    damage,
+    telemetry: {
+      serverRolled: true,
+      effectiveDps: sim.effectiveDPS,
+      survivalScore: sim.survivalScore,
+      chaos,
     },
   };
 }

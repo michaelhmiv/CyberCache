@@ -87,7 +87,23 @@ function lethalClaim(tickCount = 20) {
 }
 
 async function killViaClaim(h: Harness, credits: number) {
-  h.store.seedProfile({ id: A, player_level: 60, credits });
+  h.store.seedProfile({
+    id: A,
+    player_level: 60,
+    credits,
+    roaming_survival_state: {
+      currentHp: 1,
+      shieldHp: 0,
+      shieldNovaArmed: false,
+      trickleArmed: true,
+      tickCount: 0,
+    },
+  });
+  h.store.seedActiveAction({
+    user_id: A,
+    active_action: 'roaming_loot',
+    target_id: TOP_AREA.id,
+  });
   const res = await post(h.base, '/api/claim', lethalClaim(), h.tokenA);
   expect(res.status).toBe(200);
   const survival = res.json.survival as Record<string, unknown>;

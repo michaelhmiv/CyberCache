@@ -26,6 +26,11 @@ job before earning anything.
   see [[Leaderboards and Streaks]].
 - **Dispatch missions** — completed dispatches pay credits; see
   [[Actions and Occupations]].
+- **[[World Boss]] settlement** — when a world boss week closes, the
+  60/40 split pays every contributor: a personal credit ladder for
+  your own damage, plus a communal rate for every tier the whole
+  player base cleared. It also pays cache keys (the milestone top
+  step and the communal leg) — never Legendary cores.
 - **Selling on [[The Market]]** — another player's credits become yours
   (minus the fee below). A transfer, not a creation — except that the
   fee share leaves the economy for good.

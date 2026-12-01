@@ -150,6 +150,7 @@ describe('mastery alignment — roaming claims (HTTP)', () => {
   it('a claim in Redline Circuit grants locations.redline_circuit (not Dustwaste) + weapons.pistol', async () => {
     const { base, store, tokenA } = await makeServer();
     store.seedProfile({ id: A, player_level: 10 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'redline_circuit' });
     const weapon = makeWeapon();
     equipPrimary(store, weapon);
 
@@ -173,6 +174,7 @@ describe('mastery alignment — roaming claims (HTTP)', () => {
   it('a Dustwaste claim lands on the original locations.dustwaste definition', async () => {
     const { base, store, tokenA } = await makeServer();
     store.seedProfile({ id: A, player_level: 10 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const weapon = makeWeapon();
     equipPrimary(store, weapon);
 

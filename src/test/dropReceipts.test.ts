@@ -158,6 +158,7 @@ describe('AL-1 drop receipts', () => {
   it('roam claims through the route store stamped items and write source_id', async () => {
     const { base, store, token } = await makeServer();
     store.seedProfile({ id: A, credits: 100 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: AREA });
 
     // Drive cumulative 20-tick claims until drops land (seeded RNG —
     // deterministic). 200 ticks at the shaped gear chance yields many.

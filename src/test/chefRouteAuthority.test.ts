@@ -21,7 +21,9 @@ describe('Chef route authority boundaries', () => {
     expect(claimRouteSource).toContain('getAuthenticatedChefPlayer');
     expect(authSource).toContain('verifyAccessToken(config.jwtSecret, token)');
     expect(authSource).toContain('verified.claims.sub');
-    expect(roamingHandlerSource).toContain('const claim: ClaimRequest = { ...body, playerId, maxTicks: undefined }');
+    expect(roamingHandlerSource).toContain('const claimWithConsumables: ClaimRequest = {');
+    expect(roamingHandlerSource).not.toContain('...body');
+    expect(roamingHandlerSource).toContain('resolveRoamingSurvivalState(');
     expect(claimRouteSource).toContain('const request: BossAttemptRequest = {');
     expect(claimRouteSource).toContain('playerLevel: serverLevel');
     expect(claimRouteSource).toContain('playerCredits: serverCredits');

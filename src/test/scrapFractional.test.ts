@@ -142,6 +142,7 @@ describe('fractional scrap — profile bank persistence (in-memory store)', () =
   it('applyChefRewards persists the bank; reads return it; omitting it leaves it untouched', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: PLAYER });
+    store.seedActiveAction({ user_id: PLAYER, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     const before = await store.getRoamingProfile(PLAYER);
     expect(before?.scrap_remainder).toBe(0);

@@ -454,6 +454,12 @@ export function createSettleOfflineHandler(
           res.json({ settled: false, reason: (zeroSettlement?.reason as string) || 'error', detail: zeroSettlement?.detail });
           return;
         }
+        try {
+          await store.saveRoamingSurvivalState(playerId, null);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          console.error('[chef] settlement survival state reset failed:', message);
+        }
         const zeroElapsedMs = Number(zeroSettlement.elapsed_ms ?? elapsedMs);
         const zeroCappedMs = Number(zeroSettlement.capped_ms ?? capMs);
         res.json({
@@ -625,6 +631,17 @@ export function createSettleOfflineHandler(
           const message = err instanceof Error ? err.message : String(err);
           console.error('[chef] settlement consumable state save failed:', message);
         }
+      }
+
+      // Clear persisted foreground survival state (migration 0106): offline
+      // settlement has advanced last_claimed_tick, so the next foreground
+      // claim starts a clean survival pool. Best-effort log-and-continue;
+      // resolveRoamingSurvivalState's staleness check also guarantees reset.
+      try {
+        await store.saveRoamingSurvivalState(playerId, null);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('[chef] settlement survival state reset failed:', message);
       }
 
       // Persist the vehicle outcome (Phase 2b): same treatment as

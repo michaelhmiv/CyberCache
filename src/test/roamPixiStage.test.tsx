@@ -17,13 +17,6 @@ import { Element, Manufacturer, Rarity, WeaponType } from '@/types/game';
 import type { TickEvent } from '@/store/slices/tickSlice';
 import type { Weapon } from '@/types/items';
 
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
-
 // The Pixi chunk must never load in jsdom (no WebGL → the wrapper
 // never selects it); mock the lazy module so any accidental import
 // is observable instead of pulling PixiJS into the test env. The

@@ -15,8 +15,11 @@ import {
   useSalvageFeedStore,
   useSurvivalStore,
   useWorkshopStore,
+  useWorldBossStore,
 } from '@/store';
 import { BossEncounterPanel } from '@/components/fight/BossEncounterPanel';
+import { WorldBossPanel } from '@/components/fight/WorldBossPanel';
+import { WORLD_BOSS_CHASSIS_BY_ID } from '@/content/worldBoss';
 import { EndlessPanel } from '@/components/fight/EndlessPanel';
 import { ExtractionPanel } from '@/components/fight/ExtractionPanel';
 import { BossPickerList } from '@/components/fight/BossPickerList';
@@ -181,6 +184,11 @@ export const ActionScreenContextual: React.FC<{
   const [confirmSalvageId, setConfirmSalvageId] = useState<string | null>(null);
   const [showEndless, setShowEndless] = useState(false);
   const [showExtraction, setShowExtraction] = useState(false);
+  // The World Boss as a view (PR-09): like the Endless/Extraction
+  // prep panels, the world boss workspace can open WITHOUT
+  // claiming the action slot — looking never switches the action;
+  // the panel's own Attempt control stages the encounter.
+  const [showWorldBoss, setShowWorldBoss] = useState(false);
   // The Craft bench as a view (consolidation, 2026-11-04): like the
   // Endless/Extraction prep panels, the bench workspace can open
   // WITHOUT claiming the action slot — looking at the bench never
@@ -231,6 +239,36 @@ export const ActionScreenContextual: React.FC<{
   useEffect(() => {
     if (endlessVisible) trackScreen('Endless');
   }, [endlessVisible]);
+  // World Boss door intent (PR-09): the announcement chip (and
+  // any future door) asks the world boss store to open the view;
+  // each fresh nonce opens it once. A staged world boss encounter
+  // (the activity record's target is a chassis) also opens the
+  // view — the panel owns that encounter's prep and result, never
+  // the regional boss panel.
+  const worldBossOpenNonce = useWorldBossStore((s) => s.openNonce);
+  const appliedWorldBossNonceRef = useRef(0);
+  const stagedWorldBoss = currentKind === 'boss_fight' && !!activity.current.targetId && WORLD_BOSS_CHASSIS_BY_ID.has(activity.current.targetId);
+  useEffect(() => {
+    if (worldBossOpenNonce > appliedWorldBossNonceRef.current) {
+      appliedWorldBossNonceRef.current = worldBossOpenNonce;
+      setShowEndless(false);
+      setShowExtraction(false);
+      setShowCraftBench(false);
+      setShowWorldBoss(true);
+      setShowSwitch(false);
+    }
+  }, [worldBossOpenNonce]);
+  // Render-phase adjustment (the craftBenchIntent pattern above):
+  // a freshly staged world boss encounter opens its view in the
+  // same commit that staged it.
+  const [appliedStagedWorldBoss, setAppliedStagedWorldBoss] = useState(false);
+  if (stagedWorldBoss !== appliedStagedWorldBoss) {
+    setAppliedStagedWorldBoss(stagedWorldBoss);
+    if (stagedWorldBoss) setShowWorldBoss(true);
+  }
+  useEffect(() => {
+    if (showWorldBoss) trackScreen('World Boss');
+  }, [showWorldBoss]);
   const bossPhase = activity.current.bossPhase;
   const isBossPrep = currentKind === 'boss_fight' && bossPhase === 'prep';
   const isBossFight = currentKind === 'boss_fight' && bossPhase === 'fight';
@@ -298,6 +336,7 @@ export const ActionScreenContextual: React.FC<{
       setShowEndless(false);
       setShowExtraction(false);
       setShowCraftBench(false);
+      setShowWorldBoss(false);
       setShowAreaSelect(false);
       setShowBossPicker(false);
       setShowSalvagePicker(false);
@@ -494,6 +533,15 @@ export const ActionScreenContextual: React.FC<{
   const commonProps: CommonPanelProps = { playerLevel: player.level, selectedArea, setSelectedArea: idle.setSelectedRoamingArea, startRoam, startPrep, startBossFight, openBoss: onOpenBossSelect, startSalvage, onNavigate };
 
   const workspace = (() => {
+    // World Boss (PR-09): the panel owns the workspace while its
+    // view is open — from the boss picker's segment switch, the
+    // announcement chip's door, or a staged world boss encounter.
+    // Like the bench view it can open without claiming the slot;
+    // its Attempt control stages the encounter itself.
+    if (showWorldBoss) {
+      return <WorldBossPanel onLeave={() => { setShowWorldBoss(false); setShowBossPicker(true); }} />;
+    }
+
     // Endless (0028): the Chamber owns the workspace while a run
     // holds the slot, and opens in prep mode from the switch grid —
     // entering (the fee, the belt burn, the slot) is the panel's own
@@ -676,6 +724,7 @@ export const ActionScreenContextual: React.FC<{
   const openEndless = useCallback(() => {
     setShowExtraction(false);
     setShowCraftBench(false);
+    setShowWorldBoss(false);
     setShowEndless(true);
     setShowSwitch(false);
   }, []);
@@ -683,7 +732,20 @@ export const ActionScreenContextual: React.FC<{
   const openExtraction = useCallback(() => {
     setShowEndless(false);
     setShowCraftBench(false);
+    setShowWorldBoss(false);
     setShowExtraction(true);
+    setShowSwitch(false);
+  }, []);
+
+  // The World Boss view (PR-09): mutually exclusive with the
+  // other view panels (QC B2), opened from the boss picker
+  // sheet's segment switch and from the announcement chip's door
+  // intent on the world boss store.
+  const openWorldBoss = useCallback(() => {
+    setShowEndless(false);
+    setShowExtraction(false);
+    setShowCraftBench(false);
+    setShowWorldBoss(true);
     setShowSwitch(false);
   }, []);
 
@@ -694,6 +756,7 @@ export const ActionScreenContextual: React.FC<{
   const openCraftBench = useCallback(() => {
     setShowEndless(false);
     setShowExtraction(false);
+    setShowWorldBoss(false);
     setShowCraftBench(true);
     setShowSwitch(false);
   }, []);
@@ -711,6 +774,9 @@ export const ActionScreenContextual: React.FC<{
     : (currentKind === 'extraction' || showExtraction) ? 'extract'
     : (currentKind === 'crafting' || currentKind === 'workshop_service' || showCraftBench) ? 'craft'
     : null;
+  // The World Boss view (PR-09) lights the same Boss stop — it is
+  // a segment of the Boss workspace, not a sixth rail stop.
+  const railStop: HomeModeRailStop | null = showWorldBoss ? 'boss' : railActiveStop;
 
   const handleRailSelect = useCallback((stop: HomeModeRailStop) => {
     switch (stop) {
@@ -830,7 +896,7 @@ export const ActionScreenContextual: React.FC<{
           and the Switch Action sheet below keeps every path it
           had, Salvage included. */}
       <div className="relative">
-        <HomeModeRail activeStop={railActiveStop} onSelect={handleRailSelect} />
+        <HomeModeRail activeStop={railStop} onSelect={handleRailSelect} />
       </div>
 
       {/* 2. Stage + hero rundown — the rundown attaches to the
@@ -846,12 +912,13 @@ export const ActionScreenContextual: React.FC<{
           area={selectedArea}
           weapon={activityWeapon}
           bossName={prepBossTarget?.name}
-          boss={currentKind === 'boss_fight' ? (currentBoss ?? prepBossTarget) : undefined}
+          boss={currentKind === 'boss_fight' && !stagedWorldBoss ? (currentBoss ?? prepBossTarget) : undefined}
           playerLevel={player.level}
           equippedCount={equippedCount}
           activityKind={currentKind}
           bossPhase={bossPhase}
           endlessRunId={currentKind === 'endless_run' ? activity.current.targetId : undefined}
+          worldBossTargetId={stagedWorldBoss ? activity.current.targetId : undefined}
           stageControls={stageControls}
         />
         {/* The zone answers for the current mode (owner rulings
@@ -873,7 +940,7 @@ export const ActionScreenContextual: React.FC<{
         ) : currentKind === 'crafting' ? (
           <BenchRundown />
         ) : (
-          <HeroRundown boss={currentKind === 'boss_fight' ? (currentBoss ?? prepBossTarget) : null} />
+          <HeroRundown boss={currentKind === 'boss_fight' && !stagedWorldBoss ? (currentBoss ?? prepBossTarget) : null} />
         )}
       </div>
 
@@ -933,6 +1000,34 @@ export const ActionScreenContextual: React.FC<{
           <AreaPickerList onSelect={(area) => idle.setSelectedRoamingArea(area.id)} onStart={(area) => startRoam(area)} />
         </ContextualPickerSheet>
         <ContextualPickerSheet open={showBossPicker} title="Choose Boss Target" detail="Pick your mark — check its intel and weaknesses, then prep the fight." onClose={() => setShowBossPicker(false)}>
+          {/* The Boss workspace's segment switch (PR-09, DESIGN.md
+              §2): Regional Bosses is this sheet's list; World Boss
+              is the weekly shared pool, one tap through to its
+              panel in the workspace. Zero new Home rail stops —
+              both segments live behind the rail's one Boss stop. */}
+          <div className="mb-3 grid grid-cols-2 gap-2" role="tablist" aria-label="Boss workspace">
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-testid="boss-segment-regional"
+              onClick={() => setShowWorldBoss(false)}
+              className="min-h-[44px] border-2 border-amber bg-amber/10 px-2 py-2 text-xs font-black uppercase tracking-wider text-amber"
+            >
+              Regional Bosses
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-testid="boss-segment-world"
+              onClick={() => { setShowBossPicker(false); openWorldBoss(); }}
+              className="min-h-[44px] border-2 border-border bg-surface px-2 py-2 text-left"
+            >
+              <span className="block text-xs font-black uppercase tracking-wider text-text-primary">World Boss</span>
+              <span className="block truncate text-[11px] font-bold normal-case tracking-normal text-text-muted">Weekly shared pool · one boss for every hunter</span>
+            </button>
+          </div>
           <BossPickerList onSelect={(boss) => startPrep(boss)} />
         </ContextualPickerSheet>
         <ContextualPickerSheet open={showSalvagePicker} title="Choose Salvage Item" detail="Select any unlocked item to break down — salvage settles instantly. Estimates are the base scrap award; the server adds skill bonuses." onClose={() => { setConfirmSalvageId(null); setShowSalvagePicker(false); }}>

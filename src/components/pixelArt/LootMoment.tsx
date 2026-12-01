@@ -1,3 +1,4 @@
+import { triggerHaptic } from '@/lib/feedback/haptics';
 import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { GearItem, Weapon } from '@/types/items';
@@ -633,8 +634,11 @@ export const LootMoment: React.FC<LootMomentProps> = ({
   useEffect(() => {
     if (state.status !== 'settled' || !state.held || settledFiredRef.current) return;
     settledFiredRef.current = true;
+    // PR-05: an Epic/Legendary land gets the success beat (native only).
+    const landedRarity = plan?.finale?.card.rarity;
+    if (landedRarity === 'Epic' || landedRarity === 'Legendary') triggerHaptic('legendary_drop');
     onSettled?.();
-  }, [state.status, state.held, onSettled]);
+  }, [state.status, state.held, onSettled, plan]);
 
   // Light-mode settled linger (Stage Iteration R2): the ladder's
   // durations are owner law and are NOT retimed — a Common roaming

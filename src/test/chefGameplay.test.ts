@@ -128,6 +128,7 @@ describe('legacy Chef gameplay routes (B6)', () => {
   it('accepts the body jwt field like the June client sends', async () => {
     const { base, store, tokenA } = await makeServer();
     store.seedProfile({ id: A, credits: 100 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const res = await post(base, '/api/claim', { ...CLAIM_BODY, jwt: tokenA });
     expect(res.status).toBe(200);
   });
@@ -143,6 +144,7 @@ describe('legacy Chef gameplay routes (B6)', () => {
   it('claim: applies rewards through the store and advances last_claimed_tick', async () => {
     const { base, store, tokenA } = await makeServer(new InMemoryChefGameplayStore(), { now: DUSTWASTE_COLD_DAY });
     store.seedProfile({ id: A, credits: 100 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const res = await post(base, '/api/claim', CLAIM_BODY, tokenA);
     expect(res.status).toBe(200);
     // Fractional credits (migration 0010): Dustwaste 0.75/tick x 5 ticks
@@ -157,6 +159,7 @@ describe('legacy Chef gameplay routes (B6)', () => {
   it('claim: replaying a claimed tickCount is a 409 and changes nothing', async () => {
     const { base, store, tokenA } = await makeServer(new InMemoryChefGameplayStore(), { now: DUSTWASTE_COLD_DAY });
     store.seedProfile({ id: A, credits: 100 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     await post(base, '/api/claim', CLAIM_BODY, tokenA);
     const res = await post(base, '/api/claim', CLAIM_BODY, tokenA);
     expect(res.status).toBe(409);
@@ -168,6 +171,7 @@ describe('legacy Chef gameplay routes (B6)', () => {
   it('claim: on a day dustwaste_frontier is the hot area, the +10% yield bonus pays out', async () => {
     const { base, store, tokenA } = await makeServer(new InMemoryChefGameplayStore(), { now: DUSTWASTE_HOT_DAY });
     store.seedProfile({ id: A, credits: 100 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const res = await post(base, '/api/claim', CLAIM_BODY, tokenA);
     expect(res.status).toBe(200);
     // Same claim as the base-rate pin above, one UTC day later:

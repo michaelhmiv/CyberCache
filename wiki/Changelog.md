@@ -9,6 +9,9 @@ Per-release notes for CyberCache, newest first. Entries are written by hand in t
 - **Market and Hunter load before you ask** — while you sit on Home and the game is quiet, the Market and Hunter screens' code loads in the background, so the first tap on either tab opens without the download wait. Nothing loads while a claim is running or while you're playing.
 - **Same paintings, smaller pack** — a few hundred of the game's sprites (skill medallions, item and material art, camp pieces) were re-encoded into a tighter format that decodes to the exact same pixels — verified picture-by-picture against the originals, not eyeballed — and the app icon and touch icon were cut to the sizes their slots actually display. The game's download shed about two and a half megabytes; nothing on screen looks any different.
 - **The instruments are in** — the game now measures its own long frames during play, so the next round of speed work aims at measured stalls instead of guesses.
+- **A World Boss wakes up** — the server now runs a weekly communal damage race: one shared health pool on a monthly-rotating chassis with two seeded weekly modifiers, infinite Overkill tiers when the pool breaks, and an automatic 60/40 personal/communal payout when the week closes. The full rules live on the [[World Boss]] page; the fighting surface arrives in a follow-up.
+- **The World Boss gets its fighting surface** — the weekly communal race now lives in Home's Boss workspace, behind the same Boss door as the regional ladder: a segment switch at the top of the boss picker flips between Regional Bosses and World Boss, no new rail stop. The panel carries the live tier pool and its Overkill progress, the week's two modifier rules, your personal milestone track, the communal settlement preview, and your past weeks' payouts; attempts play out on the Home stage like every other fight. A settled week announces itself under the claim row — it pays automatically, so there is nothing to claim — and the opt-in reminder from the haptics update can now ping you in the week's final six hours.
+- **The game can tap you back** — on the native builds, tab taps, cache cracks, kills, and boss telegraphs now land with a short vibration beat, and Settings gains opt-in timer reminders: turn one on and the game pings you when your bench job, dispatch run, or extraction pass finishes — timed from the server's own completion clocks, with quiet hours that hold the ping until morning. Web stays silent, and nothing ever asks for notification permission until you flip one of those switches yourself.
 
 ## 2026-11-30 — The chrome minds its manners
 
@@ -478,12 +481,15 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 375 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 378 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-01** — 4 merges
+**2026-12-01** — 7 merges
 
+- #557 — fix(chef): enforce strict roaming token bucket and post-settle bank cap
+- #557 — fix(roaming): enforce server-owned roaming authority and survival state
 - #653 — perf: LoAF long-frame probe + CI chunk/LoAF measurement (MWG PR A)
 - #654 — Perf (MWG PR B): self-host the brand fonts — kill the Google Fonts @import chain
+- #655 — perf(sprites): lossless WebP pipeline — payload 38,206,153 → 36,504,402 B (MWG PR D)
 - #656 — perf(tabs): hide keep-alive panes with content-visibility:hidden + inert (MWG perf PR C)
 - #657 — Perf F: idle chunk prefetch for Market + Hunter (MWG perf program)
 
