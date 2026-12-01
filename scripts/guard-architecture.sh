@@ -238,6 +238,7 @@ ALLOWED_STORAGE=(
   "$SRC/auth/useUsernamePrompt.ts:device-local deferral timestamp for the hunter-name prompt's re-ask cadence (UI nag state only; the username itself is a server profile fact read from the account payload, never stored here)"
   "$SRC/auth/useHunterPick.ts:device-local deferral timestamp for the starting-hunter pick's re-ask cadence (UI nag state only, reshape slice (e); the pick itself is a server profile fact — profiles.active_hunter_id read from the account payload — never stored here)"
   "$SRC/store/slices/announcementsSlice.ts:sales-announcement watermark — timestamp + ids of sales already shown in the Sold chip (UI seen-marker only; sales are server ledger facts read from the activity log, never stored here, and a lost watermark re-derives after a silent first-read baseline)"
+  "$SRC/lib/boards/boardCallouts.ts:board-callout seen set — ids of first-arrival board introductions already dismissed (UI seen-marker only, PR-07; the callout never gates a board and no progression fact is stored here — a lost set simply re-offers the one-line introductions)"
   "$SRC/screens/SettingsScreen.tsx:writes the device-local hunter head-variant cosmetic preference (not progression)"
   "$SRC/test/:test files"
 )

@@ -47,35 +47,17 @@ import { MaterialBadge } from '@/components/common/MaterialBadge';
 import { getVisualAsset } from '@/constants/visualAssets';
 import { getCraftRecipe } from '@/content/crafting';
 import { recapAwayDurationMs, useOfflineRecapStore } from '@/store/slices/offlineRecapSlice';
-import { earnedOfflineCapHours, RESEARCH_OFFLINE_CAP_HOURS_TOTAL } from '@/content/offlineCap';
+import {
+  consumablesUsedTotal,
+  offlineCapRemedyApplies,
+  MAX_RESEARCH_CAP_HOURS,
+} from '@/lib/activity/returnSheetFacts';
 import { CONSUMABLES } from '@/constants/consumables';
 import { RARITY_RANK, lootCelebrationForRarity, lootRiseBudgetMs } from '@/lib/pixel/lootMoment';
 import { celebrationEntranceProps } from '@/lib/animation/uiMotion';
 import { trackReturnSummaryViewed } from '@/lib/analytics/analytics';
 import type { GearItem } from '@/types/items';
 import { PushPrimerRow } from './PushPrimer';
-
-/** The most offline cap Research alone can earn (base + every
- *  Logistics & Markets grant) — the remedy row's horizon. */
-export const MAX_RESEARCH_CAP_HOURS = earnedOfflineCapHours(RESEARCH_OFFLINE_CAP_HOURS_TOTAL);
-
-/**
- * The cap-hit remedy (PR-07): the settlement hit the offline
- * cap AND the cap that bound it sits below what Research can
- * still earn — so the "no" (earnings stopped at the cap)
- * carries its remedy (Hunter → Research raises the cap).
- * At or above the Research horizon there is nothing Research
- * left to sell, and no remedy row prints.
- */
-export function offlineCapRemedyApplies(capReached: boolean, capHours: number): boolean {
-  return capReached && capHours > 0 && capHours < MAX_RESEARCH_CAP_HOURS;
-}
-
-/** Total consumables burned across a settlement's consumed map. */
-export function consumablesUsedTotal(consumed: Record<string, number> | undefined): number {
-  if (!consumed) return 0;
-  return Object.values(consumed).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
-}
 
 function formatNumber(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;

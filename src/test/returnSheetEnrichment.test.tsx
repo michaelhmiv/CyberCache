@@ -22,12 +22,12 @@ vi.mock('@/lib/notifications/pushNotifications', () => ({
   syncPushRegistration: vi.fn(async () => {}),
 }));
 
+import { OfflineRecapCard } from '@/components/activity/OfflineRecap';
 import {
-  OfflineRecapCard,
   consumablesUsedTotal,
   offlineCapRemedyApplies,
   MAX_RESEARCH_CAP_HOURS,
-} from '@/components/activity/OfflineRecap';
+} from '@/lib/activity/returnSheetFacts';
 import { useOfflineRecapStore } from '@/store/slices/offlineRecapSlice';
 import { usePushPrimerStore } from '@/store/slices/pushPrimerSlice';
 import type { SettlementRecap } from '@/lib/activity/activitySettlement';
