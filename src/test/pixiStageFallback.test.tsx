@@ -11,13 +11,6 @@ import {
   type FixtureLogEntry,
 } from '@/harness/fightFixture';
 
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
-
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === 'object') {
     Object.values(value).forEach(deepFreeze);

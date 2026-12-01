@@ -33,13 +33,6 @@ import { Element, Manufacturer, Rarity, WeaponType } from '@/types/game';
 import type { ActivityKind } from '@/types/activity';
 import type { GearItem, Shield, Weapon } from '@/types/items';
 
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
-
 const motionHoist = vi.hoisted(() => ({ reducedMotion: false }));
 vi.mock('framer-motion', async (importOriginal) => {
   const actual = await importOriginal<typeof import('framer-motion')>();

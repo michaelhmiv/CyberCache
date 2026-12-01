@@ -1,3 +1,4 @@
+import { triggerHaptic } from '@/lib/feedback/haptics';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PxIcon } from '@/components/pixelArt/PxIcon';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -257,6 +258,7 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
 
   const openWith = async (payment: 'ad' | 'key', adUnitId?: string) => {
     if (opening) return;
+    triggerHaptic('cache_crack');
     setOpening(true);
     setError(null);
     setItemActions({});

@@ -16,7 +16,7 @@
  * the chain, not to the 850ms window alone.
  */
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { LiveTurfDiorama } from '@/components/dashboard/LiveTurfDiorama';
 import { DEFAULT_ROAMING_AREA_ID, getRoamingArea } from '@/constants/roamingAreas';
@@ -24,13 +24,6 @@ import { useKillCycleStore } from '@/store';
 import { useSurvivalStore } from '@/store/slices/survivalSlice';
 import { Element, Manufacturer, Rarity, WeaponType } from '@/types/game';
 import type { Weapon } from '@/types/items';
-
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
 
 const TRAVEL_WEAPON: Weapon = {
   id: 'travel-test-weapon',

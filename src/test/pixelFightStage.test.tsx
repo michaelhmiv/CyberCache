@@ -1,17 +1,10 @@
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { BossFightStage } from '@/components/pixelArt/BossFightStage';
 import { GhostHpBar } from '@/components/pixelArt/PixelFx';
 import { buildInitialTimeline, type FightOutcome, type FightTimeline } from '@/lib/animation/fightTimeline';
 import type { PhaseAnalysis } from '@/types/boss';
-
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
 
 const PHASES: PhaseAnalysis[] = ['Ignition', 'Shield Wall', 'Overdrive', 'Core Breach'].map((phaseName, i) => ({
   phaseId: `phase-${i + 1}`,

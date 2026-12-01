@@ -1,3 +1,4 @@
+import { syncDispatchReminders } from '@/lib/notifications/localReminders';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PxIcon } from '@/components/pixelArt/PxIcon';
 import { MobileCard } from '@/components/layout/MobileCard';
@@ -147,6 +148,13 @@ export const DispatchPanel: React.FC = () => {
       setLoading(false);
     }
   }, []);
+
+  // PR-05: reconcile dispatch-return reminders with server state
+  // (opt-in only; a recall drops the mission from active, which
+  // cancels its reminder here).
+  useEffect(() => {
+    if (state) void syncDispatchReminders(state.missions);
+  }, [state]);
 
   useEffect(() => {
     let cancelled = false;

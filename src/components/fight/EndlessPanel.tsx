@@ -1,3 +1,4 @@
+import { triggerHaptic } from '@/lib/feedback/haptics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PxIcon, type PxIconName } from '@/components/pixelArt/PxIcon';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -224,6 +225,7 @@ export const EndlessPanel: React.FC<{ onLeave: () => void }> = ({ onLeave }) => 
 
   const handleStart = async () => {
     if (busy || !canAfford) return;
+    triggerHaptic('boss_telegraph');
     setBusy(true);
     setError(null);
     setCarriedOut(null);

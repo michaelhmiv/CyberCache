@@ -12,6 +12,13 @@ const config: CapacitorConfig = {
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
     },
+    LocalNotifications: {
+      // Timer reminders (PR-05): the 'cc-timers' channel itself is
+      // created at first schedule by src/lib/notifications/
+      // localReminders.ts; the plugin manifest already declares
+      // POST_NOTIFICATIONS + SCHEDULE_EXACT_ALARM (Android 13+).
+      iconColor: '#FF9000',
+    },
     SocialLogin: {
       providers: {
         google: true,
