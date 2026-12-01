@@ -63,6 +63,27 @@ html {
   overscroll-behavior: contain;
 }
 
+/* Keep-alive tab panes (MWG `defer-rendering-heavy-content`, perf
+   PR C): a hidden pane hides with content-visibility:hidden instead
+   of display:none, so the browser keeps its rendering state cached
+   and a tab return skips the full style/layout/paint rebuild that
+   display:none forces. content-visibility skips only the pane's
+   CONTENTS — the pane's own opaque background would still paint
+   over the active pane stacked beneath it (verified headlessly,
+   2026-12-01) — so visibility:hidden rides along to suppress the
+   pane's own box. Engines without content-visibility support fall
+   back to the pre-PR-C display:none behavior via @supports. */
+.pane-hidden {
+  content-visibility: hidden;
+  visibility: hidden;
+}
+
+@supports not (content-visibility: hidden) {
+  .pane-hidden {
+    display: none;
+  }
+}
+
 body, #root {
   background: #050608;
   color: #F5F5F5;
