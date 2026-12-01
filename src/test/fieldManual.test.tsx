@@ -67,9 +67,14 @@ describe('Field Manual (HelpScreen)', () => {
     // PR-02 (cache-reveal polish) moves the census 337 -> 339:
     // the Caches page's Open ×5 / Fast Open documentation adds
     // two wikilinks to the corpus.
+    // PR-11 (manufacturer synergies) moves the census 339 -> 342:
+    // +1 Gear (the set-bonus section cross-references
+    // [[Legendary-Effects#overclock-combos]]) and +2 Combat (the
+    // synergy section cross-references Gear's set bonuses and
+    // Legendary-Effects' combos).
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(339);
-    await waitFor(() => expect(screen.getByText('339')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(342);
+    await waitFor(() => expect(screen.getByText('342')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {

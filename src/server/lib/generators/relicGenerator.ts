@@ -51,7 +51,8 @@ export function generateRelic(level: number = 1, externalRng?: () => number, rar
   const rarity = pickWeighted(rarityKeys, weights, rng);
   const rarityDef = RARITIES[rarity];
 
-  // Relics pick a manufacturer for activity module flavor only (not displayed in name)
+  // Relics pick a manufacturer for activity module flavor (not displayed
+  // in name); the roll also persists as the gear-set breakpoint tag (PR-11).
   const relicMfg = RELIC_MANUFACTURERS[seededInt(0, RELIC_MANUFACTURERS.length - 1, rng)];
 
   const affixCount = seededInt(Math.max(rarityDef.affixCount.min, 2), Math.max(rarityDef.affixCount.max, 4), rng);
@@ -105,6 +106,8 @@ export function generateRelic(level: number = 1, externalRng?: () => number, rar
       affixes: craftAffixesForRelic(name),
       sourceTag: DropSource.WorldDrop,
       isLocked: false,
+      // PR-11: persist the generation roll for gear-set breakpoints.
+      manufacturer: relicMfg,
     };
   }
 
@@ -116,6 +119,8 @@ export function generateRelic(level: number = 1, externalRng?: () => number, rar
     affixes,
     sourceTag: DropSource.WorldDrop,
     isLocked: false,
+    // PR-11: persist the generation roll for gear-set breakpoints.
+    manufacturer: relicMfg,
   };
 }
 

@@ -7,6 +7,7 @@ import {
   type StandingStateView,
 } from '@/content/manufacturerStanding';
 import { legendaryEffectName } from '@/constants/legendaryEffects';
+import { MANUFACTURER_SYNERGIES } from '@/content/buildSynergies';
 import { Element } from '@/types/game';
 import type { GearItem, Ordnance, Shield, Weapon } from '@/types/items';
 
@@ -181,6 +182,48 @@ function buildPairingChip(
     }
   }
 
+  return null;
+}
+
+export interface RevealBreakpointChip {
+  manufacturer: string;
+  pieces: 2 | 4;
+  /** e.g. "Completes Prismatek 4-pc" */
+  label: string;
+  /** e.g. "Full Spectrum — +40% crit damage, +5% crit chance" */
+  detail: string;
+}
+
+/**
+ * PR-11: the manufacturer gear-set breakpoint chip — SEPARATE from
+ * the pinned 3-chip contract above. When the revealed item carries a
+ * manufacturer tag and adding it to the currently equipped set would
+ * reach a breakpoint that is not already active, the chip names the
+ * crossing. Directional by design (the reveal cannot know which slot
+ * the player will swap); the exact swap truth is The Trade's tape.
+ * Counts come from the one content module — never recomputed here.
+ */
+export function buildRevealBreakpointChip(
+  item: GearItem,
+  equippedItems: readonly GearItem[],
+): RevealBreakpointChip | null {
+  const tag = 'manufacturer' in item ? item.manufacturer : null;
+  if (!tag) return null;
+  const def = MANUFACTURER_SYNERGIES.find((s) => s.manufacturer === tag);
+  if (!def) return null;
+  const equippedCount = equippedItems.filter(
+    (eq) => eq.id !== item.id && 'manufacturer' in eq && eq.manufacturer === tag,
+  ).length;
+  for (const bp of def.breakpoints) {
+    if (equippedCount < bp.pieces && equippedCount + 1 >= bp.pieces) {
+      return {
+        manufacturer: tag,
+        pieces: bp.pieces,
+        label: `Completes ${tag} ${bp.pieces}-pc`,
+        detail: `${bp.name} — ${bp.hook}`,
+      };
+    }
+  }
   return null;
 }
 

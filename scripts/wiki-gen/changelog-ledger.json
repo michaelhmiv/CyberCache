@@ -6,12 +6,20 @@
       "date": "2026-12-01",
       "merges": [
         {
+          "number": 572,
+          "title": "fix(chest): resolve reveal deck and OPEN WITH KEY hit-testing"
+        },
+        {
           "number": 653,
           "title": "perf: LoAF long-frame probe + CI chunk/LoAF measurement (MWG PR A)"
         },
         {
           "number": 654,
           "title": "Perf (MWG PR B): self-host the brand fonts — kill the Google Fonts @import chain"
+        },
+        {
+          "number": 655,
+          "title": "perf(sprites): lossless WebP pipeline — payload 38,206,153 → 36,504,402 B (MWG PR D)"
         },
         {
           "number": 656,

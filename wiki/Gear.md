@@ -149,6 +149,42 @@ metal in every colorway; a class mod's casing painting arrives
 with its deck window empty, and the live node field is drawn into
 that window from the mod's own boosts.
 
+## Manufacturer set bonuses
+
+Wearing one maker's gear is a build, not a coincidence. Every equipped
+item that carries a manufacturer's tag counts toward that maker's set:
+weapons always carry their maker's tag, and shields, class mods,
+relics, and ordnance rolled since the set system shipped carry theirs
+too (older pieces were never stamped and simply don't count — nothing
+you own was changed retroactively). At **2 pieces** and **4 pieces**
+the set pays a breakpoint bonus:
+
+| Maker | 2-pc | 4-pc |
+| --- | --- | --- |
+| Redline | Redline Rhythm — +6% attack speed, +4% weapon damage | Crit Streak Ramp — +8% crit chance, +6% attack speed |
+| Ironwood | Heartwood Plating — +10% survival | Old-Growth Frame — +6% weapon damage, +10% survival |
+| BlastForge | Forged Payload — +6% status chance, +15% status damage | Full Detonation — +8% weapon damage, +15% status damage |
+| Prismatek | Prism Alignment — +5% crit chance | Full Spectrum — +40% crit damage, +5% crit chance |
+| ThrowTech | Loose Grip — +8% status chance | Shieldbreaker Tempo — +25% shield damage, +6% status chance |
+| HelixWorks | Helix Plating — +20% shield damage | Double Helix — +25% armor damage, +15% shield damage |
+
+Both breakpoints stack: a 4-pc set pays its 2-pc bonus as well. The
+bonuses are itemization — they come from the gear on your back, priced
+by the same math everywhere (roaming, bosses, Endless, the World
+Boss). They are **not** Manufacturer Standing: Standing is reputation
+you earn with a maker over a lifetime and buys access and cosmetics;
+set bonuses are stats you wear today and lose the moment you swap the
+piece out.
+
+Your current sets live on the Gear page: the **Synergy Strip** under
+the Loadout header names each maker's piece count and lit breakpoints,
+and tapping it opens the Build Synergies sheet with every maker's
+progress and every [[Legendary-Effects#overclock-combos|Overclock
+Combo]]'s state. The Trade prices crossings before you commit — a
+swap that completes or breaks a breakpoint says so in plain words
+("Activates Prismatek 4-pc", "Breaks Ironwood 2-pc") — and a cache
+reveal flags a piece that would complete a set the moment it lands.
+
 ## Rarity and affixes
 
 Gear rolls in **5 rarities**, and rarity sets how many affixes (rolled

@@ -24,8 +24,10 @@ import { getPixelSprite, pixelBackgroundForArea } from '@/lib/pixel/manifest';
 import { useStatSummaryAssemblyState } from '@/hooks/useCharacterStatSummary';
 import { buildRevealTradeSummary } from '@/lib/gear/revealTradeDelta';
 import {
+  buildRevealBreakpointChip,
   buildRevealSynergyChips,
   discoveryKey,
+  type RevealBreakpointChip,
   type RevealSynergyChip,
   type RevealSynergyContext,
 } from '@/lib/gear/revealSynergyChips';
@@ -205,13 +207,15 @@ const GearItemCard: React.FC<{
   action: 'none' | 'scrapped' | 'locked' | 'unlocked' | 'equipped';
   canEquip: boolean;
   synergyChips: RevealSynergyChip[];
+  /** PR-11: manufacturer breakpoint crossing chip (separate from the pinned synergy chips). */
+  breakpointChip: RevealBreakpointChip | null;
   /** Audit UX-01 + PR-02: equips any compatible gear slot in place via
    *  the shipped verified equip op with SwapUndoToast reversal. */
   onEquip: () => void;
   onSendToMarket: () => void;
   onScrap: () => void;
   onLockToggle: () => void;
-}> = ({ item, action, canEquip, synergyChips, onEquip, onSendToMarket, onScrap, onLockToggle }) => {
+}> = ({ item, action, canEquip, synergyChips, breakpointChip, onEquip, onSendToMarket, onScrap, onLockToggle }) => {
   const [confirmScrap, setConfirmScrap] = useState(false);
   const rarityDef = RARITIES[item.rarity];
   const itemIsWeapon = isWeapon(item);
@@ -268,6 +272,19 @@ const GearItemCard: React.FC<{
               <span className="opacity-80">· {chip.detail}</span>
             </span>
           ))}
+        </div>
+      )}
+
+      {breakpointChip && (
+        <div data-testid="reveal-breakpoint-chip" className="mb-2.5 flex flex-wrap gap-1.5">
+          <span
+            title={breakpointChip.detail}
+            className="inline-flex items-center gap-1 rounded-md border border-amber/40 bg-amber/15 px-2 py-0.5 text-[11px] font-bold text-amber"
+          >
+            <PxIcon name="rings" size={12} />
+            <span>{breakpointChip.label}</span>
+            <span className="opacity-80">· {breakpointChip.detail}</span>
+          </span>
         </div>
       )}
 
@@ -1034,6 +1051,7 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
                           action={itemActions[item.id] ?? 'none'}
                           canEquip={resolveEquipSlot(item, loadoutSlots) !== null}
                           synergyChips={buildRevealSynergyChips(item, synergyCtx)}
+                          breakpointChip={buildRevealBreakpointChip(item, synergyCtx.equippedItems)}
                           onEquip={() => void handleEquip(item)}
                           onSendToMarket={() => handleSendToMarket(item)}
                           onScrap={() => handleScrap(item, i)}
