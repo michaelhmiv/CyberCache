@@ -257,6 +257,7 @@ describe('scrap merge — gameplay twin settles on the stack', () => {
   it('a roaming claim pays the stack and the snapshot projects it', async () => {
     const store = new InMemoryChefGameplayStore();
     const p = store.seedProfile({ id: A, scrap: 100 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste' });
     const result = (await store.applyChefRewards(
       A,
       { credits: 0, scrap: 40, xp: 0, keys: 0, materials: {}, essences: {}, kills: 0 },

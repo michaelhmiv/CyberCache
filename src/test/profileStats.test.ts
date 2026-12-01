@@ -324,6 +324,7 @@ describe('kill record (0034 twin) — claim + offline settle appliers', () => {
   it('attributes claim kills to the equipped weapon; a tick replay never double-counts', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: A });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'redline_circuit' });
     store.seedItem({
       id: 'gun-1', owner_user_id: A, runtime_state: 'equipped', equipped_slot: 'primary',
       payload: { weaponType: 'Sniper' },
@@ -339,6 +340,7 @@ describe('kill record (0034 twin) — claim + offline settle appliers', () => {
   it('records unarmed when no weapon is equipped', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: B });
+    store.seedActiveAction({ user_id: B, active_action: 'roaming_loot', target_id: 'redline_circuit' });
     await store.applyChefRewards(B, rewards(4), 1, 'redline_circuit');
     expect(store.killStatsFor(B)).toEqual({ unarmed: 4 });
   });
@@ -371,6 +373,7 @@ describe('kill record (0034 twin) — claim + offline settle appliers', () => {
   it('zero-kill claims record nothing', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: A });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'redline_circuit' });
     await store.applyChefRewards(A, rewards(0), 1, 'redline_circuit');
     expect(store.killStatsFor(A)).toEqual({});
   });

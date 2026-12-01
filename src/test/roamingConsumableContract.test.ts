@@ -109,6 +109,7 @@ describe('shipped roaming claim (POST /api/claim) — consumable consumption', (
   it('persists the engine’s consumed set to the profile and writes the event row', async () => {
     const { base, store, tokenA } = await makeServer();
     store.seedProfile({ id: A, player_level: 10, consumables: { OrdnanceCharge: 3 } });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     const res = await post(base, '/api/claim', ordnanceClaimBody, tokenA);
 
@@ -134,6 +135,7 @@ describe('shipped roaming claim (POST /api/claim) — consumable consumption', (
     }
     const { base, store, tokenA } = await makeServer(new FailingConsumeStore());
     store.seedProfile({ id: A, player_level: 10, consumables: { OrdnanceCharge: 3 } });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     const res = await post(base, '/api/claim', ordnanceClaimBody, tokenA);
 

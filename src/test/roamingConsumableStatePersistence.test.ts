@@ -102,6 +102,7 @@ describe('roaming consumable state persistence (0096)', () => {
   it('charges the Ammo Pack when its 200-tick window ends across stateless claims (app restarts)', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: PLAYER_A, player_level: 10, consumables: { AmmoPack: 3 } });
+    store.seedActiveAction({ user_id: PLAYER_A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const base = await makeClaimServer(store);
 
     // Eleven claims of 20 ticks each, NONE carrying a state — the
@@ -137,6 +138,7 @@ describe('roaming consumable state persistence (0096)', () => {
   it('never lets a client-carried state override the stored window', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: PLAYER_A, player_level: 10, consumables: { AmmoPack: 3 } });
+    store.seedActiveAction({ user_id: PLAYER_A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const base = await makeClaimServer(store);
 
     const first = await postClaim(base, 20);
@@ -168,6 +170,7 @@ describe('roaming consumable state persistence (0096)', () => {
     }
     const store = new FailingStateStore();
     store.seedProfile({ id: PLAYER_A, player_level: 10, consumables: { AmmoPack: 1 } });
+    store.seedActiveAction({ user_id: PLAYER_A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const base = await makeClaimServer(store);
 
     // A silent failure here would resurrect the free-window bug: the

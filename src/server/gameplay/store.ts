@@ -94,9 +94,17 @@ export interface RoamingProfileRow {
   cache_rank_spends: Json;
   /** Roaming consumable engine state (migration 0096) — the coverage windows the claim resumes; null until the first claim under 0096 stores one. Written only by saveRoamingConsumableState from Chef-produced state, never from a client body. */
   roaming_consumable_state: Json | null;
+  /** Server-persisted foreground roaming survival state (migration 0106) — HP/shield/nova/trickle snapshot written only by saveRoamingSurvivalState from Chef-produced state, never from a client body. */
+  roaming_survival_state: Json | null;
   /** Fielded Cache Hunter (migration 0097); null on unconverted profiles. */
   active_hunter_id?: string | null;
   action_skill_selection?: string | null;
+}
+
+/** Optional pacing parameters passed to cc_apply_chef_rewards (migration 0106). */
+export interface ApplyChefRewardsOptions {
+  ticks?: number;
+  enforceWallClockPacing?: boolean;
 }
 
 /** profiles subset the boss handler reads. */
@@ -645,7 +653,13 @@ export interface ChefGameplayStore {
    * while that instance is still the player's equipped vehicle.
    */
   applyVehicleUsage(playerId: string, usage: VehicleUsageInput): Promise<Json>;
-  applyChefRewards(playerId: string, rewards: ChefRewardsInput, tickCount: number, areaId: string): Promise<Json>;
+  applyChefRewards(
+    playerId: string,
+    rewards: ChefRewardsInput,
+    tickCount: number,
+    areaId: string,
+    options?: ApplyChefRewardsOptions,
+  ): Promise<Json>;
   storeChefItems(playerId: string, items: unknown[]): Promise<Json>;
   consumeRoamingConsumables(playerId: string, consumed: Json, areaId: string, tickCount: number): Promise<Json>;
   /**
@@ -655,6 +669,12 @@ export interface ChefGameplayStore {
    * state only — routes never store a client-supplied blob here.
    */
   saveRoamingConsumableState(playerId: string, state: Json): Promise<void>;
+  /**
+   * Persist (or clear with null) the foreground roaming survival state
+   * produced by the Chef (migration 0106, profiles.roaming_survival_state).
+   * Chef-produced state only — routes never store a client-supplied blob here.
+   */
+  saveRoamingSurvivalState(playerId: string, state: Json | null): Promise<void>;
   /** The standing death record, or null when the hunter is alive. */
   getDeathRecord(playerId: string): Promise<DeathRecord | null>;
   /**
@@ -1151,7 +1171,7 @@ export class PgChefGameplayStore implements ChefGameplayStore {
 
   getRoamingProfile(playerId: string): Promise<RoamingProfileRow | null> {
     return this.one(
-      'select player_level, skill_spends, last_claimed_tick, consumables, scrap_remainder, credits_remainder, xp_remainder, cache_key_remainder, vehicle_fuel, cache_rank_spends, roaming_consumable_state, active_hunter_id, action_skill_selection from public.profiles where id = $1',
+      'select player_level, skill_spends, last_claimed_tick, consumables, scrap_remainder, credits_remainder, xp_remainder, cache_key_remainder, vehicle_fuel, cache_rank_spends, roaming_consumable_state, roaming_survival_state, active_hunter_id, action_skill_selection from public.profiles where id = $1',
       [playerId],
       (row) => ({
         player_level: num(row.player_level),
@@ -1168,6 +1188,10 @@ export class PgChefGameplayStore implements ChefGameplayStore {
           row.roaming_consumable_state === null || row.roaming_consumable_state === undefined
             ? null
             : json(row.roaming_consumable_state),
+        roaming_survival_state:
+          row.roaming_survival_state === null || row.roaming_survival_state === undefined
+            ? null
+            : json(row.roaming_survival_state),
         active_hunter_id:
           row.active_hunter_id === null || row.active_hunter_id === undefined
             ? null
@@ -2084,9 +2108,15 @@ export class PgChefGameplayStore implements ChefGameplayStore {
     ]);
   }
 
-  applyChefRewards(playerId: string, rewards: ChefRewardsInput, tickCount: number, areaId: string): Promise<Json> {
+  applyChefRewards(
+    playerId: string,
+    rewards: ChefRewardsInput,
+    tickCount: number,
+    areaId: string,
+    options?: ApplyChefRewardsOptions,
+  ): Promise<Json> {
     return this.callJson(
-      'select public.cc_apply_chef_rewards($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) as result',
+      'select public.cc_apply_chef_rewards($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) as result',
       [
         playerId,
         rewards.credits,
@@ -2102,6 +2132,8 @@ export class PgChefGameplayStore implements ChefGameplayStore {
         rewards.creditsRemainder ?? null,
         rewards.xpRemainder ?? null,
         rewards.keysRemainder ?? null,
+        options?.ticks ?? 1,
+        options?.enforceWallClockPacing ?? true,
       ],
     );
   }
@@ -2136,6 +2168,17 @@ export class PgChefGameplayStore implements ChefGameplayStore {
       await this.pool.query(
         'update public.profiles set roaming_consumable_state = $2::jsonb where id = $1',
         [playerId, JSON.stringify(state)],
+      );
+    } catch (err) {
+      return translatePgError(err);
+    }
+  }
+
+  async saveRoamingSurvivalState(playerId: string, state: Json | null): Promise<void> {
+    try {
+      await this.pool.query(
+        'update public.profiles set roaming_survival_state = $2::jsonb where id = $1',
+        [playerId, state === null ? null : JSON.stringify(state)],
       );
     } catch (err) {
       return translatePgError(err);
