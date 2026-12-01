@@ -1,3 +1,4 @@
+import { triggerHaptic } from '@/lib/feedback/haptics';
 import React from 'react';
 import { NAV_SIGIL_MASTERS } from '@/lib/pixel/iconMasters';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -23,7 +24,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChange }) => 
           return (
             <button
               key={tabId}
-              onClick={() => onChange(tabId)}
+              onClick={() => { triggerHaptic('ui_tap'); onChange(tabId); }}
               aria-current={isActive ? 'page' : undefined}
               className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 border-2 border-border transition-transform active:scale-[0.96] ${
                 isActive ? 'bg-amber text-bg' : 'bg-surface text-text-muted'

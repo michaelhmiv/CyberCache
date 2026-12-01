@@ -1,5 +1,5 @@
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { BossFightStage } from '@/components/pixelArt/BossFightStage';
 import { LiveTurfDiorama } from '@/components/dashboard/LiveTurfDiorama';
@@ -17,13 +17,6 @@ import { MONSTERS } from '@/constants/monsters';
 import { REGION_1_BOSSES } from '@/constants/bosses';
 import { useKillCycleStore } from '@/store/slices/killCycleSlice';
 import type { PhaseAnalysis } from '@/types/boss';
-
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
 
 describe('P4 wave 1 — data maps cover the whole game', () => {
   it('every roaming area resolves a pixel background sprite', () => {

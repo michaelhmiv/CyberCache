@@ -1,5 +1,5 @@
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { LiveTurfDiorama } from '@/components/dashboard/LiveTurfDiorama';
 import { lootRiseVisualForEvent } from '@/lib/pixel/lootMoment';
@@ -9,13 +9,6 @@ import { DropSource, Element, Manufacturer, Rarity, WeaponType } from '@/types/g
 import type { Weapon } from '@/types/items';
 import { useTickFeedStore } from '@/store/slices/tickSlice';
 import type { TickEvent } from '@/store/slices/tickSlice';
-
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
 
 /**
  * Loot-visual honesty (Michael's ruling, 2026-11-02): the roaming scene's

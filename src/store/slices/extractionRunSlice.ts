@@ -1,3 +1,4 @@
+import { syncExtractionReminder } from '@/lib/notifications/localReminders';
 import { create } from 'zustand';
 import type { ChefExtractionState } from '@/lib/chef/chefClient';
 
@@ -38,7 +39,12 @@ interface ExtractionRunState {
 
 export const useExtractionRunStore = create<ExtractionRunState>((set) => ({
   view: null,
-  publish: (view) => set({ view }),
+  publish: (view) => {
+    set({ view });
+    // PR-05: reconcile the extraction-pass reminder with the
+    // server pass clock this view carries (opt-in only).
+    if (view) void syncExtractionReminder(view.state, view.readAt);
+  },
   resumeRequests: 0,
   requestResume: () => set((s) => ({ resumeRequests: s.resumeRequests + 1 })),
 }));

@@ -57,13 +57,6 @@ import { Element, Manufacturer, Rarity, WeaponType } from '@/types/game';
 import type { ActivityKind } from '@/types/activity';
 import type { Weapon } from '@/types/items';
 
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
-
 // The diorama reads reduced motion from framer's useReducedMotion
 // (the OS prefers-reduced-motion signal — the game's standing
 // source). Force it per-test through the hook itself.

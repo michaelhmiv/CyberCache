@@ -1,3 +1,4 @@
+import { triggerHaptic } from '@/lib/feedback/haptics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PxIcon, type PxIconName } from '@/components/pixelArt/PxIcon';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -365,6 +366,7 @@ export const BossEncounterPanel: React.FC<{
 
   const handleStart = async () => {
     if (!unlocked || !canAfford || stage !== 'prep') return;
+    triggerHaptic('boss_telegraph');
     setError(null);
     setResult(null);
     setFightActionSkill(null);

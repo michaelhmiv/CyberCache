@@ -4,13 +4,6 @@ import { act, render } from '@testing-library/react';
 import { DropRiseIcon, DropRiseMasterIcon } from '@/components/dashboard/LiveTurfDiorama';
 import { tintedDropRiseCanvas } from '@/lib/pixel/iconTint';
 
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
-
 vi.mock('@/lib/pixel/iconTint', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/pixel/iconTint')>();
   return { ...actual, tintedDropRiseCanvas: vi.fn() };
