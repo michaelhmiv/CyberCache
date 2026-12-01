@@ -232,6 +232,7 @@ ALLOWED_STORAGE=(
   "$SRC/lib/pixel/headParts.ts:reads the device-local hunter head-variant cosmetic preference (not progression)"
   "$SRC/store/slices/hunterWardrobeSlice.ts:device-local whole-skin worn selection (pure cosmetic presentation state, reshape slice (b); skins carry no stats and no progression — the same class as the head-variant preference)"
   "$SRC/lib/pixel/resumeProbe.ts:reads the device-local resume-probe enable flag only (diagnostic gate for the DEVICE-PROBE-SPEC instrumentation; writes nothing, not progression)"
+  "$SRC/lib/perf/longFrameProbe.ts:reads the device-local long-frame-probe enable flag only (diagnostic gate for the MWG performance program's LoAF measurement; writes nothing, not progression)"
   "$SRC/components/dashboard/NextMoveCard.tsx:seen/dismissal markers for the Next Move card — the Course Complete dismissal keyed to the server completion (inherited from the retired ResearchChip card) and the craft-completion seen-set keyed by server jobId (UI preference only; completions are server records, never stored here)"
   "$SRC/components/profile/standingsBadge.ts:device-local seen-week marker for the standings earnings notice (UI state only; earnings are server-settled facts read from the weekly payload, never stored here)"
   "$SRC/auth/useUsernamePrompt.ts:device-local deferral timestamp for the hunter-name prompt's re-ask cadence (UI nag state only; the username itself is a server profile fact read from the account payload, never stored here)"

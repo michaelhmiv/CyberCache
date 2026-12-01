@@ -13,6 +13,8 @@
     "wiki:gen": "tsx --tsconfig tsconfig.app.json scripts/wiki-gen/generate-all.ts",
     "wiki:gen:check": "tsx --tsconfig tsconfig.app.json scripts/wiki-gen/generate-all.ts --check",
     "test:watch": "vitest",
+    "perf:chunks": "node scripts/perf/chunk-report.mjs",
+    "perf:loaf": "node scripts/perf/loaf-run.mjs",
     "mechanics:validate": "vitest run src/test/mechanicsValidation.test.ts",
     "mechanics:report": "vitest run src/test/balanceReport.test.ts --reporter=verbose",
     "android:sync": "npm run build && cap sync android",
