@@ -10,12 +10,22 @@ name: Sprites WebP conversion (PR D pipeline)
 
 on:
   workflow_dispatch:
+  # Bootstrap trigger: workflow_dispatch requires the workflow to exist
+  # on the default branch, so while this pipeline lives on its PR
+  # branch, a push touching this file runs it. The conversion commit
+  # never touches this file, so the bot's own push cannot re-trigger.
+  push:
+    branches-ignore:
+      - master
+    paths:
+      - .github/workflows/sprites-webp.yml
 
 permissions:
   contents: write
 
 jobs:
   convert:
+    if: github.ref_name != 'master'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
