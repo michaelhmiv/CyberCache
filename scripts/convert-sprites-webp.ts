@@ -77,6 +77,9 @@ const INCLUDE_PREFIXES = [
   'vista-',
 ];
 
+/** Individual manifest sprite ids converted alongside the prefixes. */
+const INCLUDE_IDS = ['crate'];
+
 /** Non-manifest shipped images converted by the same gate. */
 const EXTRA_FILES = [join(REPO_ROOT, 'src/assets/auth-banner.png')];
 
@@ -187,7 +190,7 @@ async function main(): Promise<void> {
 
   // Manifest sprites.
   for (const [id, entry] of Object.entries(manifest.sprites)) {
-    if (!INCLUDE_PREFIXES.some((p) => id.startsWith(p))) continue;
+    if (!INCLUDE_PREFIXES.some((p) => id.startsWith(p)) && !INCLUDE_IDS.includes(id)) continue;
     if (entry.src.endsWith('.webp')) {
       records.push({ target: id, before: 0, after: null, result: 'already-webp' });
       continue;

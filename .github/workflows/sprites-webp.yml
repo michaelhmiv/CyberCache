@@ -4,7 +4,8 @@ name: Sprites WebP conversion (PR D pipeline)
 # (MWG performance program PR D). Manual dispatch on the PR branch:
 # converts the in-scope sprite families to lossless WebP behind the
 # decode-compare gate, right-sizes the public icons, and commits the
-# result back to the dispatched branch. The script exits non-zero on
+# result back to the dispatched branch. Re-running is safe: the
+# pipeline is idempotent (converted entries skip). The script exits non-zero on
 # any decode-compare mismatch, which fails this workflow before the
 # commit step — a partial or non-identical conversion never lands.
 

@@ -10,12 +10,14 @@
  * cut at 680×200 for the 340×100 CSS px slot at DPR 2, so it renders
  * smooth — no pixelated upscale. `objectFit: cover` needs no crop.
  *
- * Asset: src/assets/auth-banner.png (51,509 B palette-256; it lives
- * outside the pixel sprite manifest and does not count against the
- * sprite payload ceiling).
+ * Asset: src/assets/auth-banner.webp (45,030 B — the palette-256 PNG
+ * master converted losslessly to WebP by scripts/convert-sprites-webp.ts
+ * in the MWG PR D pass, decode-compare verified pixel-identical; it
+ * lives outside the pixel sprite manifest and does not count against
+ * the sprite payload ceiling).
  */
 import React from 'react';
-import authBannerUrl from '@/assets/auth-banner.png';
+import authBannerUrl from '@/assets/auth-banner.webp';
 
 interface AuthHeroProps {
   className?: string;

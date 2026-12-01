@@ -22,6 +22,36 @@ function pngSize(buffer: Buffer): { width: number; height: number } {
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
 }
 
+function webpSize(buffer: Buffer): { width: number; height: number } {
+  // RIFF container: 'WEBP' at byte 8, first chunk fourcc at byte 12.
+  const chunk = buffer.toString('ascii', 12, 16);
+  if (chunk === 'VP8L') {
+    // Lossless: 0x2f signature at 20, then (width-1) and (height-1)
+    // as packed 14-bit little-endian fields across bytes 21-24.
+    const b0 = buffer[21];
+    const b1 = buffer[22];
+    const b2 = buffer[23];
+    const b3 = buffer[24];
+    return {
+      width: (b0 | ((b1 & 0x3f) << 8)) + 1,
+      height: ((b1 >> 6) | (b2 << 2) | ((b3 & 0x0f) << 10)) + 1,
+    };
+  }
+  if (chunk === 'VP8X') {
+    // Extended: canvas (width-1)/(height-1) are 24-bit LE at 24/27.
+    return {
+      width: (buffer[24] | (buffer[25] << 8) | (buffer[26] << 16)) + 1,
+      height: (buffer[27] | (buffer[28] << 8) | (buffer[29] << 16)) + 1,
+    };
+  }
+  if (chunk === 'VP8 ') {
+    // Lossy: 3-byte frame tag + 3-byte start code at 20, then
+    // 14-bit dimensions at 26/28.
+    return { width: buffer.readUInt16LE(26) & 0x3fff, height: buffer.readUInt16LE(28) & 0x3fff };
+  }
+  throw new Error(`Unknown WebP chunk: ${chunk}`);
+}
+
 function jpegSize(buffer: Buffer): { width: number; height: number } {
   // Scan markers for a Start Of Frame segment (C0/C1/C2).
   let offset = 2;
@@ -73,7 +103,11 @@ describe('pixel sprite manifest — integrity', () => {
       const file = join(pixelDir, entry.src);
       expect(existsSync(file), `${id}: ${entry.src} missing`).toBe(true);
       const buffer = readFileSync(file);
-      const size = entry.src.endsWith('.png') ? pngSize(buffer) : jpegSize(buffer);
+      const size = entry.src.endsWith('.png')
+        ? pngSize(buffer)
+        : entry.src.endsWith('.webp')
+          ? webpSize(buffer)
+          : jpegSize(buffer);
       expect(size.width, `${id} width`).toBe(entry.width);
       expect(size.height, `${id} height`).toBe(entry.height);
     }
