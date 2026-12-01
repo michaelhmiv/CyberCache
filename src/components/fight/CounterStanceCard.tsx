@@ -32,7 +32,7 @@ export const CounterStanceCard: React.FC<{
   return (
     <div className="space-y-2 border-2 border-border bg-bg/70 p-3" data-testid="counter-stance-card">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[9px] font-black uppercase tracking-[0.22em] text-cyan-300">Counter Stance</div>
+        <div className="text-[11px] font-black uppercase tracking-[0.22em] text-cyan-300">Counter Stance</div>
         <div className="text-[11px] text-text-muted">
           {cadence.specialName} every {cadence.specialEverySeconds}s · {cadence.windupSeconds}s wind-up
         </div>
