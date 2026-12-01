@@ -34,6 +34,7 @@ import {
 import { GearInspectSheet } from '@/components/gear/GearInspectSheet';
 import { GearCompare } from '@/components/gear/GearCompare';
 import { useWindowedList } from '@/components/gear/useWindowedList';
+import { useSheetChrome } from '@/hooks/useSheetChrome';
 import { SalvageThresholdSheet } from '@/components/gear/SalvageThresholdSheet';
 import { GearIllustration } from '@/components/gearArt/GearIllustration';
 import { ElementBadge } from '@/components/gear/ElementBadge';
@@ -462,6 +463,15 @@ export const GearHub: React.FC<GearHubProps> = ({ onNavigate, onEquipRequest }) 
   // Compare
   const [compareA, setCompareA] = useState<string | null>(null);
   const [compareB, setCompareB] = useState<string | null>(null);
+
+  // MWG batch 2 (item 9): the hub's two hand-rolled sheets (filter,
+  // compare) take the shared sheet chrome — Esc dismiss, focus trap +
+  // restore, document scroll lock. Behavior only; markup unchanged.
+  const filterSheetRef = useRef<HTMLDivElement | null>(null);
+  const compareSheetRef = useRef<HTMLDivElement | null>(null);
+  const closeCompareSheet = useCallback(() => { setCompareA(null); setCompareB(null); }, []);
+  useSheetChrome(filterSheetRef, showFilters, useCallback(() => setShowFilters(false), []));
+  useSheetChrome(compareSheetRef, Boolean(compareA && compareB), closeCompareSheet);
 
   // Inspect
   const [inspectItem, setInspectItem] = useState<GearItem | null>(null);
@@ -1108,6 +1118,7 @@ export const GearHub: React.FC<GearHubProps> = ({ onNavigate, onEquipRequest }) 
       <AnimatePresence>
         {showFilters && (
           <motion.div
+            ref={filterSheetRef}
             className="fixed inset-0 z-[80] flex items-end justify-center bg-black/80"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1198,6 +1209,7 @@ export const GearHub: React.FC<GearHubProps> = ({ onNavigate, onEquipRequest }) 
       <AnimatePresence>
         {compareA && compareB && compareItemA && compareItemB && (
           <motion.div
+            ref={compareSheetRef}
             className="fixed inset-0 z-[75] flex items-end justify-center bg-black/85"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

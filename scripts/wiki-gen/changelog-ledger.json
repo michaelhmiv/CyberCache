@@ -3,6 +3,36 @@
   "startDate": "2026-11-01",
   "days": [
     {
+      "date": "2026-11-30",
+      "merges": [
+        {
+          "number": 651,
+          "title": "MWG batch 1: IME-safe Enter, username error timing, AbortSignal.timeout, toSorted sweep, nav/scroll semantics, Strip scroll hint"
+        }
+      ]
+    },
+    {
+      "date": "2026-11-21",
+      "merges": [
+        {
+          "number": 647,
+          "title": "fix: extract verified mechanics fixes from PR #646 audit"
+        },
+        {
+          "number": 648,
+          "title": "Extract verified server fixes from PR #646 (deletion, reports, auth hardening, pacing, faucets, Cache Box generator, migration 0104)"
+        },
+        {
+          "number": 649,
+          "title": "Client extraction from PR #646: non-visual fixes only (confirms, honest load states, boss intel, onboarding order, perf, native, dead code)"
+        },
+        {
+          "number": 650,
+          "title": "Adoptions from PR #646: crafted-gear caps, relic maxUnits, wash-trade filter, AGENTS.md generator rule (rulings 7/8/9/15)"
+        }
+      ]
+    },
+    {
       "date": "2026-11-20",
       "merges": [
         {
@@ -12,6 +42,34 @@
         {
           "number": 638,
           "title": "Add GitHub Releases workflow"
+        },
+        {
+          "number": 639,
+          "title": "Flare sweep C: Borderlands voice for hunter lines + UI copy"
+        },
+        {
+          "number": 640,
+          "title": "Flare sweep B: Borderlands voice for constants, loot flavor, shields, vehicles"
+        },
+        {
+          "number": 641,
+          "title": "Borderlands-flare text sweep — Track A: content files + roaming areas"
+        },
+        {
+          "number": 642,
+          "title": "iOS App Review recording pipeline (Guideline 2.1 evidence)"
+        },
+        {
+          "number": 643,
+          "title": "Review recording: macos-15 runner (macos-14 retired)"
+        },
+        {
+          "number": 644,
+          "title": "Build 7 (B): ATT prompt before personalized rewarded ads on iOS"
+        },
+        {
+          "number": 645,
+          "title": "Build 7 client: in-app account deletion, leaderboard Report, Settings Support row"
         }
       ]
     },

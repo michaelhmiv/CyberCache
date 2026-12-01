@@ -2,6 +2,14 @@
 
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
+## 2026-11-30 — The chrome minds its manners
+
+- **Sheets answer to the keyboard now** — every picker and sheet closes with **Esc**, the way desktop players expect; while a sheet is open, Tab stays inside it instead of wandering the page behind, closing hands focus back to whatever opened it, and the page behind no longer scrolls along while you work a sheet's own list — a flick at the end of a list stops at the end of the list.
+- **Long lists scroll light** — the Market's listing rows and the Collections register now let the browser skip the rows that are off the screen instead of painting every one, with each row's height accounted for so the scrollbar never jumps. Same rows, same order, same prices — long lists just stop costing like long lists.
+- **Cards are buttons all the way down** — a card that acts when tapped (the boss cards, above all) is a real button now: a keyboard can land on it, a screen reader names it as something you can press, and Enter sets it off. It looks and taps exactly as it did.
+- **The wallet Strip hints that it scrolls** — the resource Strip along the top runs wider than the screen on smaller phones, and its edge now fades where more of it waits, instead of cutting off mid-number with no sign there is more to see.
+- **Names get judged when you're done typing them** — a username that breaks a rule used to be called out letter by letter as you typed; the complaint now waits until you finish the name, and clears the moment the name is good. Screen readers hear the complaint and hear which tab you're standing on, and a preset name being composed in a CJK input method no longer saves itself halfway through a character.
+
 ## 2026-11-21 — The bench can't print money
 
 - **Crafted gear sells and salvages for what it's worth — no more** — gear from your own bench used to price at the vendor like any found gear, and a cheap recipe at a high level could turn materials into credits and Scrap faster than playing could. Crafted gear now carries a ceiling at the counter: 250 credits of value for the four named workshop relics, 500 for any other crafted piece, and salvage pays at most 5 Scrap for a named relic and 15 for other crafted gear. Found gear is priced exactly as before.
@@ -462,12 +470,30 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 358 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 370 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-11-20** — 2 merges
+**2026-11-30** — 1 merge
+
+- #651 — MWG batch 1: IME-safe Enter, username error timing, AbortSignal.timeout, toSorted sweep, nav/scroll semantics, Strip scroll hint
+
+**2026-11-21** — 4 merges
+
+- #647 — fix: extract verified mechanics fixes from PR #646 audit
+- #648 — Extract verified server fixes from PR #646 (deletion, reports, auth hardening, pacing, faucets, Cache Box generator, migration 0104)
+- #649 — Client extraction from PR #646: non-visual fixes only (confirms, honest load states, boss intel, onboarding order, perf, native, dead code)
+- #650 — Adoptions from PR #646: crafted-gear caps, relic maxUnits, wash-trade filter, AGENTS.md generator rule (rulings 7/8/9/15)
+
+**2026-11-20** — 9 merges
 
 - #636 — Cache reveal holds at settled until Collect
 - #638 — Add GitHub Releases workflow
+- #639 — Flare sweep C: Borderlands voice for hunter lines + UI copy
+- #640 — Flare sweep B: Borderlands voice for constants, loot flavor, shields, vehicles
+- #641 — Borderlands-flare text sweep — Track A: content files + roaming areas
+- #642 — iOS App Review recording pipeline (Guideline 2.1 evidence)
+- #643 — Review recording: macos-15 runner (macos-14 retired)
+- #644 — Build 7 (B): ATT prompt before personalized rewarded ads on iOS
+- #645 — Build 7 client: in-app account deletion, leaderboard Report, Settings Support row
 
 **2026-11-19** — 6 merges
 
