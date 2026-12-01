@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { PART_POSES, type PartsPoseName } from '@/lib/pixel/parts';
 import { composePartSet } from '@/lib/pixel/partsCompositor';
@@ -20,13 +20,6 @@ import { getRoamingArea, DEFAULT_ROAMING_AREA_ID } from '@/constants/roamingArea
 import { Element, Manufacturer, Rarity, WeaponType } from '@/types/game';
 import type { PhaseAnalysis } from '@/types/boss';
 import type { Weapon } from '@/types/items';
-
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
 
 /**
  * Unarmed render (real-item invariant, parts edition M2): the old

@@ -49,6 +49,7 @@ import { isGuestAccount, isVerificationGraceExpired, shouldShowVerificationRemin
 import { useAuth } from './auth/AuthProvider';
 import { useEffect } from 'react';
 import { mountIdleTicker, unmountIdleTicker, usePlayerStore } from './store';
+import { startTickHaptics } from './lib/feedback/tickHaptics';
 import {
   initAnalytics,
   observePlayerLevel,
@@ -237,6 +238,7 @@ function App() {
   useEffect(() => {
     if (!user || loading) return undefined;
     mountIdleTicker();
+    startTickHaptics();
     void syncPushRegistration();
     return () => {
       unmountIdleTicker();
