@@ -112,8 +112,12 @@ describe('vista scene data', () => {
     // Measured on the branch (2026-11-11): 8 master paintings at
     // Scenario-S shape (JPEG q88, 1440 wide) = 1,997,744 B; the
     // surviving ambient sprites + camp props = 10,318 B.
+    // MWG PR D (2026-12-01): the ambient sprites + camp props
+    // convert to lossless WebP (decode-compare pixel-identical),
+    // 10,318 -> 6,616 B; the paintings are untouched. Family
+    // total follows: 2,008,062 -> 2,004,360 B.
     expect(paintingBytes).toBe(1_997_744);
-    expect(familyBytes).toBe(2_008_062);
+    expect(familyBytes).toBe(2_004_360);
   });
 
   it('scene selection: zone backgrounds resolve, arenas and unknowns do not', () => {

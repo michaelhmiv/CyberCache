@@ -72,7 +72,6 @@ const INCLUDE_PREFIXES = [
   'mat-',
   'aprop-',
   'crate-',
-  'belt-',
   'wallet-',
   'vista-',
 ];
@@ -84,6 +83,11 @@ const INCLUDE_IDS = ['crate'];
 const EXTRA_FILES = [join(REPO_ROOT, 'src/assets/auth-banner.png')];
 
 const EXCLUSIONS: { scope: string; reason: string }[] = [
+  {
+    scope: 'manifest family belt- (11 sprites, 40,009 B)',
+    reason:
+      'the belt props are decoded by src/test/gearMounts.test.tsx raster proofs (composePartSet loader) through the gear keying in src/lib/pixel/gearMounts.ts — pngCodec-only node path, same exclusion class as the other node-decoded families',
+  },
   {
     scope: 'manifest families set-/gear-/vehicle-/legendary-painting-/weapon-base-/boss-/enemy-/elite-/brute-/prop-/part-/rig-/hunter-/status-/glyph-',
     reason:
