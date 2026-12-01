@@ -478,13 +478,14 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 374 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 375 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-01** — 3 merges
+**2026-12-01** — 4 merges
 
 - #653 — perf: LoAF long-frame probe + CI chunk/LoAF measurement (MWG PR A)
 - #654 — Perf (MWG PR B): self-host the brand fonts — kill the Google Fonts @import chain
 - #656 — perf(tabs): hide keep-alive panes with content-visibility:hidden + inert (MWG perf PR C)
+- #657 — Perf F: idle chunk prefetch for Market + Hunter (MWG perf program)
 
 **2026-11-30** — 2 merges
 
