@@ -13,6 +13,7 @@ import {
   bankEndlessRun,
   getEndlessMe,
   newEndlessNonce,
+  pickEndlessMutator,
   startEndlessRun,
   type ChefEndlessEncounterResult,
   type ChefEndlessMeResult,
@@ -24,7 +25,8 @@ import type { SkillTreeType } from '@/types/game';
 import { ActionSkillCard } from './ActionSkillCard';
 import { PrepActionBar } from './PrepActionBar';
 import { QuickBuyPlus } from '@/components/quickbuy/QuickBuyPlus';
-import { endlessDepthBand, endlessEncounterForDepth } from '../../content/endless';
+import { endlessDepthBand, endlessEncounterForDepth, endlessMutatorsByIds } from '../../content/endless';
+import { EndlessMutatorDraft } from './EndlessMutatorDraft';
 import { cacheRankBonuses } from '@/content/cacheRank';
 import { useActivityStore, useBossStore, useEndlessRunStore, useLoadoutStore, usePlayerStore } from '../../store';
 import { MobileCard } from '../layout/MobileCard';
@@ -119,6 +121,12 @@ export const EndlessPanel: React.FC<{ onLeave: () => void }> = ({ onLeave }) => 
   // end. `fireArmed` is intent for the NEXT encounter only.
   const [fireArmed, setFireArmed] = useState(false);
   const actionSkillView: ActionSkillStateView | null = me?.actionSkill ?? null;
+
+  // Milestone mutator draft (0108): the offer itself is server
+  // state on the run row; this only tracks whether the draft sheet
+  // is open. A milestone clear opens it (handleAdvance); closing it
+  // leaves the offer pending behind the run view's reopen button.
+  const [draftOpen, setDraftOpen] = useState(false);
 
   useEffect(() => () => {
     animationCancelRef.current.cancelled = true;
@@ -356,6 +364,28 @@ export const EndlessPanel: React.FC<{ onLeave: () => void }> = ({ onLeave }) => 
       setStage('ended');
     } else {
       setStage('run');
+      // A milestone clear that dealt a contract draft opens the
+      // sheet immediately (0108) — the hand is the run's stored
+      // offer, read back from the applier's own snapshot.
+      if ((outcome.mutatorOffer ?? outcome.run.pending_mutator_offer).length > 0) {
+        setDraftOpen(true);
+      }
+    }
+  };
+
+  const handlePickMutator = async (mutatorId: string) => {
+    if (busy || !run) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const picked = await pickEndlessMutator({ nonce: newEndlessNonce('pick-mutator'), mutatorId });
+      syncEndlessResult({ profile: picked.profile });
+      setRun(picked.run);
+      setDraftOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The contract could not be signed.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -382,6 +412,7 @@ export const EndlessPanel: React.FC<{ onLeave: () => void }> = ({ onLeave }) => 
   const enterAgain = () => {
     animationCancelRef.current.cancelled = true;
     animationCancelRef.current = { cancelled: false };
+    setDraftOpen(false);
     setLastEncounter(null);
     setEndSummary(null);
     setFightTimeline(null);
@@ -727,6 +758,31 @@ export const EndlessPanel: React.FC<{ onLeave: () => void }> = ({ onLeave }) => 
               <div className="text-[9px] font-black uppercase tracking-[0.22em] text-fuchsia-300">Escrow</div>
               <div className="text-[9px] text-text-muted">pays at run end</div>
             </div>
+            {/* Signed Chamber contracts (0108) — compact chips above
+                the escrow bar; their yield terms are already inside
+                the escrow figures below. */}
+            {run.active_mutators.length > 0 && (
+              <div className="flex flex-wrap gap-1.5" data-testid="endless-active-mutators">
+                {endlessMutatorsByIds(run.active_mutators).map((def) => (
+                  <span
+                    key={def.id}
+                    className="border border-fuchsia-400/40 bg-fuchsia-500/10 px-1.5 py-0.5 text-[11px] font-bold text-fuchsia-200"
+                  >
+                    {def.name}
+                  </span>
+                ))}
+              </div>
+            )}
+            {run.pending_mutator_offer.length > 0 && stage === 'run' && (
+              <button
+                type="button"
+                data-testid="endless-draft-open"
+                onClick={() => setDraftOpen(true)}
+                className="bl-secondary min-h-[44px] w-full py-2 text-[11px] font-black uppercase tracking-wider text-fuchsia-200"
+              >
+                Contract draft waiting — pick 1 of {run.pending_mutator_offer.length}
+              </button>
+            )}
             <div className="grid grid-cols-3 gap-1.5 text-center" data-testid="endless-escrow">
               <div className="border border-border bg-bg/70 p-2" style={slashClip}>
                 <div className="text-[9px] text-text-muted">Credits</div>
@@ -883,6 +939,21 @@ export const EndlessPanel: React.FC<{ onLeave: () => void }> = ({ onLeave }) => 
           The Chamber intel failed to load. Check your connection and reopen the Fight tab.
         </div>
       )}
+
+      {/* The contract draft sheet (0108): opens on the milestone
+          clear that dealt it; the milestone LootMoment (z-110)
+          celebrates first when the same clear dropped gear, so the
+          sheet waits for that moment to finish. */}
+      {stage === 'run' && run && draftOpen && run.pending_mutator_offer.length > 0 &&
+        !(lastEncounter?.milestone && lastEncounter.items.length > 0 && !lootMomentDone) && (
+          <EndlessMutatorDraft
+            offerIds={run.pending_mutator_offer}
+            depth={run.depth_reached}
+            busy={busy}
+            onPick={handlePickMutator}
+            onClose={() => setDraftOpen(false)}
+          />
+        )}
 
       {/* Milestone LootMoment — the drop is already in the inventory;
           the moment is the celebration (Loot Directive). */}

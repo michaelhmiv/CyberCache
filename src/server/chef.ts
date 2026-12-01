@@ -68,6 +68,8 @@ import { HOT_AREA_DANGER_MULTIPLIER, HOT_AREA_MATERIAL_BONUS, HOT_AREA_YIELD_BON
 import {
   endlessEncounterForDepth,
   endlessMilestoneRarityWeights,
+  endlessMutatorFold,
+  endlessMutatorsByIds,
   endlessRewardsForDepth,
   isEndlessMilestoneDepth,
   type EndlessEncounterDef,
@@ -2710,6 +2712,9 @@ export function processBossAttempt(request: BossAttemptRequest): BossAttemptChef
           },
         }
       : {}),
+    // Counter Stance (PR-10): the sim's echo — present only when a
+    // stance was actually priced (cadence boss + stance chosen).
+    ...(sim.counterStance ? { counterStance: sim.counterStance } : {}),
   };
 
   return {
@@ -2780,6 +2785,15 @@ export interface EndlessEncounterRequest extends Omit<BossSimulationInput, 'boss
    * all-zero.
    */
   cacheRankBonuses?: CacheRankBonuses;
+  /**
+   * Milestone mutators signed on this run (0108): the run row's
+   * active_mutators ids, resolved by the endless route from server
+   * state — never from the client body. Their terms fold into this
+   * encounter (combat through the sim's own channels, yield onto
+   * the escrow rewards) via endlessMutatorFold. Absent/empty = the
+   * shipped Chamber, bit-identical.
+   */
+  activeMutatorIds?: string[];
 }
 
 export interface EndlessEncounterChefResult {
@@ -2809,6 +2823,8 @@ export interface EndlessEncounterChefResult {
       surgeLoot?: string[];
       qualityMultiplier?: number;
     };
+    /** Milestone mutators in force for this encounter (0108; player's own data). */
+    activeMutators?: { id: string; name: string }[];
   };
   /** Escrow deltas for THIS encounter (paid at run end, not now). */
   rewards: { xp: number; credits: number; scrap: number };
@@ -2845,15 +2861,51 @@ export interface EndlessEncounterChefResult {
  */
 export function processEndlessEncounter(request: EndlessEncounterRequest): EndlessEncounterChefResult {
   const levers = request.economy;
-  const encounter = endlessEncounterForDepth(request.depth, request.startLevel, levers);
+  // Milestone mutators (0108): the run's signed contracts fold here —
+  // combat terms through the sim's own channels (merged skillBonuses
+  // keys, the pierce seam, the encounter def's own stats) and yield
+  // terms onto the escrow rewards below. No contracts = every fold
+  // is the identity and the encounter resolves exactly as shipped.
+  const mutatorDefs = endlessMutatorsByIds(request.activeMutatorIds ?? []);
+  const mutatorFold = endlessMutatorFold(mutatorDefs);
+  let encounter = endlessEncounterForDepth(request.depth, request.startLevel, levers);
+  if (mutatorFold.enemyDpsMult !== 1 || mutatorFold.enemyPoolMult !== 1) {
+    const scaledDef = {
+      ...encounter.def,
+      health: Math.round(encounter.def.health * mutatorFold.enemyPoolMult),
+      shield: Math.round(encounter.def.shield * mutatorFold.enemyPoolMult),
+      armor: Math.round(encounter.def.armor * mutatorFold.enemyPoolMult),
+      dps: Math.round(encounter.def.dps * mutatorFold.enemyDpsMult),
+    };
+    encounter = {
+      ...encounter,
+      health: scaledDef.health,
+      shield: scaledDef.shield,
+      armor: scaledDef.armor,
+      dps: scaledDef.dps,
+      def: scaledDef,
+    };
+  }
   const boss = encounter.def;
 
-  const input: BossSimulationInput = { ...request, boss };
+  const skillBonuses: Record<string, number> = { ...(request.skillBonuses ?? {}) };
+  if (mutatorDefs.length > 0) {
+    skillBonuses.dps = (skillBonuses.dps ?? 0) + mutatorFold.skillBonuses.dps;
+    skillBonuses.shieldBreak = (skillBonuses.shieldBreak ?? 0) + mutatorFold.skillBonuses.shieldBreak;
+    skillBonuses.armorBreak = (skillBonuses.armorBreak ?? 0) + mutatorFold.skillBonuses.armorBreak;
+    skillBonuses.survival = (skillBonuses.survival ?? 0) + mutatorFold.skillBonuses.survival;
+    skillBonuses.critDpsBonus = (skillBonuses.critDpsBonus ?? 0) + mutatorFold.skillBonuses.critDpsBonus;
+  }
+
+  const input: BossSimulationInput = { ...request, boss, skillBonuses };
   // Action skill (0030): sim-native signatures join the sim input;
   // the Fixer plan pre-scaled request.consumableQuality in the route;
   // the Scavenger plan resolves after the victory roll below.
   if (request.actionSkillFire?.simEffect) {
     input.actionSkill = request.actionSkillFire.simEffect;
+  }
+  if (mutatorFold.shieldPierceShare > 0) {
+    input.chamberShieldPierceShare = mutatorFold.shieldPierceShare;
   }
 
   const serverGearEffectiveDps = computeEffectiveDpsFromGear({
@@ -2863,7 +2915,7 @@ export function processEndlessEncounter(request: EndlessEncounterRequest): Endle
     ordnance: request.ordnance,
     relic: request.relic,
     classMod: request.classMod,
-    skillDpsMult: 1 + (request.skillBonuses?.dps ?? 0),
+    skillDpsMult: 1 + (skillBonuses.dps ?? 0),
     skillStatusChance: request.skillBonuses?.statusChance ?? 0,
   });
 
@@ -2886,12 +2938,16 @@ export function processEndlessEncounter(request: EndlessEncounterRequest): Endle
     if (affix.stat === 'xpBoostMod') xpMult += affix.value;
   });
   xpMult += request.skillBonuses?.xpBoostMod ?? 0;
+  // Milestone mutators (0108): the contracts' yield terms multiply
+  // the escrow deltas — escrowMult on every currency, xpMult on XP
+  // alone — ahead of Cache Rank, which still scales last.
+  xpMult *= mutatorFold.xpMult;
   // Cache Rank (0031): escrow deltas scale last, per currency.
   const endlessCacheRank = request.cacheRankBonuses;
   const rewards = {
-    xp: Math.round(baseRewards.xp * xpMult * (1 + (endlessCacheRank?.xp ?? 0))),
-    credits: Math.round(baseRewards.credits * legendary.creditMult * (1 + (endlessCacheRank?.credits ?? 0))),
-    scrap: Math.round(baseRewards.scrap * (1 + (endlessCacheRank?.scrap ?? 0))),
+    xp: Math.round(baseRewards.xp * xpMult * mutatorFold.escrowMult * (1 + (endlessCacheRank?.xp ?? 0))),
+    credits: Math.round(baseRewards.credits * legendary.creditMult * mutatorFold.escrowMult * (1 + (endlessCacheRank?.credits ?? 0))),
+    scrap: Math.round(baseRewards.scrap * mutatorFold.escrowMult * (1 + (endlessCacheRank?.scrap ?? 0))),
   };
 
   const milestone = victory && isEndlessMilestoneDepth(request.depth);
@@ -3045,6 +3101,9 @@ export function processEndlessEncounter(request: EndlessEncounterRequest): Endle
                 : {}),
             },
           }
+        : {}),
+      ...(mutatorDefs.length > 0
+        ? { activeMutators: mutatorDefs.map((def) => ({ id: def.id, name: def.name })) }
         : {}),
     },
     rewards,

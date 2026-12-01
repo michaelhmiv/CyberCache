@@ -37,6 +37,15 @@ Every boss also fights to a **pattern** — the rhythm its damage lands in, prin
 
 The pattern is readable inside the fight, too. A regular hit is preceded by the same small eye-glow telegraph every counter gets. A **special** gets the big warning: while the boss winds it up, a charge-up glow builds on the boss, a red danger ring marks the ground at your hunter's feet where the blow will land, and the special's name is called out over the stage — all of it for exactly the wind-up window, gone the moment the attack lands. The warning names what is coming and when; it never says anything about your odds, and it never appears for a regular hit, so when you see it, it always means the same thing: the heavy one is on its way.
 
+## Counter Stance: answering the special
+
+Because the special is telegraphed, it can be **countered**. Boss prep for a pattern-carrying boss offers a **Counter Stance** next to your action skill — one tactic, chosen before the fight, priced into the attempt by the same engine that prices everything else:
+
+- **Guard Special** — you brace for the telegraph: the special lands at **half damage**. Regular hits land exactly as normal; only the special's share of the fight is blunted.
+- **Punish Wind-up** — you strike into the telegraph: your **shield break rises** while the special charges, in proportion to how much of the special's cycle the wind-up occupies — a long, readable wind-up is a long striking window.
+
+The stance is a trade of attention, not a difficulty dial: guarding spends the window on defense, punishing spends it on the shield layer, and standing in neither stance leaves the fight exactly as it was. Inside the fight, the wind-up callout carries the stance's mark — **GUARDED** in steel cyan with the danger ring blunted to match, or **PUNISH WINDOW** in amber — so the window you planned for is the window you see. Like everything else on the prep surface, the stance card states mechanics only: what each tactic does to the special and to your shield break, never what it does to your chances.
+
 ## Mechanics charge what they advertise
 
 A boss's mechanic names a demand, and the fight collects it. Where a mechanic states a line — the Siltstalker's enrage kill-speed line (DPS 1.3), the Heap Guard's shield-regen line (shield break 1.2), Ashgut's burn line (survival 1.4), the Rust Prophet's and the Verdant Maw's armor lines (armor break 1.5) — your matching score is measured against that line. Meet it and the mechanic costs you nothing; fall short and the shortfall taxes the whole attempt in proportion — half the line, half strength. There is no cliff and no free pass: the number on the prep screen is the number the fight uses.

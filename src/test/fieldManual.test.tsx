@@ -62,11 +62,16 @@ describe('Field Manual (HelpScreen)', () => {
     // [[Endless Mode|Chaos Chamber]]) and +1 Bosses (the
     // prep-bar note cross-references
     // [[Endless Mode|Chaos Chamber]]).
+    // Engagement PR-10 moves the census 337 -> 338: +1 The-Board
+    // (the stage section's Counter Stance note cross-references
+    // [[Bosses#Counter Stance: answering the special|Counter
+    // Stance]]). The PR's Endless-Mode and Bosses prose adds no
+    // new wikilinks.
     // Bump the pin in
     // the same change as any wiki edit that moves the census.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(337);
-    await waitFor(() => expect(screen.getByText('337')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(338);
+    await waitFor(() => expect(screen.getByText('338')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {

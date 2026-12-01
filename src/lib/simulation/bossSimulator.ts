@@ -7,6 +7,11 @@ import { applyLegendaryEffects, getHotSwapperSecondaryMult, getInsuranceFraudRef
 import { computeEffectiveCritChance, computeWeaponDps } from '../stats/dpsChain';
 import { computeCanonicalMaxHp } from '../combat/damageContract';
 import {
+  COUNTER_STANCE_GUARD_SPECIAL_MULT,
+  COUNTER_STANCE_PUNISH_BREAK_PER_WINUP_SHARE,
+  type CounterStanceId,
+} from '../../content/counterStance';
+import {
   SHIELD_BEHAVIOR_TUNING,
   modelShieldBehaviorForBoss,
   modelShieldRechargeForBoss,
@@ -74,6 +79,23 @@ export interface BossSimulationInput {
    * output stays the shipped sim bit-for-bit.
    */
   actionSkill?: ActionSkillSimEffect;
+  /**
+   * Counter Stance (PR-10, owner-ruled Option A): the pre-fight
+   * counter tactic chosen on Boss Prep, resolved server-side only —
+   * the client prep sim never passes it, so prep output stays the
+   * shipped sim bit-for-bit. Priced below ONLY when the boss carries
+   * an authored cadence; a stance against a cadence-less boss is
+   * inert. See src/content/counterStance.ts for the terms.
+   */
+  counterStance?: CounterStanceId;
+  /**
+   * Chamber mutator shield pierce (PR-10): the share of the player's
+   * shield pool that enemy hits bypass, folded by the Chamber engine
+   * from the run's signed contracts (src/content/endless.ts). Only
+   * processEndlessEncounter passes it; absent = no pierce, the
+   * shipped sim exactly.
+   */
+  chamberShieldPierceShare?: number;
   risk: RiskSetting;
   boss: BossDef;
   playerLevel: number;
@@ -134,6 +156,13 @@ export interface BossSimulationOutput extends BossPrepAnalysis {
   };
   /** Echo of a fired action skill's tree (server resolutions only). */
   actionSkill?: { tree: string };
+  /**
+   * Echo of the priced Counter Stance (server resolutions only):
+   * the stance and the special it countered. Facts about the fight's
+   * mechanics, safe under the Boss Intel Law. Absent when no stance
+   * was priced (no stance chosen, or a cadence-less boss).
+   */
+  counterStance?: { stance: CounterStanceId; specialName: string };
 }
 
 interface RuleTotals {
@@ -743,7 +772,18 @@ export function simulateBoss(input: BossSimulationInput): BossSimulationOutput {
   // playerShieldHP) is the canonical one.
   const consumableHealingTotal = medkitHealing + shieldCellBoost + nanoSwarmRepair;
   const baseSurvivalRatio = (playerHP + playerShieldHP) / Math.max(1, playerHP + playerShieldHP + consumableHealingTotal);
-  let totalSurvival = (playerHP + playerShieldHP + consumableHealingTotal) * rm.survivalMult * legendary.survivalMult * (1 + (skillBonuses.survival || 0));
+  // Chamber mutator pierce (PR-10): enemy hits bypass the pierced
+  // share of the shield, so that share of the shield pool does not
+  // count toward survival. Pooled expected value, the same style as
+  // the Amp shield model — healing and health count in full, and
+  // with no pierce passed the pool composes exactly as shipped.
+  const chamberPierceShare = Math.min(0.9, Math.max(0, input.chamberShieldPierceShare ?? 0));
+  let totalSurvival = (playerHP + playerShieldHP * (1 - chamberPierceShare) + consumableHealingTotal) * rm.survivalMult * legendary.survivalMult * (1 + (skillBonuses.survival || 0));
+  if (chamberPierceShare > 0) {
+    reasons.push(
+      `Chamber contract: enemy hits pierce ${Math.round(chamberPierceShare * 100)}% of your shield — that share of the shield pool does not count.`,
+    );
+  }
 
   // Shield mitigation: % damage reduction effectively multiplies the survival pool.
   // Capped at 80% mitigation (i.e., max 5× effective HP multiplier).
@@ -948,7 +988,22 @@ export function simulateBoss(input: BossSimulationInput): BossSimulationOutput {
     }
   }
 
-  const bossTotalDamage = boss.dps * 30 * staggerDamageMult * burstExposureMult;
+  let bossTotalDamage = boss.dps * 30 * staggerDamageMult * burstExposureMult;
+
+  // Counter Stance — Guard Special (PR-10): bracing for the
+  // telegraphed special cuts the SPECIAL's share of the budget to
+  // COUNTER_STANCE_GUARD_SPECIAL_MULT strength; regular hits are
+  // untouched. Folded into the budget itself, in the same slot as
+  // the stagger / burst-exposure folds, so the cadence walk below
+  // splits the guarded budget and the timeline facts describe the
+  // damage as it lands under the stance. No cadence = no special to
+  // guard = no fold.
+  if (input.counterStance === 'guard' && bossCadence) {
+    bossTotalDamage *= 1 - bossCadence.specialShare * (1 - COUNTER_STANCE_GUARD_SPECIAL_MULT);
+    reasons.push(
+      `Guard Special: ${bossCadence.specialName} lands at ${Math.round(COUNTER_STANCE_GUARD_SPECIAL_MULT * 100)}% damage — you braced for the telegraph.`,
+    );
+  }
 
   // Cadence, walked on the final budget (slice C1): the timeline's
   // split now sums to the folded B exactly, and its damage-free
@@ -1105,6 +1160,24 @@ export function simulateBoss(input: BossSimulationInput): BossSimulationOutput {
 
   shieldBreak *= (1 + (skillBonuses.shieldBreak || 0));
   armorBreak *= (1 + (skillBonuses.armorBreak || 0));
+
+  // Counter Stance — Punish Wind-up (PR-10): striking into the
+  // telegraph raises shield break in proportion to how much of the
+  // special cycle the wind-up occupies (windupSeconds /
+  // specialEverySeconds, capped at the full cycle). Priced on the
+  // shield-break total itself, beside the skill multiplier, so the
+  // break score and shieldBreakValue both carry it. No cadence = no
+  // wind-up to punish = no fold.
+  if (input.counterStance === 'punish' && bossCadence) {
+    const windupShare = Math.min(1, Math.max(0, bossCadence.windupSeconds / bossCadence.specialEverySeconds));
+    const punishBonus = windupShare * COUNTER_STANCE_PUNISH_BREAK_PER_WINUP_SHARE;
+    if (punishBonus > 0) {
+      shieldBreak *= 1 + punishBonus;
+      reasons.push(
+        `Punish Wind-up: striking into the ${bossCadence.specialName} telegraph — shield break +${Math.round(punishBonus * 100)}%.`,
+      );
+    }
+  }
 
   // Saturation Strike (Demolition action skill): the blanket adds raw
   // break damage to the totals BEFORE the scores price them — the
@@ -1557,6 +1630,10 @@ export function simulateBoss(input: BossSimulationInput): BossSimulationOutput {
         }
       : undefined,
     actionSkill: saturation ? { tree: saturation.tree } : undefined,
+    counterStance:
+      input.counterStance && bossCadence
+        ? { stance: input.counterStance, specialName: bossCadence.specialName }
+        : undefined,
   };
 }
 

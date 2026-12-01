@@ -63,6 +63,7 @@
  *    (derived server-side per encounter, like boss attempts):
  *    swapping gear between encounters is legitimate agency.
  */
+import { hashString } from '../lib/utils/rng';
 import { REGION_1_BOSSES } from '../constants/bosses';
 import { RARITIES } from '../constants/rarities';
 import { ROAMING_AREAS, type RoamingAreaDef } from '../constants/roamingAreas';
@@ -564,4 +565,280 @@ export function endlessIntel(
       beltRule: 'prepared_set_burned_at_entry',
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Milestone mutator drafts — 1-of-3 temporary run contracts (0108)
+// ---------------------------------------------------------------------------
+//
+// Clearing a milestone depth (every ENDLESS_MILESTONE_EVERY depths)
+// deals the runner a draft of THREE Chamber contracts. Picking one
+// signs it for the REST OF THE RUN: its terms fold into every later
+// encounter (combat terms through the shared sim's own channels,
+// yield terms onto the escrow rewards) and it wipes clean when the
+// run ends — banked, dead, or abandoned. An unpicked offer expires
+// when the next milestone deals a fresh one.
+//
+// Authority split (the Chamber's usual shape):
+//  - The DEFS live here (content) and in their seeded SQL twin
+//    (endless_mutator_definitions, migration 0108) — a parity test
+//    pins the two together, ids and archetypes.
+//  - The OFFER is generated inside cc_apply_endless_encounter from a
+//    deterministic seed (run id + milestone depth), so the client
+//    can neither predict-rig nor forge it; the TS derivation below
+//    is the exact mirror the InMemory store twin runs.
+//  - The PICK is validated by cc_pick_endless_mutator against the
+//    run's stored pending_mutator_offer — a mutator id that was
+//    never offered is rejected, always.
+//
+// Effect vocabulary — every term maps onto machinery the engine
+// already prices (no parallel combat math):
+//  - dpsBonus / shieldBreakBonus / armorBreakBonus / survivalBonus /
+//    critDpsBonus: additive fractions merged into the encounter's
+//    skillBonuses record (the sim's own channels).
+//  - shieldPierceShare: the share of the runner's shield pool enemy
+//    hits bypass, priced by the sim's chamber pierce seam.
+//  - enemyDpsMult / enemyPoolMult: multipliers on the encounter
+//    def's dps / health+shield+armor for this run.
+//  - escrowMult: multiplier on the encounter's escrow rewards
+//    (credits / XP / scrap alike); xpMult: XP only, on top.
+
+export type EndlessMutatorArchetype = 'power' | 'greed' | 'pivot';
+
+export interface EndlessMutatorEffects {
+  dpsBonus?: number;
+  critDpsBonus?: number;
+  shieldBreakBonus?: number;
+  armorBreakBonus?: number;
+  survivalBonus?: number;
+  shieldPierceShare?: number;
+  enemyDpsMult?: number;
+  enemyPoolMult?: number;
+  escrowMult?: number;
+  xpMult?: number;
+}
+
+export interface EndlessMutatorDef {
+  id: string;
+  name: string;
+  archetype: EndlessMutatorArchetype;
+  /** The contract's terms, stated as mechanics — never odds. */
+  blurb: string;
+  effects: EndlessMutatorEffects;
+}
+
+export const ENDLESS_MUTATORS: readonly EndlessMutatorDef[] = [
+  // --- Pure Power: the Chamber pays you in violence, no catch. ---
+  {
+    id: 'redline-overdrive',
+    name: 'Redline Overdrive',
+    archetype: 'power',
+    blurb: '+15% damage for the rest of the run.',
+    effects: { dpsBonus: 0.15 },
+  },
+  {
+    id: 'deadeye-protocol',
+    name: 'Deadeye Protocol',
+    archetype: 'power',
+    blurb: 'Critical hits count +50% harder toward the damage check.',
+    effects: { critDpsBonus: 0.5 },
+  },
+  {
+    id: 'breach-charges',
+    name: 'Breach Charges',
+    archetype: 'power',
+    blurb: '+30% shield break and +30% armor break.',
+    effects: { shieldBreakBonus: 0.3, armorBreakBonus: 0.3 },
+  },
+  {
+    id: 'thick-plating',
+    name: 'Thick Plating',
+    archetype: 'power',
+    blurb: '+20% survival pool (health, shield, and healing).',
+    effects: { survivalBonus: 0.2 },
+  },
+  {
+    id: 'overcharged-cells',
+    name: 'Overcharged Cells',
+    archetype: 'power',
+    blurb: '+25% shield break.',
+    effects: { shieldBreakBonus: 0.25 },
+  },
+  {
+    id: 'executioner-rounds',
+    name: 'Executioner Rounds',
+    archetype: 'power',
+    blurb: '+10% damage; critical hits count +25% harder toward the damage check.',
+    effects: { dpsBonus: 0.1, critDpsBonus: 0.25 },
+  },
+  // --- Greedy Risk: the escrow swells; the Chamber collects in kind. ---
+  {
+    id: 'escrow-fever',
+    name: 'Escrow Fever',
+    archetype: 'greed',
+    blurb: '+40% escrow yield. Enemy hits pierce 20% of your shield.',
+    effects: { escrowMult: 1.4, shieldPierceShare: 0.2 },
+  },
+  {
+    id: 'glass-escrow',
+    name: 'Glass Escrow',
+    archetype: 'greed',
+    blurb: '+60% escrow yield. Survival pool −20%.',
+    effects: { escrowMult: 1.6, survivalBonus: -0.2 },
+  },
+  {
+    id: 'double-or-nothing',
+    name: 'Double or Nothing',
+    archetype: 'greed',
+    blurb: '+75% escrow yield. Chamber enemies deal +25% damage.',
+    effects: { escrowMult: 1.75, enemyDpsMult: 1.25 },
+  },
+  {
+    id: 'scrap-magnet',
+    name: 'Scrap Magnet',
+    archetype: 'greed',
+    blurb: '+50% escrow yield. Chamber health, shield, and armor pools +15%.',
+    effects: { escrowMult: 1.5, enemyPoolMult: 1.15 },
+  },
+  {
+    id: 'high-roller-escrow',
+    name: 'High-Roller Escrow',
+    archetype: 'greed',
+    blurb: '+30% escrow yield and +30% XP. Enemy hits pierce 15% of your shield.',
+    effects: { escrowMult: 1.3, xpMult: 1.3, shieldPierceShare: 0.15 },
+  },
+  {
+    id: 'blood-escrow',
+    name: 'Blood Escrow',
+    archetype: 'greed',
+    blurb: '+100% escrow yield. Survival pool −35%.',
+    effects: { escrowMult: 2.0, survivalBonus: -0.35 },
+  },
+  // --- Tactical Pivot: trade one strength for another. ---
+  {
+    id: 'breach-doctrine',
+    name: 'Breach Doctrine',
+    archetype: 'pivot',
+    blurb: '+40% shield break and +40% armor break. Damage −10%.',
+    effects: { shieldBreakBonus: 0.4, armorBreakBonus: 0.4, dpsBonus: -0.1 },
+  },
+  {
+    id: 'bunker-doctrine',
+    name: 'Bunker Doctrine',
+    archetype: 'pivot',
+    blurb: '+35% survival pool. Escrow yield −25%.',
+    effects: { survivalBonus: 0.35, escrowMult: 0.75 },
+  },
+  {
+    id: 'skirmish-doctrine',
+    name: 'Skirmish Doctrine',
+    archetype: 'pivot',
+    blurb: '+20% damage. Survival pool −15%.',
+    effects: { dpsBonus: 0.2, survivalBonus: -0.15 },
+  },
+  {
+    id: 'siege-doctrine',
+    name: 'Siege Doctrine',
+    archetype: 'pivot',
+    blurb: 'Chamber health, shield, and armor pools −20%. Damage −15%.',
+    effects: { enemyPoolMult: 0.8, dpsBonus: -0.15 },
+  },
+  {
+    id: 'crit-doctrine',
+    name: 'Crit Doctrine',
+    archetype: 'pivot',
+    blurb: 'Critical hits count +75% harder toward the damage check. Shield break −10%.',
+    effects: { critDpsBonus: 0.75, shieldBreakBonus: -0.1 },
+  },
+  {
+    id: 'salvage-doctrine',
+    name: 'Salvage Doctrine',
+    archetype: 'pivot',
+    blurb: '+25% XP from Chamber encounters. Damage −10%.',
+    effects: { xpMult: 1.25, dpsBonus: -0.1 },
+  },
+];
+
+export const ENDLESS_MUTATOR_BY_ID: ReadonlyMap<string, EndlessMutatorDef> = new Map(
+  ENDLESS_MUTATORS.map((def) => [def.id, def]),
+);
+
+export function endlessMutatorDef(id: string): EndlessMutatorDef | undefined {
+  return ENDLESS_MUTATOR_BY_ID.get(id);
+}
+
+/** Resolve stored mutator ids to defs, dropping anything unknown. */
+export function endlessMutatorsByIds(ids: readonly string[]): EndlessMutatorDef[] {
+  const defs: EndlessMutatorDef[] = [];
+  for (const id of ids) {
+    const def = ENDLESS_MUTATOR_BY_ID.get(id);
+    if (def) defs.push(def);
+  }
+  return defs;
+}
+
+/**
+ * The deterministic milestone offer: three contracts dealt from the
+ * full roster minus the ones already signed, seeded by the run id
+ * and the milestone depth. The pick order is the ascending
+ * hashString of `${runId}:mutators:${depth}:${id}` (ties broken by
+ * id) — the SQL twin inside cc_apply_endless_encounter orders by
+ * cc_hash_string over the same string, so the Pg applier and this
+ * mirror deal the identical hand for the identical run.
+ */
+export function endlessMutatorOffer(
+  runId: string,
+  depth: number,
+  activeIds: readonly string[],
+): string[] {
+  const active = new Set(activeIds);
+  return ENDLESS_MUTATORS.filter((def) => !active.has(def.id))
+    .map((def) => ({ id: def.id, key: hashString(`${runId}:mutators:${depth}:${def.id}`) }))
+    .sort((a, b) => a.key - b.key || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .slice(0, 3)
+    .map((entry) => entry.id);
+}
+
+export interface EndlessMutatorFold {
+  /** Additive skillBonuses terms (fractions) for the sim input. */
+  skillBonuses: {
+    dps: number;
+    shieldBreak: number;
+    armorBreak: number;
+    survival: number;
+    critDpsBonus: number;
+  };
+  /** Total shield-pierce share, clamped to [0, 0.9]. */
+  shieldPierceShare: number;
+  enemyDpsMult: number;
+  enemyPoolMult: number;
+  escrowMult: number;
+  xpMult: number;
+}
+
+/** Fold a run's signed contracts into the engine's pricing terms. */
+export function endlessMutatorFold(defs: readonly EndlessMutatorDef[]): EndlessMutatorFold {
+  const fold: EndlessMutatorFold = {
+    skillBonuses: { dps: 0, shieldBreak: 0, armorBreak: 0, survival: 0, critDpsBonus: 0 },
+    shieldPierceShare: 0,
+    enemyDpsMult: 1,
+    enemyPoolMult: 1,
+    escrowMult: 1,
+    xpMult: 1,
+  };
+  for (const def of defs) {
+    const fx = def.effects;
+    fold.skillBonuses.dps += fx.dpsBonus ?? 0;
+    fold.skillBonuses.shieldBreak += fx.shieldBreakBonus ?? 0;
+    fold.skillBonuses.armorBreak += fx.armorBreakBonus ?? 0;
+    fold.skillBonuses.survival += fx.survivalBonus ?? 0;
+    fold.skillBonuses.critDpsBonus += fx.critDpsBonus ?? 0;
+    fold.shieldPierceShare += fx.shieldPierceShare ?? 0;
+    fold.enemyDpsMult *= fx.enemyDpsMult ?? 1;
+    fold.enemyPoolMult *= fx.enemyPoolMult ?? 1;
+    fold.escrowMult *= fx.escrowMult ?? 1;
+    fold.xpMult *= fx.xpMult ?? 1;
+  }
+  fold.shieldPierceShare = Math.min(0.9, Math.max(0, fold.shieldPierceShare));
+  return fold;
 }
