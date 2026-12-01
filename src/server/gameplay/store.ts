@@ -487,6 +487,10 @@ export interface EndlessRunRow {
   paid_xp: number;
   paid_scrap: number;
   payout_fraction: number | null;
+  /** Mutator ids dealt at the last milestone, awaiting a pick (0108). */
+  pending_mutator_offer: string[];
+  /** Mutator ids signed for this run (0108); wiped at run end. */
+  active_mutators: string[];
 }
 
 /** Facts-only endless read model (prep screen + later Profile slice). */
@@ -549,6 +553,13 @@ export interface EndEndlessRunInput {
   nonce: string;
   /** Route-resolved death fraction (unused on the bank path; kept for shape parity). */
   deathPayoutFraction: number;
+}
+
+/** cc_pick_endless_mutator input (migration 0108). */
+export interface PickEndlessMutatorInput {
+  nonce: string;
+  /** The offered mutator id the player picked — validated against the run's pending offer by the applier. */
+  mutatorId: string;
 }
 
 /** Loadout slot order the client builds claim gear arrays in. */
@@ -954,6 +965,14 @@ export interface ChefGameplayStore {
    * body — paying escrow in full and releasing the action slot.
    */
   endEndlessRun(playerId: string, input: EndEndlessRunInput): Promise<Json>;
+  /**
+   * Sign one offered mutator (cc_pick_endless_mutator, 0108): the
+   * applier validates the id against the active run's stored
+   * pending_mutator_offer — a mutator that was never offered is
+   * rejected — then moves it to active_mutators and clears the
+   * offer. Nonce-idempotent via the ledger.
+   */
+  pickEndlessMutator(playerId: string, input: PickEndlessMutatorInput): Promise<Json>;
   /** The player's currently active endless run, or null. */
   getActiveEndlessRun(playerId: string): Promise<EndlessRunRow | null>;
   /** Best depth, today's start count, and recent ended runs (facts only). */
@@ -1035,6 +1054,21 @@ function json(value: unknown): Json {
   return (value ?? {}) as Json;
 }
 
+/** Coerce a jsonb string-array column (e.g. mutator id lists, 0108) to string[]. */
+function stringArray(value: unknown): string[] {
+  const parsed = typeof value === 'string' ? safeParseArray(value) : value;
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((entry): entry is string => typeof entry === 'string');
+}
+
+function safeParseArray(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
 /** Parse a profiles.death_state jsonb value into a DeathRecord (null = alive). */
 export function deathRecordFromJson(value: unknown): DeathRecord | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -1086,7 +1120,8 @@ export function dispatchMissionFromRow(row: Row): DispatchMissionRow {
 
 const ENDLESS_RUN_COLUMNS = `id, status, started_at, ended_at, start_level, risk,
   prepared_consumables, depth_reached, escrow_credits, escrow_xp, escrow_scrap,
-  entry_fee, milestone_drops, paid_credits, paid_xp, paid_scrap, payout_fraction`;
+  entry_fee, milestone_drops, paid_credits, paid_xp, paid_scrap, payout_fraction,
+  pending_mutator_offer, active_mutators`;
 
 /** Map an endless_runs row (0028) to the shared read model. */
 export function endlessRunFromRow(row: Row): EndlessRunRow {
@@ -1117,6 +1152,8 @@ export function endlessRunFromRow(row: Row): EndlessRunRow {
     paid_xp: num(row.paid_xp),
     paid_scrap: num(row.paid_scrap),
     payout_fraction: numOrNull(row.payout_fraction),
+    pending_mutator_offer: stringArray(row.pending_mutator_offer),
+    active_mutators: stringArray(row.active_mutators),
   };
 }
 
@@ -2254,6 +2291,14 @@ export class PgChefGameplayStore implements ChefGameplayStore {
 
   endEndlessRun(playerId: string, input: EndEndlessRunInput): Promise<Json> {
     return this.callJson('select public.cc_end_endless_run($1, $2) as result', [playerId, input.nonce]);
+  }
+
+  pickEndlessMutator(playerId: string, input: PickEndlessMutatorInput): Promise<Json> {
+    return this.callJson('select public.cc_pick_endless_mutator($1, $2, $3) as result', [
+      playerId,
+      input.nonce,
+      input.mutatorId,
+    ]);
   }
 
   getActiveEndlessRun(playerId: string): Promise<EndlessRunRow | null> {

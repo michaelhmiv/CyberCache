@@ -197,6 +197,8 @@ function runFixture(depthReached: number): ChefEndlessRun {
     paid_xp: 0,
     paid_scrap: 0,
     payout_fraction: null,
+    pending_mutator_offer: [],
+    active_mutators: [],
   };
 }
 

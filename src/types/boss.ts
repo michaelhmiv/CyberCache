@@ -187,4 +187,15 @@ export interface BossAttemptResult {
   dedicatedChance?: number;
   dedicatedDropAwarded?: boolean;
   dropLuckBonus?: number;
+  /**
+   * Counter Stance priced in this attempt (PR-10, Option A): the
+   * stance the player picked on Boss Prep and the cadence special
+   * it countered. Recorded by the Chef from the sim's own echo —
+   * absent when no stance was priced (none chosen, or the boss
+   * carries no cadence). Player's own data only (intel law).
+   */
+  counterStance?: {
+    stance: string;
+    specialName: string;
+  };
 }

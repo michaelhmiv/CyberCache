@@ -17,6 +17,8 @@ import { cacheRankBonuses } from '@/content/cacheRank';
 import { getSkillTreeVisual } from '@/constants/skillTreeVisuals';
 import type { SkillTreeType } from '@/types/game';
 import { ActionSkillCard } from './ActionSkillCard';
+import { CounterStanceCard } from './CounterStanceCard';
+import type { CounterStanceId } from '@/content/counterStance';
 import { PrepActionBar } from './PrepActionBar';
 import { bossFeeMultiplier, bossBaseFee, escalatedBossFee } from '../../lib/bossFees';
 import { applyBossConsumableDisplayEvents } from '../../lib/chef/bossResultAdapter';
@@ -263,6 +265,11 @@ export const BossEncounterPanel: React.FC<{
   // validates selection, qualification, and charge at resolution.
   const [actionSkillView, setActionSkillView] = useState<ActionSkillStateView | null>(null);
   const [fireArmed, setFireArmed] = useState(false);
+  // Counter Stance (PR-10, Option A): pure intent like fireArmed —
+  // the Chef prices it server-side when the boss carries a cadence.
+  // The pick holds across attempts on this boss (the panel remounts
+  // per boss, so it never leaks onto another boss's prep).
+  const [counterStance, setCounterStance] = useState<CounterStanceId | null>(null);
   const [fightActionSkill, setFightActionSkill] = useState<{
     tree: SkillTreeType; fired: boolean; chargeAfter: number;
   } | null>(null);
@@ -403,6 +410,7 @@ export const BossEncounterPanel: React.FC<{
         consumables: prepared,
         risk,
         fireActionSkill: fireArmed,
+        counterStance: counterStance ?? undefined,
       });
       setFireArmed(false);
       skillFire = outcome.result.actionSkill
@@ -465,6 +473,9 @@ export const BossEncounterPanel: React.FC<{
         bossId: boss.id,
         weapon: primary ?? undefined,
         signatureFire: skillFire?.fired ? skillFire.tree : null,
+        // The stance the Chef actually priced (its own echo) — the
+        // stage marks the telegraph windows with it.
+        counterStance: (outcome.result.counterStance?.stance as CounterStanceId | undefined) ?? null,
       });
       bossStore.applyLiveTick({ bossHp: snapshot.bossHp, medkitsConsumed: 0, damageDealt: 0 });
     };
@@ -761,6 +772,12 @@ export const BossEncounterPanel: React.FC<{
             onToggleArmed={setFireArmed}
             chargeSourceNote="Charges through boss attempts and endless fights — fire it when full for a fight-swinging moment."
           />
+
+          {/* Counter Stance (PR-10, Option A) — only for bosses
+              with an authored cadence special to counter. */}
+          {boss.cadence && (
+            <CounterStanceCard cadence={boss.cadence} stance={counterStance} onSelect={setCounterStance} />
+          )}
 
           {error && (
             <div className="flex items-start gap-2 border-2 border-red/40 bg-red/10 p-2 text-[11px] text-red">

@@ -45,6 +45,7 @@ import {
 import { getAuthenticatedChefPlayer, sendRouteError } from './chefRouteAuth';
 import { recordItemDiscoveries } from './roamingHandler';
 import { bossDiscovery } from '../../content/collections';
+import { isCounterStanceId } from '../../content/counterStance';
 import { cacheRankBonuses } from '../../content/cacheRank';
 import { mergeResearchBonuses } from '../../content/research';
 
@@ -426,6 +427,16 @@ export function createVerifyBossHandler(
           ...(dropLuckBonus > 0 ? { dropLuckBonus } : {}),
         },
         actionSkillFire: actionSkillPlan,
+        // Counter Stance (PR-10, Option A): intent only, resolved
+        // here against the SERVER-derived boss def — a stance prices
+        // only when that def carries an authored cadence. An unknown
+        // id, or a stance forged against a cadence-less boss,
+        // resolves to no stance (this explicit field overrides any
+        // counterStance the body spread carried in).
+        counterStance:
+          bossDef?.cadence && isCounterStanceId((body as { counterStance?: unknown }).counterStance)
+            ? ((body as { counterStance: unknown }).counterStance as 'guard' | 'punish')
+            : undefined,
         ...serverSlots,
         skillBonuses: simSkillBonuses,
         cacheRankBonuses: serverCacheRank,

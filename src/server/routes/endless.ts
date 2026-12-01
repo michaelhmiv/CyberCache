@@ -4,6 +4,7 @@
  *   POST /api/endless/start     — enter: fee + belt burn + slot, atomically
  *   POST /api/endless/encounter — resolve the next depth (server-owned)
  *   POST /api/endless/bank      — voluntary exit, escrow paid in full
+ *   POST /api/endless/pick-mutator — sign one dealt contract (0108)
  *   GET  /api/endless/me        — facts: intel, best depth, run state
  *
  * Trust model (the #207 pattern, same as verify-boss): identity comes
@@ -107,10 +108,14 @@ function endlessErrorStatus(message: string): number {
     message.includes('not active') ||
     message.includes('does not hold the action slot') ||
     message.includes('depth mismatch') ||
-    message.includes('Endless run not found')
+    message.includes('Endless run not found') ||
+    message.includes('No active endless run')
   ) {
     return 409;
   }
+  // 0108: a pick that was never offered is a client error, not a
+  // conflict — the offer itself is server state.
+  if (message.includes('Mutator is not in the pending offer')) return 400;
   return 500;
 }
 
@@ -119,6 +124,13 @@ function sendStoreError(res: Response, fallback: string, err: unknown): void {
   const status = endlessErrorStatus(message);
   if (status === 500) console.error(`[chef] ${fallback}:`, message);
   res.status(status).json({ error: fallback, detail: message });
+}
+
+/** The run's pending mutator offer from an applier record's run snapshot (0108). */
+function mutatorOfferOf(record: Record<string, unknown>): string[] {
+  const run = record.run as { pending_mutator_offer?: unknown } | undefined;
+  if (!Array.isArray(run?.pending_mutator_offer)) return [];
+  return run.pending_mutator_offer.filter((id): id is string => typeof id === 'string');
 }
 
 /** Item kind for milestone-drop facts (the cc_store_chef_items cascade). */
@@ -416,6 +428,9 @@ export function createAdvanceEndlessHandler(store: ChefGameplayStore, config: En
         economy: levers,
         dropLuckBonus,
         actionSkillFire: actionSkillPlan,
+        // Milestone mutators (0108): the run row's signed contracts,
+        // from server state — the body never carries them.
+        activeMutatorIds: run.active_mutators,
         ...serverSlots,
         skillBonuses: simSkillBonuses,
         cacheRankBonuses: serverCacheRank,
@@ -462,6 +477,7 @@ export function createAdvanceEndlessHandler(store: ChefGameplayStore, config: En
           escrow: record.escrow,
           runStatus: record.run_status,
           payout: record.payout ?? null,
+          mutatorOffer: mutatorOfferOf(record),
           items: [],
           profile: record.profile,
           run: record.run,
@@ -508,6 +524,10 @@ export function createAdvanceEndlessHandler(store: ChefGameplayStore, config: En
         escrow: record.escrow,
         runStatus: record.run_status,
         payout: record.payout ?? null,
+        // The contract draft this encounter dealt (0108): the run
+        // snapshot's stored offer — empty unless this was a
+        // milestone clear that left the run active.
+        mutatorOffer: mutatorOfferOf(record),
         profile: record.profile,
         run: record.run,
         actionSkill: actionSkillEcho(record.profile),
@@ -560,6 +580,54 @@ export function createBankEndlessHandler(store: ChefGameplayStore, config: Endle
     } catch (err) {
       console.error('[chef] endless bank error:', err instanceof Error ? err.message : err);
       sendRouteError(res, 'Endless bank failed', err);
+    }
+  };
+}
+
+export function createPickEndlessMutatorHandler(store: ChefGameplayStore, config: EndlessConfig) {
+  return async function handlePickEndlessMutator(req: Request, res: Response): Promise<void> {
+    try {
+      const body = (req.body ?? {}) as {
+        playerId?: string;
+        jwt?: string;
+        nonce?: string;
+        mutatorId?: unknown;
+      };
+      const playerId = getAuthenticatedChefPlayer(config, req, body.jwt, body.playerId);
+      const nonce =
+        typeof body.nonce === 'string' && body.nonce.trim().length >= 8
+          ? body.nonce
+          : `endless-pick-mutator:${playerId}:${Date.now()}`;
+      // Intent only: WHICH offered contract to sign. The applier
+      // validates the id against the run's stored pending offer —
+      // an id that was never dealt is rejected there, so nothing in
+      // this body can mint a mutator.
+      const mutatorId = typeof body.mutatorId === 'string' ? body.mutatorId.trim() : '';
+      if (!mutatorId) {
+        res.status(400).json({ error: 'Invalid mutator pick', detail: 'mutatorId is required.' });
+        return;
+      }
+
+      let applied: Json;
+      try {
+        applied = await store.pickEndlessMutator(playerId, { nonce, mutatorId });
+      } catch (err) {
+        sendStoreError(res, 'Failed to pick endless mutator', err);
+        return;
+      }
+      const record = applied as Record<string, unknown>;
+      res.json({
+        verified: true,
+        runId: record.run_id,
+        mutatorId: record.mutator_id,
+        activeMutators: record.active_mutators ?? [],
+        profile: record.profile,
+        run: record.run,
+        idempotentReplay: record.idempotent_replay === true,
+      });
+    } catch (err) {
+      console.error('[chef] endless pick-mutator error:', err instanceof Error ? err.message : err);
+      sendRouteError(res, 'Endless mutator pick failed', err);
     }
   };
 }

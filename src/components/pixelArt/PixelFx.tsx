@@ -189,7 +189,29 @@ export const SpecialTelegraphFx: React.FC<{
   specialName: string;
   startMs: number;
   landsAtMs: number;
-}> = ({ boss, hunterXPct, groundYPct, specialName, startMs, landsAtMs }) => {
+  /**
+   * Counter Stance (PR-10): when the Chef priced a stance into this
+   * fight, the wind-up window carries its mark — Guard Special turns
+   * the callout and the danger ring steel-cyan (the hit is braced
+   * for, landing at half strength); Punish Wind-up turns the
+   * callout amber and names the window as the strike opportunity.
+   * Presentation only.
+   *
+   * HAPTIC SEAM (PR-05 stack follow-up): this window opening is the
+   * natural boss_telegraph cue site. PR-05's
+   * src/lib/feedback/haptics.ts is NOT on master yet (it lives on
+   * the unmerged PR-05 branch), so no import here — when that PR
+   * lands, fire the telegraph cue as this component mounts a
+   * window (keyed by startMs), once per window.
+   */
+  counterStance?: import('@/content/counterStance').CounterStanceId | null;
+}> = ({ boss, hunterXPct, groundYPct, specialName, startMs, landsAtMs, counterStance }) => {
+  const counter =
+    counterStance === 'guard'
+      ? { label: 'GUARDED', chip: '#7DD3FC', ring: '#7DD3FC', ringGlow: 'rgba(125,211,252,0.65)' }
+      : counterStance === 'punish'
+        ? { label: 'PUNISH WINDOW', chip: '#FFC93C', ring: '#FF4B5C', ringGlow: 'rgba(255,75,92,0.65)' }
+        : null;
   const total = MOVEMENT.PHASE_INTERVAL_MS;
   const t0 = startMs / total;
   const t1 = landsAtMs / total;
@@ -215,7 +237,7 @@ export const SpecialTelegraphFx: React.FC<{
       />
       <motion.div
         data-testid="boss-special-danger"
-        className="pointer-events-none absolute z-20 rounded-[50%] border-[3px] border-[#FF4B5C]"
+        className="pointer-events-none absolute z-20 rounded-[50%] border-[3px]"
         style={{
           left: `${hunterXPct}%`,
           top: `${groundYPct}%`,
@@ -223,7 +245,8 @@ export const SpecialTelegraphFx: React.FC<{
           height: 34,
           marginLeft: -52,
           marginTop: -17,
-          boxShadow: '0 0 14px rgba(255,75,92,0.65), inset 0 0 12px rgba(255,75,92,0.4)',
+          borderColor: counter?.ring ?? '#FF4B5C',
+          boxShadow: `0 0 14px ${counter?.ringGlow ?? 'rgba(255,75,92,0.65)'}, inset 0 0 12px ${counter?.ringGlow ?? 'rgba(255,75,92,0.4)'}`,
         }}
         initial={{ opacity: 0, scale: 0.7 }}
         animate={{ opacity: [0, 0, 1, 1, 0], scale: [0.7, 0.8, 1, 1.08, 1.16] }}
@@ -231,13 +254,24 @@ export const SpecialTelegraphFx: React.FC<{
       />
       <motion.div
         data-testid="boss-special-telegraph"
-        className="pointer-events-none absolute z-30 -translate-x-1/2 border-2 border-[#FF4B5C] bg-[#050608]/85 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-[#FF8A94]"
-        style={{ left: `${boss.xPct}%`, top: `${Math.max(4, boss.yPct - 24)}%`, textShadow: '0 0 7px #000' }}
+        className="pointer-events-none absolute z-30 -translate-x-1/2 border-2 bg-[#050608]/85 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide"
+        style={{
+          left: `${boss.xPct}%`,
+          top: `${Math.max(4, boss.yPct - 24)}%`,
+          textShadow: '0 0 7px #000',
+          borderColor: counter?.chip ?? '#FF4B5C',
+          color: counter?.chip ?? '#FF8A94',
+        }}
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: [0, 0, 1, 1, 0], y: [4, 4, 0, 0, -2] }}
         transition={{ duration: total / 1000, times, ease: 'easeOut' }}
       >
         {specialName}
+        {counter && (
+          <span data-testid="boss-special-counter" className="ml-1.5 border-l border-current pl-1.5">
+            {counter.label}
+          </span>
+        )}
       </motion.div>
     </>
   );

@@ -246,6 +246,8 @@ const activeRun: ChefEndlessRun = {
   paid_xp: 0,
   paid_scrap: 0,
   payout_fraction: null,
+  pending_mutator_offer: [],
+  active_mutators: [],
 };
 
 describe('R2 bars — endless prep bar + run lift', () => {

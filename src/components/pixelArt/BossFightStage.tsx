@@ -78,6 +78,10 @@ export interface BossFightStageProps {
    *  tree's color under the phase chip + the sigil chip). The outcome
    *  was decided by the Chef; this is presentation only. */
   signatureFire?: SkillTreeType | null;
+  /** Counter Stance (PR-10): the stance priced in this fight — the
+   *  special telegraph windows carry its mark (guarded / punish
+   *  window). Presentation only; the price was Chef-decided. */
+  counterStance?: import('@/content/counterStance').CounterStanceId | null;
   /** One-Stage Law (owner ruling 2026-11-06): the stage is embedded
    *  in Home's main stage instead of the encounter card. The host
    *  stage's frame replaces the card frame (no border, fills the
@@ -87,7 +91,7 @@ export interface BossFightStageProps {
   embedded?: boolean;
 }
 
-export const BossFightStageDom: React.FC<BossFightStageProps> = ({ timeline, phases, bossId, reduced = false, backgroundId, depthBadge, signatureFire, embedded = false }) => {
+export const BossFightStageDom: React.FC<BossFightStageProps> = ({ timeline, phases, bossId, reduced = false, backgroundId, depthBadge, signatureFire, counterStance, embedded = false }) => {
   // Unique arena per boss (Q3 ruling): the boss's own arena art + its
   // signature prop; the home area informs palette only.
   const arena = bossArena(bossId);
@@ -416,6 +420,7 @@ export const BossFightStageDom: React.FC<BossFightStageProps> = ({ timeline, pha
                 specialName={special.specialName}
                 startMs={special.startMs}
                 landsAtMs={special.landsAtMs}
+                counterStance={counterStance ?? null}
               />
             )}
             {beat('playerHit') && (
