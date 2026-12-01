@@ -239,6 +239,7 @@ ALLOWED_STORAGE=(
   "$SRC/auth/useHunterPick.ts:device-local deferral timestamp for the starting-hunter pick's re-ask cadence (UI nag state only, reshape slice (e); the pick itself is a server profile fact — profiles.active_hunter_id read from the account payload — never stored here)"
   "$SRC/store/slices/announcementsSlice.ts:sales-announcement watermark — timestamp + ids of sales already shown in the Sold chip (UI seen-marker only; sales are server ledger facts read from the activity log, never stored here, and a lost watermark re-derives after a silent first-read baseline)"
   "$SRC/screens/SettingsScreen.tsx:writes the device-local hunter head-variant cosmetic preference (not progression)"
+  "$SRC/screens/ChestScreen.tsx:UI fast-open cache animation preference (display pacing only, not progression)"
   "$SRC/test/:test files"
 )
 
