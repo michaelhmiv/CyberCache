@@ -457,6 +457,23 @@ describe('performance + payload budgets (§4.9)', () => {
     // +2,621,575 B total. No existing sprite is modified or
     // removed. Manifest total 35,584,578 → 38,206,153 B; the
     // ceiling literal follows the total +1.
-    expect(total).toBeLessThan(38_206_153 + 1);  });
+    // MWG performance PR D (2026-12-01): the lossless WebP pass.
+    // The 257 manifest sprites whose consumers are all URL-based
+    // (skill icons, items, materials, camp/vista ambient, belt,
+    // wallet, aprops, the loot crate) convert PNG -> lossless WebP
+    // behind a byte-identical decode-compare gate
+    // (scripts/convert-sprites-webp.ts; libwebp cwebp -exact
+    // encodes, dwebp decodes back, and the repo's own pngCodec
+    // verifies the round trip is RGBA-identical, including the RGB
+    // stored under fully transparent pixels): converted family
+    // total 3,223,557 -> 1,521,806 B. The remaining families stay
+    // PNG by deliberate exclusion: their shipped bytes are decoded
+    // by the node-side tooling (golden renderer, wiki generator,
+    // painted-render tests) whose only codec is pngCodec.ts, so
+    // converting them waits on a node WebP decoder program; the
+    // zone/arena JPEGs stay because wiki-gen byte-copies them
+    // into wiki plates. Manifest total 38,206,153 -> 36,504,402 B;
+    // the ceiling literal follows the total +1.
+    expect(total).toBeLessThan(36_504_402 + 1);  });
 
 });
