@@ -62,11 +62,22 @@ describe('Field Manual (HelpScreen)', () => {
     // [[Endless Mode|Chaos Chamber]]) and +1 Bosses (the
     // prep-bar note cross-references
     // [[Endless Mode|Chaos Chamber]]).
+    // PR-07's wiki pass moves the census 337 -> 349 (+12):
+    // The-Board's announcement/Return-Sheet paragraphs (+3:
+    // Deep Delve ×2, Dispatch), Bosses' prep build-strip note
+    // (+1: Endless Mode), The-Market's first-arrival callout
+    // line (+4: Repair Board, Shield Tech, Research, Deep
+    // Delve), Repair-Board (+2: The Market, Shield Tech),
+    // Shield-Tech (+2: The Market, Repair Board), Research
+    // (+2: The Market, Repair Board), Progression's cap-remedy
+    // note (+1: The Board), Dispatch's settlement note (+0 —
+    // plain text), Endless-Mode's prep-strip line (+0 — the
+    // Bosses link already counted). Net measured: 349.
     // Bump the pin in
     // the same change as any wiki edit that moves the census.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(337);
-    await waitFor(() => expect(screen.getByText('337')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(349);
+    await waitFor(() => expect(screen.getByText('349')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {
