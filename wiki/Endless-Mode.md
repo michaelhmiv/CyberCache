@@ -16,7 +16,7 @@ The fights themselves do not. **The Chamber is a fixed ladder, the same for ever
 - **Your prepared consumable belt is committed once, at entry**, and burned there. The run is one attempt; its encounters are phases. Unlike boss fights, you do not re-pay the belt per encounter — and the reward rates below are priced with that in mind.
 - **The Chamber paces the descent.** Starting a run asks a 10-second breather before the next start, and each depth advance asks 8 seconds before the next — the climb is measured, never a sprint. Boss attempts carry the same kind of breather: 15 seconds between challenges.
 
-Like [[Bosses|boss prep]], the Chamber's prep shows you the run's facts — scaling rates, first-encounter and first-boss vitals, reward rates, the fee schedule — and never a readiness figure or win chance for you.
+Like [[Bosses|boss prep]], the Chamber's prep shows you the run's facts — scaling rates, first-encounter and first-boss vitals, reward rates, the fee schedule — and never a readiness figure or win chance for you. Your saved builds ride the prep too: the loadout preset strip sits directly above the entry bar, one tap to switch builds before you commit.
 
 ## The escalation
 

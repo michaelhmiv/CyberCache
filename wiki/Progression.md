@@ -47,7 +47,7 @@ Nodes charge their listed cost against that hunter's budget: ordinary nodes cost
 
 ## Offline earnings
 
-While you're away, your hunter keeps earning up to a cap that is **earned through [[Research]]** — every hunter starts at **2 hours**, and the Logistics & Markets track grows it:
+While you're away, your hunter keeps earning up to a cap that is **earned through [[Research]]** — every hunter starts at **2 hours**, and the Logistics & Markets track grows it. When a return runs into the cap while this track can still raise it, the [[The Board|Return Sheet]] says so on its face — **Cap hit at Nh — Research raises it to 12h** — and one tap takes you to the course:
 
 | Research completed | Offline cap |
 | --- | --- |
