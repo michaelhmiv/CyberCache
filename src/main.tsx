@@ -5,6 +5,12 @@ import App from './App.tsx';
 import { AccountStorageBoundary } from './auth/AccountStorageBoundary';
 import { AuthProvider } from './auth/AuthProvider';
 import { GlobalErrorBoundary } from './components/debug/GlobalErrorBoundary';
+import { installLongFrameProbe } from './lib/perf/longFrameProbe';
+
+// MWG performance program PR A: LoAF long-frame measurement. Inert
+// unless a dev flag is set (DEV build, ?loafProbe=1, or the
+// cc:loafProbe storage flag) — see src/lib/perf/longFrameProbe.ts.
+installLongFrameProbe();
 
 function renderErrorToRoot(error: unknown, source: string) {
   const root = document.getElementById('root');
