@@ -307,6 +307,11 @@ export interface EconomyConfigValues {
   worldBossMinParticipants: number;
   /** Median-attempt-damage floor when prior-week telemetry is empty. */
   worldBossColdStartMedianDamage: number;
+  // World Pulse salutes (0109) — content owner: src/content/worldPulse.ts.
+  /** Credits minted to a milestone's hunter per salute. */
+  worldPulseSaluteTipCredits: number;
+  /** Salutes one hunter may give per UTC day. */
+  worldPulseSaluteDailyCap: number;
 }
 
 export type EconomyConfigKey = keyof EconomyConfigValues;
@@ -422,6 +427,8 @@ export const ECONOMY_CONFIG_DEFAULTS: EconomyConfigValues = {
   worldBossWeeklyKeyCap: 3,
   worldBossMinParticipants: 8,
   worldBossColdStartMedianDamage: 40000,
+  worldPulseSaluteTipCredits: 25,
+  worldPulseSaluteDailyCap: 3,
 };
 
 export interface EconomyConfigKeySpec {
@@ -870,6 +877,14 @@ export const ECONOMY_CONFIG_KEYS: Record<EconomyConfigKey, EconomyConfigKeySpec>
   worldBossColdStartMedianDamage: {
     key: 'worldBossColdStartMedianDamage', min: 1000, max: 1000000, integer: true,
     defaultOwner: 'src/content/worldBoss.ts WORLD_BOSS_LEVER_DEFAULTS',
+  },
+  worldPulseSaluteTipCredits: {
+    key: 'worldPulseSaluteTipCredits', min: 0, max: 500, integer: true,
+    defaultOwner: 'src/content/worldPulse.ts WORLD_PULSE_LEVER_DEFAULTS',
+  },
+  worldPulseSaluteDailyCap: {
+    key: 'worldPulseSaluteDailyCap', min: 0, max: 20, integer: true,
+    defaultOwner: 'src/content/worldPulse.ts WORLD_PULSE_LEVER_DEFAULTS',
   },
 };
 

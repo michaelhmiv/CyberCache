@@ -157,6 +157,11 @@ export interface EconomyMetricsRow {
   creditsMintedWorldBoss: number;
   worldBossAttempts: number;
   worldBossTiersCleared: number;
+  /** World Pulse salute meters (migration 0109): the salute tip is
+   *  a real faucet and folds into creditsMintedTotal; the count is
+   *  the day's cc_salute_world_pulse ledger rows. */
+  creditsMintedWorldPulseSalutes: number;
+  worldPulseSalutesGiven: number;
   /** Research meters (migration 0038): enrollments started and
    *  courses completed that day, plus the enrollment fees destroyed
    *  at enroll — the fees are a sink and are included in
@@ -247,6 +252,8 @@ interface PgMetricsRow {
   credits_minted_world_boss?: string;
   world_boss_attempts?: number;
   world_boss_tiers_cleared?: string;
+  credits_minted_world_pulse_salutes?: string;
+  world_pulse_salutes_given?: number;
   research_enrollments_started?: number;
   research_courses_completed?: number;
   research_credits_destroyed?: number;
@@ -371,6 +378,8 @@ function mapMetricsRow(r: PgMetricsRow): EconomyMetricsRow {
     creditsMintedWorldBoss: Number(r.credits_minted_world_boss ?? 0),
     worldBossAttempts: Number(r.world_boss_attempts ?? 0),
     worldBossTiersCleared: Number(r.world_boss_tiers_cleared ?? 0),
+    creditsMintedWorldPulseSalutes: Number(r.credits_minted_world_pulse_salutes ?? 0),
+    worldPulseSalutesGiven: Number(r.world_pulse_salutes_given ?? 0),
     researchEnrollmentsStarted: Number(r.research_enrollments_started ?? 0),
     researchCoursesCompleted: Number(r.research_courses_completed ?? 0),
     researchCreditsDestroyed: Number(r.research_credits_destroyed ?? 0),
@@ -418,6 +427,7 @@ const METRICS_COLUMNS = `
   credits_minted_login_streak, cache_fragments_from_login_streak,
   cache_keys_from_login_streak,
   credits_minted_world_boss, world_boss_attempts, world_boss_tiers_cleared,
+  credits_minted_world_pulse_salutes, world_pulse_salutes_given,
   research_enrollments_started, research_courses_completed,
   research_credits_destroyed,
   standing_points_awarded, standing_items_destroyed,

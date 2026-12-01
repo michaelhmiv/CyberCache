@@ -13,6 +13,7 @@ import { MANUFACTURERS } from '@/constants/manufacturers';
 import { RARITY_FRAME_STYLES } from '@/constants/weaponVisuals';
 import { Rarity, type Manufacturer } from '@/types/game';
 import { WorldPulseFeed } from '@/components/profile/WorldPulseFeed';
+import { WorldPulseMilestones } from '@/components/dashboard/WorldPulseMilestones';
 import { useNow } from '@/hooks/useNow';
 import { getActivityVisual } from '@/constants/activityVisuals';
 import type { TickEvent, TickEventTone } from '@/store/slices/tickSlice';
@@ -380,6 +381,9 @@ export const DashboardDeck: React.FC<DashboardDeckProps> = ({ onNavigate }) => {
               </div>
             )}
             <WorldPulseFeed bare />
+            {/* Server milestones (0109, PR-12): inside the same Now
+                panel — no new Home deck block (§4 Scarcity Rule). */}
+            <WorldPulseMilestones />
           </div>
         </Panel>
       </div>

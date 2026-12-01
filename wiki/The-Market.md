@@ -97,7 +97,12 @@ listing.)
    sheet holds the rarity chips, the weapon type and element filters
    (on weapon searches), the level range and price range, and the
    sort — newest, cheapest, most expensive, highest level, rarity,
-   or name.
+   or name. One more filter arrives on its own: following a
+   **Shop Similar** door from a hunter's profile (see
+   [[Leaderboards and Streaks]]) lands here with that maker's name
+   on a chip above the listings — the list is already narrowed to
+   the manufacturer's gear of the kind you picked; tap the chip to
+   clear it and browse the whole lane again.
 3. Every row is one compact line: the item's art, its name
    in its rarity color, and under the name a fact line — the item's
    headline stat, its seller by their hunter name, and how long ago

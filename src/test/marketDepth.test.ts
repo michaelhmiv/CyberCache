@@ -176,7 +176,7 @@ describe('priceStats — median / trend math', () => {
 describe('listingQuery — the browse fold', () => {
   const row = (over: Partial<MarketBrowseRow> & { id: string }): MarketBrowseRow => ({
     sellerId: S, sellerType: 'player', kind: 'gear', category: 'weapon',
-    displayName: 'Item', weaponType: 'Pistol', element: 'Fire', rarity: 'Rare',
+    displayName: 'Item', weaponType: 'Pistol', manufacturer: null, element: 'Fire', rarity: 'Rare',
     itemLevel: 5, price: 1000, quantity: 1, unitPrice: 1000, qualityPercent: null,
     consumableType: null, materialId: null, essenceId: null, partId: null, tintPaletteId: null, skinId: null, identityKey: 'k', listedAt: 1000,
     ...over,

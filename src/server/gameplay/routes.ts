@@ -62,6 +62,11 @@ import {
   createWorldBossAttemptHandler,
 } from '../routes/worldBoss';
 import type { WorldBossStore } from '../worldBoss/store';
+import {
+  createGetWorldPulseHandler,
+  createSaluteWorldPulseHandler,
+} from '../routes/worldPulse';
+import type { WorldPulseStore } from '../worldPulse/store';
 import type { WriteStore } from '../writes/store';
 import type { ChefGameplayStore } from './store';
 
@@ -267,4 +272,19 @@ export function mountWorldBossRoutes(
   app.post('/api/world-boss/attempt', createWorldBossAttemptHandler(worldBossStore, gameplayStore, config));
   app.get('/api/world-boss/history', createGetWorldBossHistoryHandler(worldBossStore, config));
   console.log('[chef] world boss routes mounted: GET /api/world-boss/current, POST /api/world-boss/attempt, GET /api/world-boss/history (0107)');
+}
+
+/**
+ * World Pulse routes (0109): the server-backed milestone feed +
+ * one-tap salutes on the world pulse store. The feed is a projection
+ * of verified facts; salutes mint through cc_salute_world_pulse.
+ */
+export function mountWorldPulseRoutes(
+  app: Express,
+  worldPulseStore: WorldPulseStore,
+  config: GameplayRoutesConfig,
+): void {
+  app.get('/api/world-pulse', createGetWorldPulseHandler(worldPulseStore, config));
+  app.post('/api/world-pulse/salute', createSaluteWorldPulseHandler(worldPulseStore, config));
+  console.log('[chef] world pulse routes mounted: GET /api/world-pulse, POST /api/world-pulse/salute (0109)');
 }

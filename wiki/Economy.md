@@ -31,6 +31,12 @@ job before earning anything.
   your own damage, plus a communal rate for every tier the whole
   player base cleared. It also pays cache keys (the milestone top
   step and the communal leg) — never Legendary cores.
+- **World Pulse salutes** — saluting another hunter's milestone on
+  [[The Board]]'s World Pulse strip mints a small credit tip (25 cr
+  at the standard setting) straight to that hunter. It is minted,
+  never taken from the saluter; the daily cap (3 salutes a day) and
+  the one-per-milestone rule bound it, and it pays credits only —
+  never cores, keys, or XP.
 - **Selling on [[The Market]]** — another player's credits become yours
   (minus the fee below). A transfer, not a creation — except that the
   fee share leaves the economy for good.

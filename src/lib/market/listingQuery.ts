@@ -11,7 +11,9 @@
  * the denormalized columns migration 0019 stamps onto market_listings
  * at creation (category / weapon_type / element / rarity / item_level
  * / identity_key / seller_type), so a filter never has to open an
- * item payload. The two paths are exercised against the same seeded
+ * item payload. One exception (PR-12): manufacturer is not a stamped
+ * column, so the Pg twin reads it from the joined item payload —
+ * the one place it is stamped. The two paths are exercised against the same seeded
  * market in tests.
  */
 import type { MarketCategory } from './identityKey';
@@ -29,6 +31,10 @@ export interface MarketListingQuery {
   weaponType?: string;
   element?: string;
   rarity?: string;
+  /** Gear manufacturer (PR-12 Shop Similar bridge): matched against
+   *  the item payload's manufacturer stamp — display names do not
+   *  reliably carry it, so it is its own filter, never a search. */
+  manufacturer?: string;
   levelMin?: number;
   levelMax?: number;
   /** Total listing price (what the buyer pays), not unit price. */
@@ -71,6 +77,8 @@ export interface MarketBrowseRow {
   category: MarketCategory;
   displayName: string;
   weaponType: string | null;
+  /** Gear manufacturer from the item payload; null for non-gear. */
+  manufacturer: string | null;
   element: string | null;
   rarity: string | null;
   itemLevel: number | null;
@@ -118,6 +126,7 @@ function matches(row: MarketBrowseRow, q: MarketListingQuery): boolean {
   if (q.search && !row.displayName.toLowerCase().includes(q.search.toLowerCase())) return false;
   if (q.category && row.category !== q.category) return false;
   if (q.weaponType && row.weaponType !== q.weaponType) return false;
+  if (q.manufacturer && row.manufacturer !== q.manufacturer) return false;
   if (q.element && row.element !== q.element) return false;
   if (q.rarity && row.rarity !== q.rarity) return false;
   if (q.levelMin !== undefined && (row.itemLevel === null || row.itemLevel < q.levelMin)) return false;

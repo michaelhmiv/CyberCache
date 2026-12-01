@@ -76,11 +76,17 @@ describe('Field Manual (HelpScreen)', () => {
     // retired — the history lives in the panel now). Stack
     // accounting: master 337 + PR-08's page 5 = this branch's
     // 342 baseline; PR-05 and PR-06 contribute no wiki links.
-    // Bump the pin in
-    // the same change as any wiki edit that moves the census.
+    // PR-12 (Your Bracket / Shop This Build / World Pulse salutes)
+    // moves the census 344 -> 348 on this composed stack: +2
+    // Changelog (the world-notices bullet cross-references
+    // [[Leaderboards and Streaks]] and [[The Board]]), +1 Economy
+    // (the salute faucet entry cross-references [[The Board]]),
+    // +1 The-Market (the Shop Similar note cross-references
+    // [[Leaderboards and Streaks]]); the Leaderboards-and-Streaks
+    // and The-Board page additions are link-free by design.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(344);
-    await waitFor(() => expect(screen.getByText('344')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(348);
+    await waitFor(() => expect(screen.getByText('348')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {

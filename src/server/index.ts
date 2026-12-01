@@ -12,7 +12,7 @@
 
 import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
-import { mountActionSkillRoutes, mountCacheRankRoutes, mountChefHealthRoute, mountContractsRoutes, mountCosmeticsRoutes, mountDispatchRoutes, mountExtractionRoutes, mountGameplayRoutes, mountLoginStreakRoutes, mountResearchRoutes, mountStandingRoutes, mountWorldBossRoutes } from './gameplay/routes';
+import { mountActionSkillRoutes, mountCacheRankRoutes, mountChefHealthRoute, mountContractsRoutes, mountCosmeticsRoutes, mountDispatchRoutes, mountExtractionRoutes, mountGameplayRoutes, mountLoginStreakRoutes, mountResearchRoutes, mountStandingRoutes, mountWorldBossRoutes, mountWorldPulseRoutes } from './gameplay/routes';
 import { PgChefGameplayStore } from './gameplay/store';
 import { mountAuthRoutes } from './auth/routes';
 import { PgAuthStore } from './auth/store';
@@ -24,6 +24,7 @@ import { mountJobRoutes } from './jobs/routes';
 import { PgJobStore } from './jobs/store';
 import { PgLeaderboardStore } from './leaderboards/store';
 import { PgWorldBossStore } from './worldBoss/store';
+import { PgWorldPulseStore } from './worldPulse/store';
 import { PgEconomyStore } from './economy/store';
 import { EconomyConfig } from './economy/config';
 import { fcmSenderFromEnv } from './jobs/fcm';
@@ -188,6 +189,12 @@ async function boot(): Promise<void> {
         jwtSecret: chefJwtSecret,
         economyConfig,
         enforceWallClockPacing: true,
+      });
+      // World Pulse routes (0109): the milestone projection read +
+      // salute mint on the world pulse store.
+      mountWorldPulseRoutes(app, new PgWorldPulseStore(pool), {
+        jwtSecret: chefJwtSecret,
+        economyConfig,
       });
       // Route B background jobs (slice B5) — pg_cron replacements +
       // Edge Function test-push port. Job routes mount only when

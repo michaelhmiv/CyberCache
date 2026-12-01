@@ -116,6 +116,8 @@ Everything below the fold is the **deck**, in a fixed order:
 1. **Launchers** — the directory doors: **Dispatch** and **Crack Cache**.
 2. **Now** — one merged feed: your latest activity plus the world pulse (current activity, level progress, boss progress, best weapon, bench state).
 
+Inside Now, under your own pulse, the **World Pulse** strip carries the world's verified milestones: a hunter breaching a World Boss tier, the standing Chamber depth record changing hands, a Legendary dropping. Names and facts only — the strip is a projection of things the server itself recorded, never a rumor feed. Each milestone carries a **Salute**: one tap sends that hunter a small credit tip (25 cr at the standard setting) from the game's salute lever — minted fresh, never taken from your balance. You can salute up to 3 milestones a day, one salute per milestone, and never your own; the strip's foot line always reads how many salutes you have left today. There is no schedule to keep and nothing expires — the strip is there when you look, and quiet when nothing has happened.
+
 That is the whole deck. The doors that used to stack here moved to their canonical homes: Slots was removed from the game entirely (migration 0074), your loadout is the Gear tab (the stage's count plate carries the n/7 signal), weekly claimables announce through the top bar's Weekly chip and claim from its sheet, and your totals are the hero rundown at the stage's foot with the full breakdown behind Hunter → Profile's **Totals & Sources** door.
 
 ## While you were away

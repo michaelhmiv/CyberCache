@@ -466,10 +466,17 @@ export class InMemoryEconomyStore implements EconomyStore {
       (r) => r.action_type === 'cc_apply_world_boss_attempt').length;
     const worldBossTiersCleared = sumBy(['cc_apply_world_boss_attempt'], (p) =>
       num(dig(p, 'tiers_cleared')));
+    // World Pulse salute meters (0109): the tip mints to the
+    // recipient, so it folds into the minted total exactly as in
+    // SQL; the count is the day's salute ledger rows.
+    const creditsMintedWorldPulseSalutes = sumBy(['cc_salute_world_pulse'], (p) =>
+      num(dig(p, 'credits_awarded')));
+    const worldPulseSalutesGiven = rows.filter(
+      (r) => r.action_type === 'cc_salute_world_pulse').length;
     const creditsMintedTotal =
       creditsMintedRoaming + creditsMintedBoss + creditsMintedOffline + creditsMintedOther
       + creditsMintedVendorBuyback + endlessCreditsPaid + creditsMintedDispatch + creditsMintedCourier
-      + creditsMintedLoginStreak + creditsMintedWorldBoss;
+      + creditsMintedLoginStreak + creditsMintedWorldBoss + creditsMintedWorldPulseSalutes;
     const creditsDestroyedTotal =
       creditsDestroyedMarketFees + creditsDestroyedVendor + creditsDestroyedResurrection
       + creditsDestroyedRespec + creditsDestroyedBossEntryFees + creditsDestroyedBossDeathFees
@@ -580,6 +587,8 @@ export class InMemoryEconomyStore implements EconomyStore {
       creditsMintedWorldBoss,
       worldBossAttempts,
       worldBossTiersCleared,
+      creditsMintedWorldPulseSalutes,
+      worldPulseSalutesGiven,
       researchEnrollmentsStarted,
       researchCoursesCompleted,
       researchCreditsDestroyed,

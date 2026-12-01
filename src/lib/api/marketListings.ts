@@ -126,6 +126,7 @@ function queryString(query: MarketListingQuery): string {
   set('search', query.search);
   set('category', query.category);
   set('weaponType', query.weaponType);
+  set('manufacturer', query.manufacturer);
   set('element', query.element);
   set('rarity', query.rarity);
   set('levelMin', query.levelMin);

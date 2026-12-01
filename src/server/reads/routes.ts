@@ -32,6 +32,7 @@
  */
 import type { Express, Request, Response } from 'express';
 import { chefPlayerId, type AuthConfig } from '../auth/routes';
+import { Manufacturer } from '../../types/game';
 import {
   LEADERBOARD_METRICS, LEADERBOARD_PERIODS, ReadStoreError,
   type LeaderboardMetric, type LeaderboardPeriod, type ReadStore,
@@ -52,6 +53,8 @@ const MARKET_CATEGORIES: readonly string[] = [
   'fragment', 'core', 'essence',
 ];
 
+const MANUFACTURER_IDS: readonly string[] = Object.values(Manufacturer);
+
 /** Parse the 0019 browse query from query params; unknown values are ignored, never trusted raw. */
 function parseMarketQuery(req: Request): MarketListingQuery {
   const q = req.query;
@@ -65,10 +68,14 @@ function parseMarketQuery(req: Request): MarketListingQuery {
   const sellerType = str(q.sellerType);
   const sellerId = str(q.sellerId);
   const excludeSellerId = str(q.excludeSellerId);
+  const manufacturer = str(q.manufacturer);
   return {
     search: str(q.search),
     category: category && MARKET_CATEGORIES.includes(category) ? (category as MarketCategory) : undefined,
     weaponType: str(q.weaponType),
+    // Manufacturer (PR-12): only the six stamped gear makers are
+    // real filters; anything else is ignored, never trusted raw.
+    manufacturer: manufacturer && MANUFACTURER_IDS.includes(manufacturer) ? manufacturer : undefined,
     element: str(q.element),
     rarity: str(q.rarity),
     levelMin: num(q.levelMin),
