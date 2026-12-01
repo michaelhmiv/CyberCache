@@ -50,7 +50,7 @@ export function calculateEffectiveSkill(input: QualityRollInput): number {
 }
 
 export function selectQualityBand(effectiveSkill: number, curve: QualityBand[] = OUTPUT_QUALITY_CURVE): QualityBand {
-  const sorted = [...curve].sort((a, b) => a.effectiveSkillMin - b.effectiveSkillMin);
+  const sorted = curve.toSorted((a, b) => a.effectiveSkillMin - b.effectiveSkillMin);
   let selected = sorted[0];
   for (const band of sorted) if (effectiveSkill >= band.effectiveSkillMin) selected = band;
   return selected;

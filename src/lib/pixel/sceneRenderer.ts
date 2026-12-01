@@ -141,7 +141,7 @@ export function drawRig(img: RgbaImage, load: SpriteLoader, actor: SceneActorRig
   const boxW = boxH * (actor.rig.frameWidth / actor.rig.frameHeight);
   const boxX = (actor.xPct / 100) * img.width - actor.feetX * boxW;
   const boxY = groundYPct * img.height - boxH;
-  const sorted = [...actor.rig.segments].sort((a, b) => a.z - b.z);
+  const sorted = actor.rig.segments.toSorted((a, b) => a.z - b.z);
   for (const seg of sorted) {
     const spriteId = actor.spriteOverrides?.[seg.id] ?? seg.spriteId;
     const src = load(spriteId);

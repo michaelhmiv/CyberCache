@@ -141,7 +141,7 @@ export function applyServiceBoardQuery<T extends { facts: ServiceBoardBrowseFact
 ): { rows: T[]; total: number } {
   const filtered = rows.filter((row) => matches(row.facts, query));
   const cmp = comparator(query.sort ?? 'newest');
-  const sorted = [...filtered].sort((a, b) => cmp(a.facts, b.facts));
+  const sorted = filtered.toSorted((a, b) => cmp(a.facts, b.facts));
   const limit = clampLimit(query.limit);
   const offset = clampOffset(query.offset);
   return { rows: sorted.slice(offset, offset + limit), total: filtered.length };

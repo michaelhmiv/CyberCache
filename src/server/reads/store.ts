@@ -1867,7 +1867,7 @@ export class InMemoryReadStore implements ReadStore {
     if (query.sources && query.sources.length > 0) rows = rows.filter((s) => query.sources!.includes(s.source));
     if (query.since) rows = rows.filter((s) => s.snapshot_at >= query.since!);
     if (query.until) rows = rows.filter((s) => s.snapshot_at <= query.until!);
-    rows = [...rows].sort((a, b) => a.snapshot_at.localeCompare(b.snapshot_at));
+    rows = rows.toSorted((a, b) => a.snapshot_at.localeCompare(b.snapshot_at));
     if (query.limit) rows = rows.slice(0, query.limit);
     return rows;
   }

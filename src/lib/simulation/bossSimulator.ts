@@ -344,7 +344,7 @@ function buildPhaseAnalyses(
 }
 
 function selectProjectedFailurePhase(phaseAnalyses: PhaseAnalysis[]): PhaseAnalysis | undefined {
-  return [...phaseAnalyses].sort((a, b) => {
+  return phaseAnalyses.toSorted((a, b) => {
     const severity = { failing: 0, risky: 1, close: 2, safe: 3 };
     const severityDelta = severity[a.status] - severity[b.status];
     if (severityDelta !== 0) return severityDelta;

@@ -34,6 +34,8 @@ export const UsernameSetupModal: React.FC<Props> = ({
   const [availabilityError, setAvailabilityError] = useState<{ value: string; message: string } | null>(null);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const isRename = mode === 'rename';
   const isLocked = useMemo(() => {
@@ -51,9 +53,18 @@ export const UsernameSetupModal: React.FC<Props> = ({
     return null;
   }, [currentUsername, isRename, value]);
 
+  // MWG `validate-input-after-interaction`: format feedback surfaces
+  // only once the player has finished the interaction — the field was
+  // blurred or a submit was attempted — never mid-typing; it still
+  // clears the moment the value becomes valid, because
+  // validationError recomputes on every keystroke. Submit and
+  // availability outcomes are not format feedback and keep their
+  // existing timing.
+  const formatError = touched || submitAttempted ? validationError : null;
+
   const error = submitError?.value === value
     ? submitError.message
-    : validationError ?? (availabilityError?.value === value ? availabilityError.message : null);
+    : formatError ?? (availabilityError?.value === value ? availabilityError.message : null);
 
   useEffect(() => {
     if (!value.trim() || validationError) return;
@@ -73,6 +84,7 @@ export const UsernameSetupModal: React.FC<Props> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLocked) return;
+    setSubmitAttempted(true);
     const validation = validateUsername(value);
     if (!validation.ok) {
       setSubmitError({ value, message: validation.error ?? 'Invalid username.' });
@@ -109,13 +121,17 @@ export const UsernameSetupModal: React.FC<Props> = ({
           <input
             value={value}
             onChange={(e) => setValue(e.target.value)}
+            onBlur={() => setTouched(true)}
             placeholder="Your hunter name"
             className="bl-input w-full px-3 py-2 text-sm"
             maxLength={24}
             autoFocus
+            autoComplete="username"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'username-error' : undefined}
             disabled={isLocked}
           />
-          {error && <div className="text-xs text-red">{error}</div>}
+          {error && <div id="username-error" className="text-xs text-red">{error}</div>}
           {checking && <div className="text-xs text-text-muted">Checking availability…</div>}
           <button
             type="submit"

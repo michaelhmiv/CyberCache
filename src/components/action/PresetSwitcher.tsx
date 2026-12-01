@@ -33,6 +33,16 @@ import { useVehicleStore } from '@/store/slices/vehicleSlice';
 import type { LoadoutSlot } from '@/store/slices/loadoutSlice';
 
 const signClip = { clipPath: 'polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)' };
+
+/**
+ * IME-safe Enter (MWG `ime-safe-enter-submit`): an Enter pressed to
+ * confirm a CJK composition must not submit the field. `isComposing`
+ * covers most engines; the `keyCode === 229` check is the guide's
+ * belt-and-braces for Safari's event ordering (WebKit 165004 resets
+ * `isComposing` before the keydown fires).
+ */
+const isImeComposing = (e: React.KeyboardEvent): boolean =>
+  e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229;
 const MAX_PRESETS = 5;
 
 const SLOT_LABELS: Record<LoadoutSlot, string> = {
@@ -382,7 +392,7 @@ export const PresetSwitcher: React.FC<{
                 maxLength={32}
                 className="bl-input flex-1 px-2 py-1 text-[11px]"
                 autoFocus
-                onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') setSaveOpen(false); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e)) handleSave(); if (e.key === 'Escape') setSaveOpen(false); }}
               />
               <button type="button" onClick={handleSave} className="bl-primary px-2 py-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[10px] font-black">Save</button>
               <button type="button" onClick={() => setSaveOpen(false)} className="bl-secondary px-2 py-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[10px]">Cancel</button>
@@ -428,7 +438,7 @@ export const PresetSwitcher: React.FC<{
                             autoFocus
                             maxLength={32}
                             onKeyDown={(e) => {
-                              if (e.key === 'Enter' && rowRenameName.trim()) {
+                              if (e.key === 'Enter' && !isImeComposing(e) && rowRenameName.trim()) {
                                 renamePreset(preset.id, rowRenameName.trim());
                                 setRowRenameId(null);
                               }
@@ -589,7 +599,7 @@ export const PresetSwitcher: React.FC<{
                     onChange={(e) => setRenameName(e.target.value)}
                     className="bl-input flex-1 px-2 py-1 text-[11px]"
                     autoFocus
-                    onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e)) handleRename(); }}
                   />
                   <button type="button" onClick={handleRename} className="bl-primary px-2 py-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[10px]">OK</button>
                 </div>

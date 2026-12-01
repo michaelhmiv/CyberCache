@@ -197,7 +197,7 @@ export function computeRaceStandings(
       }
     }
   } else {
-    const rows = [...input.ledger].sort(
+    const rows = input.ledger.toSorted(
       (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
     );
     for (const row of rows) {

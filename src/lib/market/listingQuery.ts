@@ -158,7 +158,7 @@ export function applyListingQuery(
   query: MarketListingQuery,
 ): { rows: MarketBrowseRow[]; total: number } {
   const filtered = rows.filter((row) => matches(row, query));
-  const sorted = [...filtered].sort(comparator(query.sort ?? 'newest'));
+  const sorted = filtered.toSorted(comparator(query.sort ?? 'newest'));
   const limit = clampLimit(query.limit);
   const offset = clampOffset(query.offset);
   return { rows: sorted.slice(offset, offset + limit), total: filtered.length };

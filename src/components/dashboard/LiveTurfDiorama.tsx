@@ -975,7 +975,7 @@ const PixelSceneLayerDom: React.FC<{
     seenExtractionRef.current = keys;
     if (mode !== 'extraction' || reduced || fresh.length === 0) return;
     // The feed is newest-first; beats play in settlement order.
-    for (const entry of [...fresh].reverse()) {
+    for (const entry of fresh.toReversed()) {
       if (extractionRisesForPass(entry.pass).length > 0) {
         extractionQueueRef.current.push(entry.pass);
       }

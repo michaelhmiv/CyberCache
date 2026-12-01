@@ -92,4 +92,4 @@ export const makeRunEvent = (
 });
 
 export const sortRunEventsByVisualPriority = (events: RunVisualEvent[]) =>
-  [...events].sort((a, b) => (priority[b.eventType] ?? 0) - (priority[a.eventType] ?? 0));
+  events.toSorted((a, b) => (priority[b.eventType] ?? 0) - (priority[a.eventType] ?? 0));

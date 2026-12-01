@@ -60,7 +60,7 @@ export function buildConsumableQualityProfile(
   const types = new Set<string>([...Object.keys(counts), ...byType.keys()]);
   for (const type of types) {
     const count = Math.max(0, Math.floor(counts[type] ?? 0));
-    const rows = (byType.get(type) ?? []).slice().sort(compareBatchBurnOrder);
+    const rows = (byType.get(type) ?? []).toSorted(compareBatchBurnOrder);
     const units: number[] = [];
     for (const row of rows) {
       for (let i = 0; i < row.quantity && units.length < count; i++) {
