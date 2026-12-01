@@ -16,6 +16,10 @@
         {
           "number": 656,
           "title": "perf(tabs): hide keep-alive panes with content-visibility:hidden + inert (MWG perf PR C)"
+        },
+        {
+          "number": 657,
+          "title": "Perf F: idle chunk prefetch for Market + Hunter (MWG perf program)"
         }
       ]
     },
