@@ -155,8 +155,11 @@ describe('resolver', () => {
   });
 
   it('sums breakpoint and combo modifiers into one record', () => {
-    const gear = prismatekSet();
-    gear.weapons![0] = makeWeapon({ id: 'w1', legendaryEffectId: 'the_accountant' });
+    const base = prismatekSet();
+    const gear: SynergyGearInput = {
+      ...base,
+      weapons: [makeWeapon({ id: 'w1', legendaryEffectId: 'the_accountant' }), base.weapons![1], base.weapons![2]],
+    };
     const res = resolveBuildSynergies(gear, { gs_major_3: 1 });
     // Prismatek 2-pc (+5% crit) + 4-pc (+40% crit dmg, +5% crit) + Full Ledger (+6% crit, +25% crit dmg)
     expect(res.modifiers.critChance).toBeCloseTo(0.16);
@@ -172,7 +175,7 @@ describe('snapshot ↔ Chef parity', () => {
     const snapshot = buildCharacterMechanicsSnapshot({
       player,
       weapons: gear.weapons as Weapon[],
-      shield: gear.shield,
+      shield: gear.shield ?? undefined,
       spentSkills: { gs_major_3: 1 },
     });
     expect(snapshot.synergyCounts[Manufacturer.Prismatek]).toBe(4);
