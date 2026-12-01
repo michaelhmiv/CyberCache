@@ -427,7 +427,7 @@ export class InMemoryWriteStore implements WriteStore {
     for (const s of this.seed.combatStats) this.combatStats.set(s.user_id, s);
     for (const d of this.seed.pushDevices) this.devices.set(d.token, d);
     for (const e of this.seed.ledger) this.ledger.set(`${e.user_id}:${e.idempotency_key}`, e);
-    for (const p of [...this.seed.showcasePins].sort((a, b) => a.pin_order - b.pin_order)) {
+    for (const p of this.seed.showcasePins.toSorted((a, b) => a.pin_order - b.pin_order)) {
       const list = this.showcasePins.get(p.user_id) ?? [];
       list.push(p.item_id);
       this.showcasePins.set(p.user_id, list);

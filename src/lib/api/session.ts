@@ -173,16 +173,18 @@ export function refreshSession(): Promise<ChefSession | null> {
       if (!stored) return null;
       // Bounded like every transport request (config.ts): a refresh
       // whose response never arrives must not wedge the 401 retry in
-      // http.ts — the abort lands in the catch below, which keeps the
-      // stored session and lets the original 401 surface.
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), API_REQUEST_TIMEOUT_MS);
+      // http.ts — the timeout abort lands in the catch below, which
+      // keeps the stored session and lets the original 401 surface.
+      // AbortSignal.timeout() replaces the hand-rolled
+      // AbortController + setTimeout scaffolding (MWG
+      // `js/abort-signal-timeout`, Baseline Widely Available); the
+      // catch is generic, so the TimeoutError name is unobservable.
       try {
         const response = await fetch(apiUrl('/auth/refresh'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken: stored.refreshToken }),
-          signal: controller.signal,
+          signal: AbortSignal.timeout(API_REQUEST_TIMEOUT_MS),
         });
         if (!response.ok) {
           await setSession(null);
@@ -196,8 +198,6 @@ export function refreshSession(): Promise<ChefSession | null> {
         // may still be valid); the caller surfaces the original error.
         console.warn('[api/session] refresh request failed:', error);
         return null;
-      } finally {
-        clearTimeout(timer);
       }
     })().finally(() => {
       refreshPromise = null;

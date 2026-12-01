@@ -2227,7 +2227,7 @@ export function buildWorkshopStateView(parts: {
     queueBonus: number;
   };
 }): Record<string, unknown> {
-  const sorted = [...parts.jobs].sort(
+  const sorted = parts.jobs.toSorted(
     (a, b) => a.created_at_ms - b.created_at_ms || a.id.localeCompare(b.id),
   );
   const benchTime = parts.benchTime

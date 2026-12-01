@@ -35,6 +35,32 @@ html {
   background: #050608;
   height: 100dvh;
   overflow: hidden;
+  /* Dark-only UI (MWG `dark-mode`): tell the browser so its own
+     surfaces — scrollbars, form-control internals, overscroll
+     background — render dark in the web build. The color-scheme
+     meta in index.html carries the same hint before CSS loads. */
+  color-scheme: dark;
+  /* Standard scrollbar properties beside the webkit rules below
+     (MWG `customize-scrollbar-color-and-thickness`): Firefox and
+     future engines read these; Chromium/WKWebView keep using the
+     webkit pseudo-elements, so the painted 4px amber thumb is
+     unchanged there. Values mirror the webkit track/thumb colors. */
+  scrollbar-width: thin;
+  scrollbar-color: #FF9000 #101218;
+}
+
+/* Nested scrollers contain their overscroll (MWG `css-layout`): a
+   flick at the end of a sheet body, a chip rail, or the Strip must
+   not chain into the pane behind it. Keyed to the Tailwind overflow
+   utilities so every current and future nested scroller is covered
+   without touching class strings across the app. */
+.overflow-auto,
+.overflow-x-auto,
+.overflow-y-auto,
+.overflow-scroll,
+.overflow-x-scroll,
+.overflow-y-scroll {
+  overscroll-behavior: contain;
 }
 
 body, #root {

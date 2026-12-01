@@ -433,6 +433,33 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({ className = '', onOpen
   const pulseTrackerRef = useRef<StripPulseTracker | null>(null);
   if (pulseTrackerRef.current === null) pulseTrackerRef.current = createStripPulseTracker();
   const [pulses, setPulses] = useState<StripPulseMap>({});
+
+  // ── Scroll hint (MWG `scrollability-affordance-hints`) ──────
+  // When an extreme balance set overflows the row, the Strip
+  // scrolls (scroll-don't-shrink law) — ChipRail's edge fade +
+  // › glyph, copied below, makes that scroll discoverable. The
+  // detection differs from ChipRail's on purpose: ChipRail's
+  // in-flow IntersectionObserver sentinel cannot ride this row —
+  // as a flex item of the justify-between strip it would pull
+  // the LV segment off the right edge whenever the row fits.
+  // Scroll metrics answer the same question (is content hidden
+  // to the right?) with zero geometry change.
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [stripOverflowing, setStripOverflowing] = useState(false);
+
+  useEffect(() => {
+    const track = stripRef.current;
+    if (!track) return;
+    const update = () =>
+      setStripOverflowing(track.scrollLeft + track.clientWidth < track.scrollWidth - 1);
+    update();
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      track.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  });
   const lootCount = inventory.items.length;
 
   useEffect(() => {
@@ -515,7 +542,9 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({ className = '', onOpen
 
   return (
     <div data-testid="resource-bar" className={`relative border-2 border-border bg-bg ${className}`}>
+      <div className="relative">
       <div
+        ref={stripRef}
         data-testid="resource-bar-strip"
         className="flex items-center justify-between gap-1.5 overflow-x-auto px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
@@ -602,6 +631,15 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({ className = '', onOpen
             </span>
           ),
         )}
+      </div>
+      {stripOverflowing && (
+        <div
+          data-testid="resource-bar-scroll-hint"
+          className="pointer-events-none absolute inset-y-0 right-0 flex w-8 items-center justify-end bg-gradient-to-l from-bg to-transparent pr-1"
+        >
+          <span className="text-xs font-black text-text-muted">›</span>
+        </div>
+      )}
       </div>
       {isHome ? (
         // Home variant: the real XP row — the current/needed

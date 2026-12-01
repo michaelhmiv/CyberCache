@@ -1551,7 +1551,7 @@ export function queryActivityRecords(
   let filtered = records;
   if (kinds.length) filtered = filtered.filter((r) => recordMatchesKind(r, kinds));
   if (q) filtered = filtered.filter((r) => activitySearchText(r).includes(q));
-  const sorted = [...filtered].sort(compareRecords);
+  const sorted = filtered.toSorted(compareRecords);
   const afterCursor = cursor
     ? sorted.filter((r) => r.at < cursor.at || (r.at === cursor.at && r.id < cursor.id))
     : sorted;

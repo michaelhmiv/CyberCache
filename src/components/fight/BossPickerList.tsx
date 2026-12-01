@@ -47,7 +47,7 @@ export const BossPickerList: React.FC<BossPickerListProps> = ({ onSelect }) => {
     .filter((w): w is Weapon => !!w);
   const bestOwnedWeapon = equippedWeapons.length
     ? null
-    : [...inventory.getWeapons()].sort((a, b) => b.combatPower - a.combatPower)[0] ?? null;
+    : inventory.getWeapons().toSorted((a, b) => b.combatPower - a.combatPower)[0] ?? null;
   const projectionWeapons: Weapon[] = equippedWeapons.length
     ? equippedWeapons
     : bestOwnedWeapon

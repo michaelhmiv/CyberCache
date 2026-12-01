@@ -449,7 +449,7 @@ async function buildEnemyNodes(args: {
       rigSegs.push(node);
     }
     const rigRoot = new Container();
-    const sorted = [...rigSegs].sort((a, b) => a.z - b.z);
+    const sorted = rigSegs.toSorted((a, b) => a.z - b.z);
     for (const seg of sorted) rigRoot.addChild(seg.sprite);
     let signatureSprite: Sprite | undefined;
     if (sigTex) {

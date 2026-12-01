@@ -185,7 +185,7 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   }),
   consumeBestConsumableBatch: (type, count) => set((s) => {
     let remaining = count;
-    const sorted = [...s.consumableBatches].sort((a, b) => {
+    const sorted = s.consumableBatches.toSorted((a, b) => {
       if (a.consumable_type !== b.consumable_type) return 0;
       return a.quality_percent - b.quality_percent || String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''));
     });
