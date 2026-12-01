@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { PxIcon } from '@/components/pixelArt/PxIcon';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { sheetMotionProps } from '@/lib/animation/uiMotion';
+import { useSheetChrome } from '@/hooks/useSheetChrome';
 import { ChevronDown } from 'lucide-react';
 import { SheetPortal } from '@/components/common/SheetPortal';
 import { GearInspectSheet } from '@/components/gear/GearInspectSheet';
@@ -236,12 +237,16 @@ export const ContextualPickerSheet: React.FC<{
 }> = ({ open, title, detail, onClose, children }) => {
   const reduceMotion = useReducedMotion();
   const sheet = sheetMotionProps(reduceMotion);
+  // MWG batch 2 (item 9): same sheet chrome behaviors as PickerSheet —
+  // Esc dismiss, focus trap + restore, document scroll lock.
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useSheetChrome(overlayRef, open, onClose);
   return (
     <SheetPortal>
     <AnimatePresence>
     {open && (
-    <motion.div {...sheet.backdrop} className="fixed inset-0 z-50 flex items-end bg-black/70" onClick={onClose}>
-      <motion.div {...sheet.panel} className="max-h-[82vh] w-full overflow-y-auto rounded-t-2xl border-t-2 border-border bg-bg p-4" onClick={(event) => event.stopPropagation()}>
+    <motion.div ref={overlayRef} {...sheet.backdrop} className="fixed inset-0 z-50 flex items-end bg-black/70" onClick={onClose}>
+      <motion.div {...sheet.panel} role="dialog" aria-modal="true" aria-label={title} className="max-h-[82vh] w-full overflow-y-auto rounded-t-2xl border-t-2 border-border bg-bg p-4" onClick={(event) => event.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <div className="bl-title text-2xl text-text-primary">{title}</div>

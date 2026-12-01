@@ -20,11 +20,12 @@
  * into the panel's box where its rows could not be reached. Sheets
  * must never be descendants of panel chrome.
  */
-import React from 'react';
+import React, { useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { SheetPortal } from './SheetPortal';
 import { sheetMotionProps } from '@/lib/animation/uiMotion';
+import { useSheetChrome } from '@/hooks/useSheetChrome';
 
 interface PickerSheetProps {
   title: string;
@@ -76,11 +77,17 @@ export const PickerSheet: React.FC<PickerSheetProps> = ({
   const reduceMotion = useReducedMotion();
   const sheet = sheetMotionProps(reduceMotion);
   const isOpen = open ?? true;
+  // MWG batch 2 (item 9): Esc dismiss, focus trap + restore, and the
+  // document scroll lock for every picker at once — behavior only,
+  // the chrome below is unchanged.
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useSheetChrome(overlayRef, isOpen, onClose);
   return (
     <SheetPortal>
     <AnimatePresence>
       {isOpen && (
       <motion.div
+        ref={overlayRef}
         data-testid="picker-sheet-overlay"
         {...sheet.backdrop}
         className={`fixed inset-0 ${overlayZClass} flex items-end bg-black/75`}
@@ -88,6 +95,9 @@ export const PickerSheet: React.FC<PickerSheetProps> = ({
       >
         <motion.div
           {...sheet.panel}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
           className="max-h-[92vh] w-full flex flex-col border-t-2 border-border bg-bg"
           onClick={(event) => event.stopPropagation()}
         >

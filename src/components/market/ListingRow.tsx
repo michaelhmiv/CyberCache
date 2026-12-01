@@ -335,7 +335,18 @@ export const ListingRow: React.FC<ListingRowProps> = ({
       data-testid="market-list-row"
       data-kind={listing.kind}
       className="relative flex min-h-[46px] w-full items-center gap-2 rounded-lg border border-border bg-surface px-2 text-left"
-      style={spine ? { borderLeftColor: spine, borderLeftWidth: 4 } : { borderLeftWidth: 4, borderLeftColor: 'transparent' }}
+      // MWG batch 2 (item 10; guide `defer-rendering-heavy-content`):
+      // the Buy/Mine lists render every listing in full — skip the
+      // off-screen rows' rendering work. The intrinsic size is the
+      // row's real geometry (46px, measured on the rendered row —
+      // the 46px thumb/min-height with borders inside border-box);
+      // the `auto` keyword makes the browser substitute the measured
+      // height after first render, so the scrollbar cannot jump.
+      style={{
+        contentVisibility: 'auto',
+        containIntrinsicSize: 'auto 46px',
+        ...(spine ? { borderLeftColor: spine, borderLeftWidth: 4 } : { borderLeftWidth: 4, borderLeftColor: 'transparent' }),
+      }}
     >
       {item && onInspect ? (
         <button type="button" onClick={onInspect} className="flex min-w-0 flex-1 items-center gap-2 text-left active:scale-[0.99]">

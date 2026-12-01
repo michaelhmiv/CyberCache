@@ -6,11 +6,12 @@
  * as the current target; the Fight tab's picker sheet renders the
  * same list with an onSelect that starts prep instead.
  */
-import React from 'react';
+import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useBossStore } from '@/store/slices/bossSlice';
 import { BossPickerList } from '@/components/fight/BossPickerList';
+import { useSheetChrome } from '@/hooks/useSheetChrome';
 import type { BossDef } from '@/types/boss';
 
 interface BossSelectModalProps {
@@ -19,6 +20,11 @@ interface BossSelectModalProps {
 
 export const BossSelectModal: React.FC<BossSelectModalProps> = ({ onClose }) => {
   const bossStore = useBossStore();
+  // MWG batch 2 (item 9): Esc dismiss, focus trap + restore, document
+  // scroll lock — this modal hand-rolls its chrome instead of riding
+  // PickerSheet, so it takes the shared hook directly.
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useSheetChrome(overlayRef, true, onClose);
 
   const selectBoss = (boss: BossDef) => {
     bossStore.setCurrentBoss(boss.id);
@@ -27,6 +33,10 @@ export const BossSelectModal: React.FC<BossSelectModalProps> = ({ onClose }) => 
 
   return (
     <motion.div
+      ref={overlayRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Select Target"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

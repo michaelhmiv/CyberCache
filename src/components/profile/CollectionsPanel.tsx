@@ -300,7 +300,13 @@ const EntryRow: React.FC<{
       type="button"
       onClick={() => onSelect(entry)}
       className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-white/5"
-      style={{ minHeight: 52, borderTop: `1px solid ${HAIRLINE}` }}
+      // MWG batch 2 (item 10; guide `defer-rendering-heavy-content`):
+      // collection families render every entry in full — skip the
+      // off-screen rows' rendering work. Intrinsic size = the row's
+      // real geometry (40px art box + py-2 + 1px hairline ≈ 57px);
+      // `auto` substitutes the measured height after first render,
+      // so the scrollbar cannot jump.
+      style={{ minHeight: 52, borderTop: `1px solid ${HAIRLINE}`, contentVisibility: 'auto', containIntrinsicSize: 'auto 57px' }}
       data-testid={`collection-entry-${entry.family}-${entry.key}`}
       data-found={found}
     >
