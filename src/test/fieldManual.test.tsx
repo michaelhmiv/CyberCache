@@ -64,9 +64,12 @@ describe('Field Manual (HelpScreen)', () => {
     // [[Endless Mode|Chaos Chamber]]).
     // Bump the pin in
     // the same change as any wiki edit that moves the census.
+    // PR-02 (cache-reveal polish) moves the census 337 -> 339:
+    // the Caches page's Open ×5 / Fast Open documentation adds
+    // two wikilinks to the corpus.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(337);
-    await waitFor(() => expect(screen.getByText('337')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(339);
+    await waitFor(() => expect(screen.getByText('339')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {
