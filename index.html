@@ -6,6 +6,12 @@
     <link rel="apple-touch-icon" href="/cybercache-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
+    <!-- Brand fonts are self-hosted (public/fonts/, @font-face in
+         src/index.css). Preload only the two latin body faces every
+         screen paints first — Chakra Petch 400 (body) and 700
+         (emphasis) — per the MWG preload-priority cap of 2–3. -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/chakra-petch-400-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/chakra-petch-700-latin.woff2" crossorigin />
     <title>cybercache</title>
     <meta name="description" content="CyberCache — an idle roguelite looter. Crack caches, build your hunter, trade on a pure player market." />
     <meta property="og:type" content="website" />
