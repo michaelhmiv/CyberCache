@@ -43,6 +43,7 @@ import { HunterPickSheet } from './components/profile/HunterPickSheet';
 import { useHunterPick } from './auth/useHunterPick';
 import { useInitialBundleRevealStore } from './store/slices/initialBundleRevealSlice';
 import { useIdleWarmOnce } from './hooks/useIdleWarmOnce';
+import { useIdleChunkPrefetch } from './hooks/useIdleChunkPrefetch';
 import { isGuestAccount, isVerificationGraceExpired, shouldShowVerificationReminder } from './auth/accountState';
 
 import { useAuth } from './auth/AuthProvider';
@@ -152,6 +153,19 @@ function App() {
   useIdleWarmOnce(!!user && !loading, () =>
     setVisitedTabs((prev) => (prev.has('gear') ? prev : new Set(prev).add('gear'))),
   );
+  // Market + Hunter chunk prefetch (MWG perf program PR F): the
+  // Gear trick above hidden-MOUNTS its pane, which is safe only
+  // because Gear fetches nothing on mount — Market DOES fetch on
+  // mount, so these two are warmed chunk-only: the same import()
+  // specifiers the React.lazy definitions above use, fetched and
+  // parsed during idle time on Home while gameplay is quiet (no
+  // claim in flight, no recent input, tab visible). The panes
+  // still mount — and Market still fetches — on first visit; only
+  // the chunk-load wait is prepaid.
+  useIdleChunkPrefetch(!!user && !loading && activeTab === 'home', [
+    () => import('./screens/MarketScreen'),
+    () => import('./screens/ProfileScreen'),
+  ]);
   const [subScreen, setSubScreen] = useState<SubScreen>(null);
   const [bossSelectOpen, setBossSelectOpen] = useState(false);
   // Deep-link focus inside the Profile tab: 'skills' lands the player

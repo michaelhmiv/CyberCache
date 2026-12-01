@@ -2,6 +2,13 @@
 
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
+## 2026-12-01 — Under the hood: the fast get faster
+
+- **The brand type rides with the game now** — the display fonts used to be fetched from Google on every cold start; they ship inside the build now, so the game opens in its own voice even on a bad connection, with no extra round trip before the first screen settles.
+- **Tabs remember themselves** — switching away from a tab and back used to throw away the pane's rendered state and build it again; panes now keep their rendering while hidden, so coming back is a flip, not a rebuild — scroll and state exactly where you left them.
+- **Market and Hunter load before you ask** — while you sit on Home and the game is quiet, the Market and Hunter screens' code loads in the background, so the first tap on either tab opens without the download wait. Nothing loads while a claim is running or while you're playing.
+- **The instruments are in** — the game now measures its own long frames during play, so the next round of speed work aims at measured stalls instead of guesses.
+
 ## 2026-11-30 — The chrome minds its manners
 
 - **Sheets answer to the keyboard now** — every picker and sheet closes with **Esc**, the way desktop players expect; while a sheet is open, Tab stays inside it instead of wandering the page behind, closing hands focus back to whatever opened it, and the page behind no longer scrolls along while you work a sheet's own list — a flick at the end of a list stops at the end of the list.
@@ -470,11 +477,18 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 370 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 374 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-11-30** — 1 merge
+**2026-12-01** — 3 merges
+
+- #653 — perf: LoAF long-frame probe + CI chunk/LoAF measurement (MWG PR A)
+- #654 — Perf (MWG PR B): self-host the brand fonts — kill the Google Fonts @import chain
+- #656 — perf(tabs): hide keep-alive panes with content-visibility:hidden + inert (MWG perf PR C)
+
+**2026-11-30** — 2 merges
 
 - #651 — MWG batch 1: IME-safe Enter, username error timing, AbortSignal.timeout, toSorted sweep, nav/scroll semantics, Strip scroll hint
+- #652 — MWG batch 2: sheet chrome hardening, content-visibility lists, button-semantics cards
 
 **2026-11-21** — 4 merges
 

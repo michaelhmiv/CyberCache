@@ -58,6 +58,18 @@ let ticking = false;
 let totalTickCount = 0;
 let roamingConsumableState: unknown = undefined;
 
+/**
+ * Read-only probe: is a Chef claim cycle in flight right now?
+ * `ticking` brackets the whole claim (set at tickNow entry, cleared
+ * in its finally), so this is true exactly while a batch is being
+ * claimed. Exists for yield-to-gameplay gates (idle chunk prefetch)
+ * that must never compete with a claim — it reports the canonical
+ * flag and owns no state of its own.
+ */
+export function isTickClaimInFlight(): boolean {
+  return ticking;
+}
+
 // ── Foreground resume (owner report, 2026-11-02) ─────────────────
 // Returning from an app switch left the stage frozen until the
 // interval happened to fire: neither loop listened for visibility.
