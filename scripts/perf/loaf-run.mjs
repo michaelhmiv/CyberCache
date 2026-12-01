@@ -82,7 +82,7 @@ async function clickTab(page, tab) {
   await btn.click({ timeout: 15000, force: true });
 }
 
-const probeEval = (page, fn) => page.evaluate(fn);
+const probeEval = (page, fn, arg) => page.evaluate(fn, arg);
 
 async function markPhase(page, label) {
   await probeEval(page, (l) => window.__cybercacheLoafProbe?.mark(l), label).catch(() => {});
