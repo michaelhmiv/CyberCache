@@ -41,11 +41,13 @@ import type { GearItem, Weapon } from '@/types/items';
 import {
   ENDLESS_BOSS_EVERY,
   ENDLESS_HP_GROWTH_DEFAULT,
+  ENDLESS_MUTATORS,
   endlessEncounterForDepth,
   endlessEntryFeeFor,
   endlessIntel,
   endlessMilestoneLegendaryShare,
   endlessMilestoneRarityWeights,
+  endlessMutatorOffer,
   endlessRewardsForDepth,
   parBossForLevel,
 } from '@/content/endless';
@@ -1208,5 +1210,103 @@ describe('endless SQL parity pins', () => {
     // growth levers can never make the Chamber shrink.
     expect(validateEconomyConfigValue('endlessDeathPayoutFraction', 1.5)).toBeNull();
     expect(validateEconomyConfigValue('endlessHpGrowth', 0.5)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 6. Mutator drafts (0108) — the shipped path
+// ---------------------------------------------------------------------------
+
+describe('endless mutator drafts (0108, shipped path)', () => {
+  it('milestone clear deals a draft; the pick signs it; the next depth prices it; run end wipes it', async () => {
+    const h = await makeServer();
+    h.store.seedProfile({ id: A, player_level: 20, credits: 100000, consumables: {} });
+    seedStrongWeapon(h.store);
+    const start = await startWinningRun(h, 5);
+    const runId = (start.json.run as { id: string }).id;
+
+    // Depths 1–4 deal nothing; the depth-5 milestone deals the draft.
+    let fifth: { status: number; json: Json } | null = null;
+    for (let d = 1; d <= 5; d++) {
+      const res = await post(h.base, '/api/endless/encounter', { nonce: nextNonce('encounter') }, h.tokenA);
+      expect(res.status).toBe(200);
+      expect(res.json.victory).toBe(true);
+      if (d < 5) {
+        expect(res.json.mutatorOffer ?? []).toEqual([]);
+      } else {
+        fifth = res;
+      }
+    }
+    const offer = fifth!.json.mutatorOffer as string[];
+    expect(offer.length).toBe(3);
+    // Deterministic: the TS mirror deals the identical hand for
+    // this run id + milestone depth.
+    expect(offer).toEqual(endlessMutatorOffer(runId, 5, []));
+    expect((fifth!.json.run as { pending_mutator_offer: string[] }).pending_mutator_offer).toEqual(offer);
+
+    // Forged pick: a real contract that was never dealt is refused.
+    const notOffered = ENDLESS_MUTATORS.map((m) => m.id).filter((id) => !offer.includes(id));
+    const forged = await post(
+      h.base,
+      '/api/endless/pick-mutator',
+      { nonce: nextNonce('pick'), mutatorId: notOffered[0] },
+      h.tokenA,
+    );
+    expect(forged.status).toBe(400);
+    expect(h.store.endlessRuns.find((r) => r.id === runId)!.active_mutators).toEqual([]);
+
+    // The dealt pick signs; the same nonce replays idempotently.
+    const pickNonce = nextNonce('pick');
+    const picked = await post(
+      h.base,
+      '/api/endless/pick-mutator',
+      { nonce: pickNonce, mutatorId: offer[0] },
+      h.tokenA,
+    );
+    expect(picked.status).toBe(200);
+    expect(picked.json.activeMutators).toEqual([offer[0]]);
+    expect((picked.json.run as { pending_mutator_offer: string[] }).pending_mutator_offer).toEqual([]);
+    const replay = await post(
+      h.base,
+      '/api/endless/pick-mutator',
+      { nonce: pickNonce, mutatorId: offer[0] },
+      h.tokenA,
+    );
+    expect(replay.status).toBe(200);
+    expect(replay.json.idempotentReplay).toBe(true);
+    expect(replay.json.activeMutators).toEqual([offer[0]]);
+
+    // The next depth prices the signed contract (win or lose, the
+    // encounter result names what was in force).
+    const sixth = await post(h.base, '/api/endless/encounter', { nonce: nextNonce('encounter') }, h.tokenA);
+    expect(sixth.status).toBe(200);
+    const result = sixth.json.result as { activeMutators?: Array<{ id: string }> };
+    expect(result.activeMutators?.map((m) => m.id)).toEqual([offer[0]]);
+
+    // However the run ends from here, the contracts wipe clean.
+    const stored = h.store.endlessRuns.find((r) => r.id === runId)!;
+    if (stored.status === 'active') {
+      const banked = await post(h.base, '/api/endless/bank', { nonce: nextNonce('bank') }, h.tokenA);
+      expect(banked.status).toBe(200);
+      const bankedRun = banked.json.run as { active_mutators: string[]; pending_mutator_offer: string[] };
+      expect(bankedRun.active_mutators).toEqual([]);
+      expect(bankedRun.pending_mutator_offer).toEqual([]);
+    }
+    const finalRun = h.store.endlessRuns.find((r) => r.id === runId)!;
+    expect(finalRun.status).not.toBe('active');
+    expect(finalRun.active_mutators).toEqual([]);
+    expect(finalRun.pending_mutator_offer).toEqual([]);
+  });
+
+  it('pick-mutator with no active run is a 409', async () => {
+    const h = await makeServer();
+    h.store.seedProfile({ id: A, player_level: 20, credits: 10000, consumables: {} });
+    const res = await post(
+      h.base,
+      '/api/endless/pick-mutator',
+      { nonce: nextNonce('pick'), mutatorId: 'escrow-fever' },
+      h.tokenA,
+    );
+    expect(res.status).toBe(409);
   });
 });
