@@ -95,18 +95,20 @@ describe('Field Manual (HelpScreen)', () => {
     // note (+1: The Board), Dispatch's settlement note (+0 —
     // plain text), Endless-Mode's prep-strip line (+0 — the
     // Bosses link already counted).
-    // COMPOSITE (preview/engagement-full): the pin below is the
-    // ACTUAL wikilink count measured on the composed tree of
-    // all five engagement stacks — see the composite note at
-    // the end of this comment chain after the final merge.
     // Engagement PR-10 adds +1 on its own branch (337 -> 338):
     // The-Board's stage section Counter Stance note
     // cross-references [[Bosses#Counter Stance: answering the
     // special|Counter Stance]]; its Endless-Mode and Bosses
     // prose adds no new wikilinks.
+    // COMPOSITE (preview/engagement-full): the pin below is the
+    // ACTUAL wikilink count measured on the composed tree of
+    // all five engagement stacks: 368 (master 337 + PR-12
+    // stack 11 + PR-11 stack 7 + PR-07 12 + PR-10 1; PR-04
+    // contributes none). Measured directly over wiki/*.md on
+    // the composite tree, 2026-12-01.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(348);
-    await waitFor(() => expect(screen.getByText('348')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(368);
+    await waitFor(() => expect(screen.getByText('368')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {
