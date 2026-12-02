@@ -37,11 +37,15 @@ export const DiscoveredCombosPanel: React.FC<{ synergy: SynergyFields }> = ({ sy
               {activeSynergies.map((s) => (
                 <div
                   key={`${s.manufacturer}-${s.pieces}`}
-                  className="flex items-center justify-between gap-3 border-b border-border/40 pb-1 last:border-b-0"
+                  className="flex items-start justify-between gap-3 border-b border-border/40 pb-1 last:border-b-0"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <PxIcon name="rings" size={13} className="shrink-0 text-amber" />
-                    <span className="truncate text-xs font-bold" style={{ ...tmHeadStyle, color: TM_INK }}>
+                  <div className="flex min-w-0 items-start gap-2">
+                    <PxIcon name="rings" size={13} className="mt-[2px] shrink-0 text-amber" />
+                    {/* Names print in full, wrapping when they need the
+                        room (DESIGN.md names-in-full law) — never
+                        truncate: the 4-pc lines outgrow one row at
+                        phone width. */}
+                    <span className="min-w-0 text-xs font-bold" style={{ ...tmHeadStyle, color: TM_INK }}>
                       {s.manufacturer} {s.pieces}-pc — {s.name}
                     </span>
                   </div>
@@ -59,17 +63,24 @@ export const DiscoveredCombosPanel: React.FC<{ synergy: SynergyFields }> = ({ sy
                 <div
                   key={combo.id}
                   data-testid={`profile-combo-${combo.id}`}
-                  className="flex items-center justify-between gap-3 border-b border-border/40 pb-1 last:border-b-0"
+                  className="flex items-start justify-between gap-3 border-b border-border/40 pb-1 last:border-b-0"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <PxIcon name="bolt" size={13} className="shrink-0 text-purple-300" />
-                    <span className="truncate text-xs font-bold" style={{ ...tmHeadStyle, color: TM_INK }}>
-                      {combo.name}
-                    </span>
-                    <span className="truncate text-[11px]" style={{ ...tmMonoStyle, color: TM_FAINT }}>
-                      {legendaryEffectName(combo.legendaryEffectId)} ×{' '}
-                      {SKILL_NODES.find((n) => n.id === combo.skillNodeId)?.name ?? combo.skillNodeId}
-                    </span>
+                  <div className="flex min-w-0 items-start gap-2">
+                    <PxIcon name="bolt" size={13} className="mt-[2px] shrink-0 text-purple-300" />
+                    {/* Combo name + pair stack in one wrapping block:
+                        name first, pair after it, both in full
+                        (DESIGN.md names-in-full law). The old
+                        side-by-side truncate spans ellipsized both
+                        names at phone width ("Fu…", "The Accounta…"). */}
+                    <div className="min-w-0 leading-snug">
+                      <span className="text-xs font-bold" style={{ ...tmHeadStyle, color: TM_INK }}>
+                        {combo.name}
+                      </span>{' '}
+                      <span className="text-[11px]" style={{ ...tmMonoStyle, color: TM_FAINT }}>
+                        {legendaryEffectName(combo.legendaryEffectId)} ×{' '}
+                        {SKILL_NODES.find((n) => n.id === combo.skillNodeId)?.name ?? combo.skillNodeId}
+                      </span>
+                    </div>
                   </div>
                   <span className="shrink-0 text-[11px]" style={{ ...tmMonoStyle, color: TM_FAINT }}>{combo.hook}</span>
                 </div>

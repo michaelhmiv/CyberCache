@@ -26,6 +26,9 @@
  *    (audit UX-04), and fractional balances under 10,000 render
  *    with one decimal (audit UX-05).
  *  - Hunter Totals (Board): metric values never truncate.
+ *  - Build Identity (PR-11): synergy + combo names print in
+ *    full, wrapping — the shipped rows ellipsized both combo
+ *    names at phone width ("Fu…", "The Accounta…").
  *  - Market tabs: an even 3×2 grid with ≥44px targets (was a
  *    flex-wrap that broke 4+2 against a 60px floor).
  *  - Inventory summary tiles + the loadout panel's resource row use
@@ -40,13 +43,16 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useInventoryStore, useLoadoutStore, usePlayerStore } from '@/store';
 import { compactResourceValue } from '@/lib/ui/formatValue';
 import { ResourceBar } from '@/components/layout/ResourceBar';
 import { CharacterStatBarBody } from '@/components/stats/CharacterStatBar';
 import type { CharacterStatSummary } from '@/lib/stats/characterStats';
+import { DiscoveredCombosPanel } from '@/components/profile/DiscoveredCombosPanel';
+import { MANUFACTURER_SYNERGIES, OVERCLOCK_COMBOS, type ActiveCombo, type ActiveSynergy } from '@/content/buildSynergies';
+import { Manufacturer } from '@/types/game';
 
 const read = (p: string) => readFileSync(resolve(__dirname, '../..', p), 'utf8');
 
@@ -248,6 +254,58 @@ describe('layout contract — Hunter Totals values never truncate', () => {
     expect(valueEl).toBeTruthy();
     expect(valueEl!.className).toContain('whitespace-nowrap');
     expect(valueEl!.className).not.toContain('truncate');
+  });
+});
+
+describe('layout contract — Build Identity names never truncate', () => {
+  // The longest real lines the panel can print, taken from the
+  // content defs themselves: Prismatek 4-pc (longest name + hook)
+  // and the Full Ledger combo ("The Accountant × Weakspot
+  // Analysis"). The shipped rows carried `truncate` on the name
+  // spans, so at phone width the combo row ellipsized both names
+  // ("Fu…", "The Accounta…") — QC fail on the engagement
+  // renderings, 2026-12-02. Names print in full, wrapping
+  // (DESIGN.md names-in-full law); jsdom has no layout engine, so
+  // the DOM contract is: full strings in the tree and no ellipsis
+  // machinery anywhere in the row.
+  const prismatek = MANUFACTURER_SYNERGIES.find((d) => d.manufacturer === Manufacturer.Prismatek)!;
+  const fourPc = prismatek.breakpoints[1];
+  const synergy: ActiveSynergy = {
+    manufacturer: prismatek.manufacturer,
+    pieces: fourPc.pieces,
+    name: fourPc.name,
+    hook: fourPc.hook,
+    modifiers: fourPc.modifiers,
+  };
+  const fullLedger = OVERCLOCK_COMBOS.find((c) => c.id === 'full_ledger')!;
+  const combo: ActiveCombo = {
+    id: fullLedger.id,
+    name: fullLedger.name,
+    hook: fullLedger.hook,
+    legendaryEffectId: fullLedger.legendaryEffectId,
+    skillNodeId: fullLedger.skillNodeId,
+    modifiers: fullLedger.modifiers,
+  };
+
+  it('prints the combo name and its pair in full, with no truncate machinery in the row', () => {
+    render(<DiscoveredCombosPanel synergy={{ activeSynergies: [], activeCombos: [combo] }} />);
+    const row = screen.getByTestId('profile-combo-full_ledger');
+    expect(within(row).getByText('Full Ledger')).toBeTruthy();
+    expect(row.textContent).toContain('The Accountant × Weakspot Analysis');
+    expect(row.textContent).toContain('+6% crit chance, +25% crit damage');
+    for (const el of Array.from(row.querySelectorAll('*'))) {
+      if (typeof el.className === 'string') expect(el.className).not.toContain('truncate');
+    }
+  });
+
+  it('prints the longest synergy line in full, with no truncate machinery in the panel', () => {
+    render(<DiscoveredCombosPanel synergy={{ activeSynergies: [synergy], activeCombos: [] }} />);
+    const panel = screen.getByTestId('profile-discovered-combos');
+    expect(within(panel).getByText('Prismatek 4-pc — Full Spectrum')).toBeTruthy();
+    expect(panel.textContent).toContain('+40% crit damage, +5% crit chance');
+    for (const el of Array.from(panel.querySelectorAll('*'))) {
+      if (typeof el.className === 'string') expect(el.className).not.toContain('truncate');
+    }
   });
 });
 
