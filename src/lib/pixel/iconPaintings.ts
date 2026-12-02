@@ -25,19 +25,14 @@
 // tranche-2 state census (NOTES §6) — the census is the contract.
 
 import { FN_FIXED_GLYPHS, FN_RAIL_COLORS, FN_VARIANT_COLORS } from './iconPaintingsData';
-
-const modules = import.meta.glob<string>('@/assets/icons/fn-*.png', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
-
-/** filename stem → asset URL, e.g. 'fn-rings' / 'fn-rings--ffea3a'. */
-const ASSETS: Record<string, string> = {};
-for (const [path, url] of Object.entries(modules)) {
-  const stem = path.split('/').pop()!.replace(/\.png$/, '');
-  ASSETS[stem] = url;
-}
+import { iconPaintingAsset } from './iconPaintingRegistry';
+// PR-04: the painting URL tables are partitioned — the shell/HUD core
+// set registers eagerly from iconPaintingsCore; the extended atlas
+// (iconPaintingsExtended) registers when a lazy screen or App's idle
+// warm-up loads it. paintedIconFor below reads the registry, so a
+// glyph whose atlas has not landed yet resolves to null and <PxIcon>
+// renders its stencil until registration (see iconPaintingRegistry).
+import './iconPaintingsCore';
 
 const FIXED = new Set<string>(FN_FIXED_GLYPHS);
 const RAIL = new Set<string>(Object.keys(FN_RAIL_COLORS));
@@ -111,7 +106,7 @@ export function paintedIconFor(name: string, color?: string | null): string | nu
   if (!hasPainting(name)) return null;
   const hex = normalizeIconColor(color);
   if (hex && bakedColorsFor(name).some((c) => c.toUpperCase() === hex)) {
-    return ASSETS[`fn-${name}--${hex.slice(1).toLowerCase()}`] ?? ASSETS[`fn-${name}`] ?? null;
+    return iconPaintingAsset(`fn-${name}--${hex.slice(1).toLowerCase()}`) ?? iconPaintingAsset(`fn-${name}`) ?? null;
   }
-  return ASSETS[`fn-${name}`] ?? null;
+  return iconPaintingAsset(`fn-${name}`) ?? null;
 }

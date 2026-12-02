@@ -1,3 +1,5 @@
+// PR-04: register the extended painted-icon atlas before this screen renders.
+import '@/lib/pixel/iconPaintingsExtended';
 import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { motion, useReducedMotion } from 'framer-motion';

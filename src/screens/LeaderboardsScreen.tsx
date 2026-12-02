@@ -1,3 +1,5 @@
+// PR-04: register the extended painted-icon atlas before this screen renders.
+import '@/lib/pixel/iconPaintingsExtended';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { ResourceBar } from '@/components/layout/ResourceBar';

@@ -1,3 +1,5 @@
+// PR-04: register the extended painted-icon atlas before this screen renders.
+import '@/lib/pixel/iconPaintingsExtended';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PxIcon, type PxIconName } from '@/components/pixelArt/PxIcon';
 import { PixelMaterial } from '@/components/pixelArt/PixelMaterial';

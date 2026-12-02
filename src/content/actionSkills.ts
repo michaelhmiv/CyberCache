@@ -46,7 +46,7 @@
 import { RARITIES } from '../constants/rarities';
 import type { PxIconName } from '@/lib/pixel/icons';
 import { SKILL_NODES } from '../constants/skillTrees';
-import { SKILL_TREE_VISUALS } from '../constants/skillTreeVisuals';
+import { SKILL_TREE_META } from '../constants/skillTreeMeta';
 import type { ActionSkillSimEffect } from '../lib/simulation/bossSimulator';
 import { effectiveSkillPoints, type ClassModBoosts } from '../lib/skills/skillBonuses';
 import { Rarity, SkillTreeType } from '../types/game';
@@ -414,14 +414,14 @@ export function actionSkillStateView(input: {
   );
   const signatures = ACTION_SKILL_TREES.map((tree) => {
     const def = ACTION_SKILL_DEFS[tree];
-    const visual = SKILL_TREE_VISUALS[tree];
+    const visual = SKILL_TREE_META[tree];
     return {
       tree,
       name: def.name,
       keystoneNodeId: def.keystoneNodeId,
       summary: def.summary,
       description: def.description,
-      sigil: visual.sigil,
+      sigil: visual.icon,
       color: visual.color,
       accentColor: visual.accentColor,
       qualified: qualified.includes(tree),

@@ -1,3 +1,5 @@
+// PR-04: register the extended painted-icon atlas before this screen renders.
+import '@/lib/pixel/iconPaintingsExtended';
 import React from 'react';
 import { DispatchPanel } from '@/components/dispatch/DispatchPanel';
 

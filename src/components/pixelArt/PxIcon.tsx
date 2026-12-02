@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { PX_ICONS, PX_ICON_TONE_FILLS, type PxIconName, type PxIconSize } from '@/lib/pixel/icons';
 import { colorFromClassName, normalizeIconColor, paintedIconFor } from '@/lib/pixel/iconPaintings';
+import { getIconPaintingsVersion, subscribeIconPaintings } from '@/lib/pixel/iconPaintingRegistry';
 
 export type { PxIconName, PxIconSize };
 
@@ -40,6 +41,11 @@ interface PxIconProps {
  * Nearest-neighbour look at every token size — never an emoji.
  */
 export const PxIcon: React.FC<PxIconProps> = ({ name, size = 17, className, style, title, color }) => {
+  // PR-04: re-render when the extended painting atlas registers, so a
+  // glyph that first painted as its stencil swaps to its painting.
+  // The img keeps the same fixed width/height box either way — no
+  // layout shift on the swap.
+  useSyncExternalStore(subscribeIconPaintings, getIconPaintingsVersion, getIconPaintingsVersion);
   const styleColor = typeof style?.color === 'string' ? style.color : undefined;
   const resolved = normalizeIconColor(color) ?? normalizeIconColor(styleColor) ?? colorFromClassName(className);
   const painting = paintedIconFor(name, resolved);

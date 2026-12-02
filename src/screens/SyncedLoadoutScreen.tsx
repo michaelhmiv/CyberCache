@@ -1,3 +1,5 @@
+// PR-04: register the extended painted-icon atlas before this screen renders.
+import '@/lib/pixel/iconPaintingsExtended';
 import React, { useState } from 'react';
 import { ActionLoadout, type ActionLoadoutProps } from '@/components/action/ActionLoadout';
 import { GaragePanel } from '@/components/gear/GaragePanel';
