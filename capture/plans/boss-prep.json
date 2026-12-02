@@ -1,0 +1,22 @@
+{
+ "width": 390,
+ "height": 844,
+ "dsf": 2,
+ "steps": [
+  {
+   "wait": 7000
+  },
+  {
+   "shot": "boss-prep-top"
+  },
+  {
+   "eval": "document.querySelector('[data-testid=\"counter-stance-card\"]')?.scrollIntoView({block:'center'})"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "boss-prep"
+  }
+ ]
+}

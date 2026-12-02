@@ -1,0 +1,22 @@
+{
+ "width": 390,
+ "height": 844,
+ "dsf": 2,
+ "steps": [
+  {
+   "wait": 7000
+  },
+  {
+   "shot": "endless"
+  },
+  {
+   "eval": "[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Contract draft'))?.click()"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "endless-draft"
+  }
+ ]
+}

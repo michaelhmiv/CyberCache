@@ -1,0 +1,22 @@
+{
+ "width": 390,
+ "height": 844,
+ "dsf": 2,
+ "steps": [
+  {
+   "wait": 7000
+  },
+  {
+   "shot": "profile"
+  },
+  {
+   "eval": "(()=>{const els=[...document.querySelectorAll('div,span,h2,h3')].filter(e=>e.children.length===0&&e.textContent.trim()==='Build Identity');els[0]?.scrollIntoView({block:'center'});})()"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "profile-build"
+  }
+ ]
+}

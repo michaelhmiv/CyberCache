@@ -1,0 +1,34 @@
+{
+ "width": 390,
+ "height": 844,
+ "dsf": 2,
+ "steps": [
+  {
+   "wait": 7000
+  },
+  {
+   "eval": "[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('OPEN WITH KEY'))?.click()"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "shot": "reveal-moment"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "eval": "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Collect')?.click()"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "dump": "document.querySelector('[data-testid=\"reveal-breakpoint-chip\"]') ? 'breakpoint-chip-present' : 'breakpoint-chip-MISSING'"
+  },
+  {
+   "shot": "reveal"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "width": 390,
+ "height": 844,
+ "dsf": 2,
+ "steps": [
+  {
+   "wait": 8000
+  },
+  {
+   "eval": "document.querySelector('[data-testid=\"world-pulse-milestones\"]')?.scrollIntoView({block:'center'})"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "now-pulse"
+  }
+ ]
+}

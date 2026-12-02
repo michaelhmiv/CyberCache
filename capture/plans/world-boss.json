@@ -1,0 +1,28 @@
+{
+ "width": 390,
+ "height": 844,
+ "dsf": 2,
+ "steps": [
+  {
+   "wait": 7000
+  },
+  {
+   "eval": "document.querySelector('[data-testid=\"mode-rail-boss\"]')?.click()"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "eval": "document.querySelector('[data-testid=\"boss-segment-world\"]')?.click()"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "dump": "document.querySelector('[data-testid=\"world-boss-panel\"]') ? 'wb-panel-present' : 'wb-panel-MISSING'"
+  },
+  {
+   "shot": "world-boss"
+  }
+ ]
+}
