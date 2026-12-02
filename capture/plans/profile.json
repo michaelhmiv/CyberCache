@@ -10,7 +10,7 @@
    "shot": "profile"
   },
   {
-   "eval": "(()=>{const els=[...document.querySelectorAll('div,span,h2,h3')].filter(e=>e.children.length===0&&e.textContent.trim()==='Discovered Combos');els[0]?.scrollIntoView({block:'center'});})()"
+   "eval": "document.querySelector('[data-testid=\"profile-discovered-combos\"]')?.scrollIntoView({block:'center'})"
   },
   {
    "wait": 700
