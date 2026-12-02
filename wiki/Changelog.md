@@ -483,12 +483,17 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 378 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 380 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-01** — 7 merges
+**2026-12-02** — 4 merges
 
-- #557 — fix(chef): enforce strict roaming token bucket and post-settle bank cap
-- #557 — fix(roaming): enforce server-owned roaming authority and survival state
+- #658 — fix(chest): resolve reveal deck and OPEN WITH KEY hit-testing (#572)
+- #659 — fix(roaming): enforce server-owned roaming authority and survival state (#557)
+- #661 — feat(analytics): add engagement funnel telemetry events (PR-06)
+- #665 — feat(world-boss): Weekly World Boss server engine — 0107 appliers, Chef pricing, heartbeat settlement (#223 part 1)
+
+**2026-12-01** — 5 merges
+
 - #653 — perf: LoAF long-frame probe + CI chunk/LoAF measurement (MWG PR A)
 - #654 — Perf (MWG PR B): self-host the brand fonts — kill the Google Fonts @import chain
 - #655 — perf(sprites): lossless WebP pipeline — payload 38,206,153 → 36,504,402 B (MWG PR D)
