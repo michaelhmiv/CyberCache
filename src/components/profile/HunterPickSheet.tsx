@@ -36,6 +36,7 @@ import { getSkillTreeVisual } from '@/constants/skillTreeVisuals';
 import { getPixelSprite, pixelHunterSpriteForHunter } from '@/lib/pixel/manifest';
 import { fieldHunter } from '@/lib/hunters/fieldHunter';
 import { useAuth } from '@/auth/AuthProvider';
+import { trackOnboardingStep } from '@/lib/analytics/analytics';
 import { Bolts, PlateFootStrip } from './HunterPlates';
 import { AMBER, BONE, BONE_FAINT, BONE_MUTED, plateShell } from './hunterPlateTheme';
 
@@ -60,6 +61,7 @@ export const HunterPickSheet: React.FC<HunterPickSheetProps> = ({ onPicked, onCl
       // The refreshed account state carries the stamped pick —
       // that is what closes the invitation for good.
       await auth.refreshAccount();
+      trackOnboardingStep('hunter_picked');
       onPicked();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Hunter switch failed');

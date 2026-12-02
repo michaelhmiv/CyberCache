@@ -888,7 +888,7 @@ export async function startEndlessRun(request: {
   // Starting over an active run settles that run as abandoned — an
   // ending, reported with its depth like any other.
   if (result.abandonedSettlement) {
-    trackEndlessRunEnd(result.abandonedSettlement.run_id, result.abandonedSettlement.depth_reached);
+    trackEndlessRunEnd(result.abandonedSettlement.run_id, result.abandonedSettlement.depth_reached, 'abandoned');
   }
   return result;
 }
@@ -905,7 +905,14 @@ export async function advanceEndlessEncounter(request: {
   );
   // Death and the depth cap both end the run inside an encounter.
   if (result.runStatus !== 'active' && !result.idempotentReplay) {
-    trackEndlessRunEnd(result.run.id, result.run.depth_reached);
+    const outcome = result.capReached
+      ? 'cap'
+      : result.runStatus === 'died'
+        ? 'death'
+        : result.runStatus === 'abandoned'
+          ? 'abandoned'
+          : 'bank';
+    trackEndlessRunEnd(result.run.id, result.run.depth_reached, outcome);
   }
   return result;
 }
@@ -917,7 +924,7 @@ export async function bankEndlessRun(request: { nonce: string }): Promise<ChefBa
     'Chef endless bank failed',
   );
   if (!result.idempotentReplay) {
-    trackEndlessRunEnd(result.runId, result.depthReached);
+    trackEndlessRunEnd(result.runId, result.depthReached, 'bank');
   }
   return result;
 }
