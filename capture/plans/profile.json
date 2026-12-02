@@ -1,0 +1,31 @@
+{
+ "dsf": 2,
+ "height": 844,
+ "steps": [
+  {
+   "wait": 7000
+  },
+  {
+   "shot": "profile"
+  },
+  {
+   "eval": "document.querySelector('[data-testid=\"hub-door-profile\"]')?.click()"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "dump": "(() => { const el = document.querySelector('[data-testid=\"profile-discovered-combos\"]'); return el ? 'panel-found top=' + Math.round(el.getBoundingClientRect().top) : 'panel-MISSING'; })()"
+  },
+  {
+   "eval": "(()=>{const els=[...document.querySelectorAll('div,span')].filter(e=>e.children.length===0&&e.textContent.includes('Totals & Sources'));els[0]?.scrollIntoView({block:'center'});})()"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "profile-build"
+  }
+ ],
+ "width": 390
+}

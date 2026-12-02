@@ -1,0 +1,31 @@
+{
+ "width": 390,
+ "height": 844,
+ "dsf": 2,
+ "steps": [
+  {
+   "wait": 7000
+  },
+  {
+   "eval": "document.querySelector('[data-testid=\"mode-rail-boss\"]')?.click()"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "dump": "document.querySelector('[data-testid^=\"bossselect-dps-\"]') ? 'boss-picker-present' : 'boss-picker-MISSING'"
+  },
+  {
+   "shot": "world-boss"
+  },
+  {
+   "eval": "(()=>{const els=[...document.querySelectorAll('[data-testid^=\"bossselect-dps-\"]')];els[els.length-1]?.scrollIntoView({block:'center'});})()"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "world-boss-pool"
+  }
+ ]
+}

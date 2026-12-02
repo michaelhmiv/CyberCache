@@ -1,0 +1,19 @@
+{
+ "width": 390,
+ "height": 844,
+ "dsf": 2,
+ "steps": [
+  {
+   "wait": 8000
+  },
+  {
+   "eval": "(()=>{const els=[...document.querySelectorAll('div,span')].filter(e=>e.children.length===0&&/^now$/i.test(e.textContent.trim()));els[0]?.scrollIntoView({block:'start'});})()"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "now-pulse"
+  }
+ ]
+}

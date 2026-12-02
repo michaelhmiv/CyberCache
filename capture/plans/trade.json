@@ -1,0 +1,22 @@
+{
+ "width": 390,
+ "height": 844,
+ "dsf": 2,
+ "steps": [
+  {
+   "wait": 7000
+  },
+  {
+   "dump": "document.body.innerText.includes('The Trade') ? 'trade-tape-present' : 'trade-tape-MISSING'"
+  },
+  {
+   "eval": "(()=>{const els=[...document.querySelectorAll('div,span')].filter(e=>e.children.length===0&&e.textContent.trim()==='The Trade');els[0]?.scrollIntoView({block:'center'});})()"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "trade"
+  }
+ ]
+}
