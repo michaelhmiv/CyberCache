@@ -38,7 +38,9 @@ const Chrome: React.FC<{ tab: TabId; children: React.ReactNode }> = ({ tab, chil
     style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#0B0B10' }}
     data-testid="eng-harness-root"
   >
-    <ScreenWrapper hidden={false}>{children}</ScreenWrapper>
+    <div className="relative min-h-0 flex-1">
+      <ScreenWrapper hidden={false}>{children}</ScreenWrapper>
+    </div>
     <BottomNav activeTab={tab} onChange={() => {}} />
   </div>
 );
