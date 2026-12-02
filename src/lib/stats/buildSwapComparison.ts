@@ -253,6 +253,52 @@ export function buildSwapComparison(
     if (def) losses.push({ kind: 'note', label: 'Action skill', text: `Loses ${def.name} qualification`, tone: 'loss' });
   }
 
+  // Build synergy crossings (PR-11) — a swap can complete or break a
+  // manufacturer breakpoint, or complete/drop an Overclock Combo.
+  // First-class non-numeric consequences, diffed from the two
+  // snapshots' one resolution (never recomputed here).
+  const synergyKey = (manufacturer: string, pieces: number) => `${manufacturer}:${pieces}`;
+  const currentSynergies = new Set(
+    currentSnapshot.activeSynergies.map((s) => synergyKey(s.manufacturer, s.pieces)),
+  );
+  const candidateSynergies = new Set(
+    candidateSnapshot.activeSynergies.map((s) => synergyKey(s.manufacturer, s.pieces)),
+  );
+  for (const s of candidateSnapshot.activeSynergies) {
+    if (!currentSynergies.has(synergyKey(s.manufacturer, s.pieces))) {
+      gains.push({
+        kind: 'note', label: 'Synergy', tone: 'gain',
+        text: `Activates ${s.manufacturer} ${s.pieces}-pc — ${s.name}`,
+      });
+    }
+  }
+  for (const s of currentSnapshot.activeSynergies) {
+    if (!candidateSynergies.has(synergyKey(s.manufacturer, s.pieces))) {
+      losses.push({
+        kind: 'note', label: 'Synergy', tone: 'loss',
+        text: `Breaks ${s.manufacturer} ${s.pieces}-pc — ${s.name}`,
+      });
+    }
+  }
+  const currentCombos = new Set(currentSnapshot.activeCombos.map((c) => c.id));
+  const candidateCombos = new Set(candidateSnapshot.activeCombos.map((c) => c.id));
+  for (const c of candidateSnapshot.activeCombos) {
+    if (!currentCombos.has(c.id)) {
+      gains.push({
+        kind: 'note', label: 'Overclock Combo', tone: 'gain',
+        text: `Completes combo ${c.name}`,
+      });
+    }
+  }
+  for (const c of currentSnapshot.activeCombos) {
+    if (!candidateCombos.has(c.id)) {
+      losses.push({
+        kind: 'note', label: 'Overclock Combo', tone: 'loss',
+        text: `Drops combo ${c.name}`,
+      });
+    }
+  }
+
   // Neutral identity changes.
   const curElement = (currentItem as Weapon | undefined)?.element;
   const candElement = (candidateItem as Weapon).element;

@@ -4,8 +4,9 @@ import { buildCharacterMechanicsSnapshot } from '@/lib/mechanics/buildCharacterM
 import { assembleStatSummaryInput, type StatSummaryAssemblyState } from '@/lib/stats/assembleStatSummaryInput';
 import { buildHeroRundown } from '@/lib/stats/heroRundown';
 import { computeEffectiveDpsFromGear } from '@/lib/combat/loadoutSurvival';
-import { computeSkillBonuses } from '@/lib/skills/skillBonuses';
+import { computeSkillBonuses, effectiveSkillPoints } from '@/lib/skills/skillBonuses';
 import { cacheRankBonuses } from '@/content/cacheRank';
+import { resolveBuildSynergies, synergyCompositeDps } from '@/content/buildSynergies';
 import { REGION_1_BOSSES } from '@/constants/bosses';
 import { DropSource, Element, Manufacturer, Rarity, WeaponType } from '@/types/game';
 import type { Weapon } from '@/types/items';
@@ -55,15 +56,23 @@ describe('display numbers audit', () => {
     if (boss) expect(summary.all.find((m) => m.key === 'dps')!.value).toBe(input.bossSimDps);
   });
 
-  it('Dmg/tick uses the Chef roaming input, including wave, break, skill and Cache Rank bonuses', () => {
+  it('Dmg/tick uses the Chef roaming input, including wave, break, skill, Cache Rank and synergy bonuses', () => {
     const input = assembleStatSummaryInput(state);
     const snapshot = buildCharacterMechanicsSnapshot(input);
     const summary = buildCharacterStatSummary(input, snapshot);
     const bonuses = computeSkillBonuses(state.spent, state.classModBoosts);
+    // PR-11: the Chef's roaming derivation folds build synergies into
+    // the same record (skillBonusesFromRecords) — this fixture's two
+    // Redline weapons light the 2-pc breakpoint, so the expected
+    // Chef input folds the same resolution at the same weights.
+    const synergy = resolveBuildSynergies(
+      { weapons: state.weapons, shield: state.shield },
+      effectiveSkillPoints(state.spent, state.classModBoosts),
+    );
     const chefDps = computeEffectiveDpsFromGear({
       weapons: state.weapons.filter((w): w is Weapon => !!w), ordnance: null, relic: null, classMod: null,
-      skillDpsMult: 1 + (bonuses.dps ?? 0) + cacheRankBonuses(state.player.cacheRankSpends).damage,
-      skillStatusChance: bonuses.statusChance ?? 0,
+      skillDpsMult: 1 + (bonuses.dps ?? 0) + synergyCompositeDps(synergy.modifiers) + cacheRankBonuses(state.player.cacheRankSpends).damage,
+      skillStatusChance: (bonuses.statusChance ?? 0) + (synergy.modifiers.statusChance ?? 0),
     });
     const model = buildHeroRundown({
       summary, snapshot, weapons: [weapon], bossContext: false,

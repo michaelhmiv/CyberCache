@@ -89,6 +89,14 @@ export interface Shield {
   name: string;
   level: number;
   rarity: Rarity;
+  /**
+   * The manufacturer rolled at generation (PR-11: persisted so the
+   * item counts toward manufacturer gear-set breakpoints — see
+   * src/content/buildSynergies.ts). Optional because legacy shields
+   * generated before the field was persisted carry no tag and simply
+   * do not count; they are never rewritten.
+   */
+  manufacturer?: Manufacturer;
   hp: number;
   rechargeRate: number;
   mitigation: number;
@@ -111,6 +119,8 @@ export interface ClassMod {
   name: string;
   level: number;
   rarity: Rarity;
+  /** Generation-rolled manufacturer, persisted for gear-set breakpoints (PR-11). Absent on legacy items. */
+  manufacturer?: Manufacturer;
   treeBonus: string; // which tree it boosts
   nodeBoosts: Record<string, number>;
   affixes: Affix[];
@@ -123,6 +133,8 @@ export interface Relic {
   name: string;
   level: number;
   rarity: Rarity;
+  /** Generation-rolled manufacturer, persisted for gear-set breakpoints (PR-11). Absent on legacy items. */
+  manufacturer?: Manufacturer;
   affixes: Affix[];
   sourceTag: DropSource;
   isLocked: boolean;
@@ -133,6 +145,8 @@ export interface Ordnance {
   name: string;
   level: number;
   rarity: Rarity;
+  /** Generation-rolled manufacturer, persisted for gear-set breakpoints (PR-11). Absent on legacy items. */
+  manufacturer?: Manufacturer;
   damage: number;
   shieldDamage: number;
   armorDamage: number;

@@ -171,7 +171,7 @@ describe('public profile — the exposure contract', () => {
     expect(wire).not.toContain('"scrap"');
     expect(Object.keys(pub!.showcase).sort()).toEqual([
       'best_endless_depth', 'cache_rank_tokens', 'cache_rank_total_ranks',
-      'collections_discovered', 'pinned_item_ids', 'top_weapons',
+      'collections_discovered', 'discovered_combos', 'pinned_item_ids', 'top_weapons',
     ]);
   });
 

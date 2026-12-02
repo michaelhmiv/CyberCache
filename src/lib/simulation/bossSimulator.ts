@@ -77,6 +77,14 @@ export interface BossSimulationInput {
   risk: RiskSetting;
   boss: BossDef;
   playerLevel: number;
+  /**
+   * The derived bonus record. Build synergies (PR-11) arrive ALREADY
+   * folded into this record by the derivation sites
+   * (skillBonusesFromRecords server-side, assembleStatSummaryInput
+   * client-side) through the one resolver in
+   * src/content/buildSynergies.ts — the sim never resolves synergy
+   * itself, so it can never double-count or drift from the Chef.
+   */
   skillBonuses: Record<string, number>;
   pityCount?: number;
   playerCredits?: number;

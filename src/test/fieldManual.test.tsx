@@ -64,9 +64,18 @@ describe('Field Manual (HelpScreen)', () => {
     // [[Endless Mode|Chaos Chamber]]).
     // Bump the pin in
     // the same change as any wiki edit that moves the census.
+    // PR-02 (cache-reveal polish) moves the census 337 -> 339:
+    // the Caches page's Open ×5 / Fast Open documentation adds
+    // two wikilinks to the corpus.
+    // PR-11 (manufacturer synergies) moves the census 339 -> 344:
+    // +1 Gear (the set-bonus section cross-references
+    // [[Legendary-Effects#overclock-combos]]), +2 Combat (the
+    // synergy section cross-references Gear's set bonuses and
+    // Legendary-Effects' combos), and +2 Progression (the Build
+    // Identity note cross-references the same two sections).
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(337);
-    await waitFor(() => expect(screen.getByText('337')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(344);
+    await waitFor(() => expect(screen.getByText('344')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {

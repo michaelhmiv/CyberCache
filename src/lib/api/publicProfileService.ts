@@ -23,6 +23,8 @@ export interface PlayerShowcaseData {
   cache_rank_tokens: number;
   cache_rank_total_ranks: number;
   collections_discovered: number;
+  /** PR-11: Overclock Combo names the player's equipped build completes (server-resolved). */
+  discovered_combos: string[];
 }
 
 export interface PlayerPublicProfile {

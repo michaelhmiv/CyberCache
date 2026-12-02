@@ -9,6 +9,7 @@ Per-release notes for CyberCache, newest first. Entries are written by hand in t
 - **Market and Hunter load before you ask** — while you sit on Home and the game is quiet, the Market and Hunter screens' code loads in the background, so the first tap on either tab opens without the download wait. Nothing loads while a claim is running or while you're playing.
 - **Same paintings, smaller pack** — a few hundred of the game's sprites (skill medallions, item and material art, camp pieces) were re-encoded into a tighter format that decodes to the exact same pixels — verified picture-by-picture against the originals, not eyeballed — and the app icon and touch icon were cut to the sizes their slots actually display. The game's download shed about two and a half megabytes; nothing on screen looks any different.
 - **The instruments are in** — the game now measures its own long frames during play, so the next round of speed work aims at measured stalls instead of guesses.
+- **Gear sets and Overclock Combos** — wearing a manufacturer's gear now builds toward something: 2 and 4 pieces of one maker pay set bonuses (Redline speed, Prismatek crit, HelixWorks shield science, and three more), and ten named Overclock Combos pair a legendary effect with its skill node for a build-defining bonus — class-mod boosts count toward the node, so a good mod can complete a combo. Shields, class mods, relics, and ordnance rolled from today carry their maker's tag and count toward sets; older pieces were never stamped and don't. The Gear page's new Synergy Strip and Build Synergies sheet track every set and combo, The Trade warns you before a swap completes or breaks one, cache reveals flag a set-completing piece, and your Hunter profile (and public Trophy Shelf) prints the combos your build has discovered. Set bonuses are stats from the gear you're wearing — Manufacturer Standing stays reputation, untouched.
 
 ## 2026-11-30 — The chrome minds its manners
 
@@ -478,12 +479,14 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 375 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 377 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-01** — 4 merges
+**2026-12-01** — 6 merges
 
+- #572 — fix(chest): resolve reveal deck and OPEN WITH KEY hit-testing
 - #653 — perf: LoAF long-frame probe + CI chunk/LoAF measurement (MWG PR A)
 - #654 — Perf (MWG PR B): self-host the brand fonts — kill the Google Fonts @import chain
+- #655 — perf(sprites): lossless WebP pipeline — payload 38,206,153 → 36,504,402 B (MWG PR D)
 - #656 — perf(tabs): hide keep-alive panes with content-visibility:hidden + inert (MWG perf PR C)
 - #657 — Perf F: idle chunk prefetch for Market + Hunter (MWG perf program)
 

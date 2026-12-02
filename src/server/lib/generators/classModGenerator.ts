@@ -110,5 +110,7 @@ export function generateClassMod(level: number = 1, externalRng?: () => number, 
     affixes,
     sourceTag: DropSource.WorldDrop,
     isLocked: false,
+    // PR-11: persist the generation roll for gear-set breakpoints.
+    manufacturer: classModMfg,
   };
 }

@@ -21,6 +21,27 @@ Because every step multiplies the previous result, small bonuses compound — an
 
 **Build DPS and combat DPS.** Home and Gear share the same standing, standard-target DPS comparison. Against a selected boss, **Eff. DPS** and **Your DPS vs …** use the fight model's own result. Home's **Dmg/tick** uses the roaming loadout's damage across the three-second tick, including its wave, break and ordnance terms; it can therefore differ from the standard weapon comparison. Target defense, variance and temporary effects still resolve per hit. Its source sheet shows the roaming input, and every numerical source row uses the same units as its total — percentage consumable potential is not added as raw damage.
 
+## Build synergies in the chain
+
+Two build systems feed the chain before step 1 ever runs, and both
+are priced identically in every fight model — roaming ticks, boss
+simulations, Endless, and the World Boss:
+
+- **Manufacturer set bonuses** ([[Gear#manufacturer-set-bonuses]]):
+  2-pc and 4-pc breakpoints counted from the manufacturer tags on
+  your equipped gear.
+- **Overclock Combos** ([[Legendary-Effects#overclock-combos]]): a
+  legendary effect on an equipped weapon, paired with its skill node
+  held at effective points.
+
+Their modifiers join the same bonus record your skill tree produces —
+crit chance, status chance, shield and armor damage, survival, and a
+damage composite folded at the skill tree's own weights — so a set
+bonus moves the roaming chain, the boss simulator, and the Chef's
+settlement by the same amount. Nothing about a synergy is
+display-only, and nothing is priced twice: swap the piece and the
+bonus is gone from every model at once.
+
 ## Elemental matchups
 
 There are six elements: Kinetic, Fire, Shock, Corrosive, Cryo, and Void. Against any given boss, your weapon's element lands in exactly one of three states:

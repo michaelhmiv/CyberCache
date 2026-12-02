@@ -17,6 +17,7 @@ import { MasterySection } from '@/components/profile/MasterySection';
 import { CacheRankPanel } from '@/components/profile/CacheRankPanel';
 import { ResearchPanel } from '@/components/profile/ResearchPanel';
 import { TrophyShelfPanel } from '@/components/profile/TrophyShelfPanel';
+import { DiscoveredCombosPanel } from '@/components/profile/DiscoveredCombosPanel';
 import { WardrobePanel } from '@/components/profile/WardrobePanel';
 import { useStandingsBadge } from '@/components/profile/standingsBadge';
 import { ProfileRecordTelemetry } from '@/components/profile/ProfileRecordTelemetry';
@@ -151,7 +152,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate, focusS
   // rundown covers the per-stat focused form. The summary is the
   // one shared assembly (no boss context: the standing build).
   const [totalsOpen, setTotalsOpen] = useState(false);
-  const { summary: totalsSummary } = useCharacterStatSummary();
+  const { summary: totalsSummary, snapshot: totalsSnapshot } = useCharacterStatSummary();
   const activityKind = useActivityStore((s) => s.current.kind);
   const [stop, setStop] = useState<HunterStop>(() => (focusSection === 'skills' ? 'trees' : focusSection === 'research' ? 'research' : focusSection === 'wardrobe' ? 'wardrobe' : 'hub'));
   const standingsBadge = useStandingsBadge();
@@ -521,6 +522,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate, focusS
           2026-11-05); the Gear page's figure-stage door (Exec C)
           lands there via the 'wardrobe' focus. */}
       <TrophyShelfPanel bare onOpenCollections={() => goToStop('collections')} />
+
+      {/* Build Identity (PR-11): the equipped build's discovered set
+          breakpoints + Overclock Combos, from the snapshot's one
+          synergy resolution. */}
+      <DiscoveredCombosPanel synergy={totalsSnapshot} />
 
       {/* Totals & Sources — the full source breakdown's home
           (Home consolidation): every effective stat with every

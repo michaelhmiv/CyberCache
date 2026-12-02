@@ -128,6 +128,10 @@ listing.)
 4. Confirm. The item leaves your inventory into escrow. If it doesn't sell,
    cancel from the **Mine** segment of the Sell stop and it comes straight back.
 
+Tapping **Send to Market** from a [[Caches|cache reveal]] jumps directly to the
+**Sell** stop with that item pinned at the top of your list, filters cleared,
+ready to price and list (still prompting guests to sign in when submitting).
+
 ## The 5% fee
 
 Every completed player-to-player sale pays a **5% fee**, taken from the

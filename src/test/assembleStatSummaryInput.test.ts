@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { assembleStatSummaryInput, type StatSummaryAssemblyState } from '@/lib/stats/assembleStatSummaryInput';
 import { computeSkillBonuses, effectiveSkillPoints } from '@/lib/skills/skillBonuses';
+import { applySynergyModifiers, resolveBuildSynergies } from '@/content/buildSynergies';
 import { buildCharacterMechanicsSnapshot } from '@/lib/mechanics/buildCharacterMechanicsSnapshot';
 import { buildCharacterStatSummary } from '@/lib/stats/characterStats';
 import { simulateBoss } from '@/lib/simulation/bossSimulator';
@@ -177,7 +178,17 @@ describe('audit HTR-05 — boss-context summaries carry the sim numbers', () => 
       risk: RiskSetting.Balanced,
       boss,
       playerLevel: s.player.level,
-      skillBonuses: computeSkillBonuses(s.spent, s.classModBoosts),
+      // PR-11: the assembly folds build synergies onto the record
+      // (this fixture's two HelixWorks weapons light the 2-pc shield
+      // breakpoint) — the expected sim folds the same resolution
+      // through the same public helpers.
+      skillBonuses: applySynergyModifiers(
+        computeSkillBonuses(s.spent, s.classModBoosts),
+        resolveBuildSynergies(
+          { weapons: s.weapons, classMod: s.classMod },
+          effectiveSkillPoints(s.spent, s.classModBoosts),
+        ).modifiers,
+      ),
     });
     expect(input.bossSimDps).toBeCloseTo(sim.effectiveDPS, 6);
     expect(input.bossSimShieldBreak).toBeCloseTo(sim.shieldBreakValue, 6);

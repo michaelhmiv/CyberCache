@@ -1,23 +1,55 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PxIcon } from '@/components/pixelArt/PxIcon';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PxIcon, type PxIconName } from '@/components/pixelArt/PxIcon';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Info, Lock, Play, Unlock } from 'lucide-react';
-import { usePlayerStore, useInventoryStore, useIdleStore, useLoadoutStore } from '@/store';
+import { usePlayerStore, useInventoryStore, useIdleStore, useLoadoutStore, useMarketStore } from '@/store';
+import { useStandingStore } from '@/store/slices/standingSlice';
 import type { LoadoutSlot } from '@/store/slices/loadoutSlice';
 import { isItemCompatibleWithSlot } from '@/lib/loadout/loadoutSlotCompat';
 import { SwapUndoToast } from '@/components/action/SwapUndoToast';
 import { RARITIES } from '@/constants/rarities';
-import { verifiedOps, type VerifiedResult } from '@/lib/api/verifiedOps';
+import { fetchCollections, verifiedOps, type VerifiedResult } from '@/lib/api/verifiedOps';
 import { fetchCacheLane, type CacheLaneState } from '@/lib/api/cacheLaneService';
 import { canUseRewardedCacheAds, showRewardedCacheAd, type RewardedCacheAdResult } from '@/lib/ads/rewardedCacheAd';
 import { CACHE_LANE_RULE } from '@/content/cacheLane';
+import { discoveryEntriesForItem } from '@/content/collections';
 import { serverItemRowToDisplayGear, type ServerItemRow } from '@/lib/api/serverItemAdapter';
+import { Rarity } from '@/types/game';
 import { GearItem, Weapon, Shield, ClassMod, Relic, Ordnance } from '@/types/items';
 import { ItemStatDeck } from '@/components/gear/itemStatDeck';
 import { GearIllustration } from '@/components/gearArt/GearIllustration';
 import { GearInspectSheet } from '@/components/gear/GearInspectSheet';
 import { LootMoment } from '@/components/pixelArt/LootMoment';
 import { getPixelSprite, pixelBackgroundForArea } from '@/lib/pixel/manifest';
+import { useStatSummaryAssemblyState } from '@/hooks/useCharacterStatSummary';
+import { buildRevealTradeSummary } from '@/lib/gear/revealTradeDelta';
+import {
+  buildRevealBreakpointChip,
+  buildRevealSynergyChips,
+  discoveryKey,
+  type RevealBreakpointChip,
+  type RevealSynergyChip,
+  type RevealSynergyContext,
+} from '@/lib/gear/revealSynergyChips';
+
+const FAST_OPEN_STORAGE_KEY = 'cybercache:cache-fast-open';
+const MULTI_OPEN_COUNT = 5;
+
+const RARITY_ORDER: Record<Rarity, number> = {
+  [Rarity.Common]: 0,
+  [Rarity.Uncommon]: 1,
+  [Rarity.Rare]: 2,
+  [Rarity.Epic]: 3,
+  [Rarity.Legendary]: 4,
+};
+
+function readFastOpenPref(): boolean {
+  try {
+    return localStorage.getItem(FAST_OPEN_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 // ─── helpers ──────────────────────────────────────────────────────────
 
@@ -46,21 +78,144 @@ function gearTypeLabel(item: GearItem): string {
   return 'Gear';
 }
 
+/**
+ * Resolve the target loadout slot for any equippable GearItem
+ * (Weapons, Shields, Ordnance, Class Mods, Relics), validated against
+ * the canonical `isItemCompatibleWithSlot` rule.
+ */
+function resolveEquipSlot(
+  item: GearItem,
+  slots: Record<LoadoutSlot, string | null>,
+): LoadoutSlot | null {
+  let candidate: LoadoutSlot | null = null;
+  if (isWeapon(item)) {
+    candidate = (['primary', 'secondary', 'heavy'] as LoadoutSlot[]).find((s) => !slots[s]) ?? 'primary';
+  } else if (isShield(item)) {
+    candidate = 'shield';
+  } else if (isOrdnance(item)) {
+    candidate = 'ordnance';
+  } else if (isClassMod(item)) {
+    candidate = 'classMod';
+  } else if (isRelic(item)) {
+    candidate = 'relic';
+  }
+  if (!candidate || !isItemCompatibleWithSlot(item, candidate)) return null;
+  return candidate;
+}
+
+const SYNERGY_ICON: Record<RevealSynergyChip['kind'], PxIconName> = {
+  collection: 'trophy',
+  standing: 'star5',
+  build_pairing: 'bolt',
+};
+
+const SYNERGY_TONE_CLASS: Record<RevealSynergyChip['tone'], string> = {
+  amber: 'border-amber/40 bg-amber/15 text-amber',
+  cyan: 'border-cyan-400/40 bg-cyan-500/15 text-cyan-300',
+  purple: 'border-purple-400/40 bg-purple-500/15 text-purple-300',
+};
+
+/**
+ * Inline Trade delta strip on the settled reveal card — delegates
+ * 100% of DPS/stat math to `buildRevealTradeSummary` (which runs
+ * canonical `buildSwapComparison`), memoized per card so the
+ * 1-second buff clock never triggers redundant recomputations.
+ */
+const RevealTradeDeltaStrip: React.FC<{ item: GearItem }> = ({ item }) => {
+  const state = useStatSummaryAssemblyState();
+  const [w0, w1, w2] = state.weapons;
+  const buffKey = (state.activeBuffs ?? []).map((buff) => buff.expiresAt).join(',');
+
+  const trade = useMemo(
+    () => buildRevealTradeSummary(state, item),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      item,
+      w0,
+      w1,
+      w2,
+      state.shield,
+      state.classMod,
+      state.relic,
+      state.ordnance,
+      state.player,
+      state.spent,
+      state.classModBoosts,
+      state.boss,
+      state.medKitBuffer,
+      buffKey,
+    ],
+  );
+
+  if (!trade) return null;
+
+  return (
+    <div
+      data-testid="reveal-trade-delta"
+      className="mb-3 rounded-lg border border-border/80 bg-bg/70 px-2.5 py-2"
+    >
+      <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-bold text-text-muted">
+        <span className="flex items-center gap-1 uppercase tracking-wide">
+          <PxIcon name="chevs" size={12} />
+          The Trade
+        </span>
+        <span className="truncate">
+          {trade.currentItem ? `vs ${trade.currentItem.name}` : 'Empty slot'}
+        </span>
+      </div>
+      {trade.headlineDeltas.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {trade.headlineDeltas.map((line, idx) => (
+            <span
+              key={`${line.label}-${idx}`}
+              className={`inline-flex items-baseline gap-1 rounded border px-1.5 py-0.5 text-[11px] font-black ${
+                line.tone === 'gain'
+                  ? 'border-green/35 bg-green/10 text-green'
+                  : 'border-red/35 bg-red/10 text-red'
+              }`}
+            >
+              <span className="text-text-muted font-bold">{line.label}</span>
+              <span className="text-text-primary">{line.hero}</span>
+              <span>{line.delta}</span>
+            </span>
+          ))}
+        </div>
+      ) : trade.fallbackNotes.length > 0 ? (
+        <div className="space-y-0.5">
+          {trade.fallbackNotes.map((note, idx) => (
+            <div
+              key={`${note.label}-${idx}`}
+              className={`text-[11px] font-bold ${
+                note.tone === 'gain' ? 'text-green' : note.tone === 'loss' ? 'text-red' : 'text-text-muted'
+              }`}
+            >
+              {note.label}: {note.text}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-[11px] font-bold text-text-muted">No build change</div>
+      )}
+    </div>
+  );
+};
+
 // ─── post-open item card ──────────────────────────────────────────────
 
 const GearItemCard: React.FC<{
   item: GearItem;
   action: 'none' | 'scrapped' | 'locked' | 'unlocked' | 'equipped';
-  /** Audit UX-01: equips the revealed weapon in place via the
-   *  shipped verified equip op (the button used to only navigate to
-   *  the gear tab while saying "Equip"). The Phase 1 "one gear home"
-   *  pin that kept equipping out of this surface was superseded by
-   *  the 2026-11-01 UX audit — same exception class as flow-fix F11's
-   *  loot-feed equip. */
+  canEquip: boolean;
+  synergyChips: RevealSynergyChip[];
+  /** PR-11: manufacturer breakpoint crossing chip (separate from the pinned synergy chips). */
+  breakpointChip: RevealBreakpointChip | null;
+  /** Audit UX-01 + PR-02: equips any compatible gear slot in place via
+   *  the shipped verified equip op with SwapUndoToast reversal. */
   onEquip: () => void;
+  onSendToMarket: () => void;
   onScrap: () => void;
   onLockToggle: () => void;
-}> = ({ item, action, onEquip, onScrap, onLockToggle }) => {
+}> = ({ item, action, canEquip, synergyChips, breakpointChip, onEquip, onSendToMarket, onScrap, onLockToggle }) => {
   const [confirmScrap, setConfirmScrap] = useState(false);
   const rarityDef = RARITIES[item.rarity];
   const itemIsWeapon = isWeapon(item);
@@ -73,6 +228,7 @@ const GearItemCard: React.FC<{
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95 }}
+      data-testid={`reveal-item-card-${item.id}`}
       className="relative rounded-xl p-4 bg-surface border border-border overflow-hidden"
       style={{ borderLeftColor: rarityDef.color, borderLeftWidth: 4 }}
     >
@@ -103,6 +259,37 @@ const GearItemCard: React.FC<{
         )}
       </div>
 
+      {synergyChips.length > 0 && (
+        <div data-testid="reveal-synergy-chips" className="mb-2.5 flex flex-wrap gap-1.5">
+          {synergyChips.map((chip) => (
+            <span
+              key={`${chip.kind}-${chip.label}`}
+              title={chip.detail}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${SYNERGY_TONE_CLASS[chip.tone]}`}
+            >
+              <PxIcon name={SYNERGY_ICON[chip.kind]} size={12} />
+              <span>{chip.label}</span>
+              <span className="opacity-80">· {chip.detail}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {breakpointChip && (
+        <div data-testid="reveal-breakpoint-chip" className="mb-2.5 flex flex-wrap gap-1.5">
+          <span
+            title={breakpointChip.detail}
+            className="inline-flex items-center gap-1 rounded-md border border-amber/40 bg-amber/15 px-2 py-0.5 text-[11px] font-bold text-amber"
+          >
+            <PxIcon name="rings" size={12} />
+            <span>{breakpointChip.label}</span>
+            <span className="opacity-80">· {breakpointChip.detail}</span>
+          </span>
+        </div>
+      )}
+
+      <RevealTradeDeltaStrip item={item} />
+
       {/* The FULL stat deck — the same shared rendering the
           inspect sheet uses (itemStatDeck), so the reveal can never
           disagree with inspect about an item's numbers: DPS, every
@@ -115,19 +302,31 @@ const GearItemCard: React.FC<{
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {itemIsWeapon && (
+        {canEquip && (
           <button
+            type="button"
             onClick={onEquip}
             disabled={action === 'equipped'}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber/20 text-amber text-[11px] font-bold active:scale-95 transition-transform disabled:opacity-60"
+            className="flex min-h-[44px] items-center gap-1 px-3 py-1.5 rounded-lg bg-amber/20 text-amber text-[11px] font-bold active:scale-95 transition-transform disabled:opacity-60"
           >
             <PxIcon name="crosshair" size={13} />
             {action === 'equipped' ? 'Equipped' : 'Equip'}
           </button>
         )}
         <button
+          type="button"
+          data-testid="reveal-send-to-market-btn"
+          onClick={onSendToMarket}
+          disabled={itemIsLocked || action === 'equipped'}
+          className="flex min-h-[44px] items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-raised border border-border text-text-primary text-[11px] font-bold active:scale-95 transition-transform disabled:opacity-40"
+        >
+          <PxIcon name="tag" size={13} />
+          Send to Market
+        </button>
+        <button
+          type="button"
           onClick={() => { setConfirmScrap(false); onLockToggle(); }}
-          className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-raised text-text-secondary text-[11px] font-bold active:scale-95 transition-transform disabled:opacity-30"
+          className="flex min-h-[44px] items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-raised text-text-secondary text-[11px] font-bold active:scale-95 transition-transform disabled:opacity-30"
         >
           {itemIsLocked ? <Lock size={12} /> : <Unlock size={12} />}
           {itemIsLocked ? 'Locked' : 'Lock'}
@@ -135,6 +334,7 @@ const GearItemCard: React.FC<{
         {confirmScrap && !itemIsLocked ? (
           <>
             <button
+              type="button"
               onClick={() => { setConfirmScrap(false); onScrap(); }}
               className="flex min-h-[44px] items-center gap-1 px-3 py-1.5 rounded-lg bg-red text-bg text-[11px] font-black active:scale-95 transition-transform"
             >
@@ -142,6 +342,7 @@ const GearItemCard: React.FC<{
               Confirm Salvage
             </button>
             <button
+              type="button"
               onClick={() => setConfirmScrap(false)}
               className="flex min-h-[44px] items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-raised text-text-secondary text-[11px] font-bold active:scale-95 transition-transform"
             >
@@ -150,6 +351,7 @@ const GearItemCard: React.FC<{
           </>
         ) : (
           <button
+            type="button"
             onClick={() => setConfirmScrap(true)}
             disabled={itemIsLocked}
             className="flex min-h-[44px] items-center gap-1 px-3 py-1.5 rounded-lg bg-red/10 text-red-light text-[11px] font-bold active:scale-95 transition-transform disabled:opacity-30"
@@ -163,9 +365,16 @@ const GearItemCard: React.FC<{
   );
 };
 
-export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = () => {
+export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = ({ onNavigate }) => {
   const player = usePlayerStore();
   const inventory = useInventoryStore();
+  const loadoutSlots = useLoadoutStore((s) => s.slots);
+  const standingView = useStandingStore((s) => s.view);
+
+  const [fastOpen, setFastOpen] = useState<boolean>(readFastOpenPref);
+  const [openingProgress, setOpeningProgress] = useState<{ current: number; total: number } | null>(null);
+  const [knownDiscoveryKeys, setKnownDiscoveryKeys] = useState<ReadonlySet<string> | null>(null);
+  const [preOpenDiscoveryKeys, setPreOpenDiscoveryKeys] = useState<ReadonlySet<string> | null>(null);
 
   const [opening, setOpening] = useState(false);
   const [adPending, setAdPending] = useState(false);
@@ -239,10 +448,33 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
     fetchCacheLane().then((state) => {
       if (!cancelled && state) setLane(state);
     });
+    void useStandingStore.getState().load();
+    fetchCollections()
+      .then((payload) => {
+        if (cancelled || !payload?.discoveries) return;
+        setKnownDiscoveryKeys(
+          new Set(payload.discoveries.map((d) => discoveryKey(d.family, d.entry_key))),
+        );
+      })
+      .catch(() => {
+        // Collections unreachable (guest/offline/test): collection chip stays absent.
+      });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const toggleFastOpen = () => {
+    setFastOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(FAST_OPEN_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage quota / private mode failures.
+      }
+      return next;
+    });
+  };
 
   /** Fold an open op's returned lane view (snake_case jsonb) into state. */
   const applyLaneFromResult = (result: VerifiedResult) => {
@@ -255,9 +487,24 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
     });
   };
 
+  const absorbDiscoveries = (items: GearItem[]) => {
+    setKnownDiscoveryKeys((prev) => {
+      if (!prev) return prev;
+      const next = new Set(prev);
+      for (const item of items) {
+        for (const entry of discoveryEntriesForItem(item, 'cache_forged')) {
+          next.add(discoveryKey(entry.family, entry.entry_key));
+        }
+      }
+      return next;
+    });
+  };
+
   const openWith = async (payment: 'ad' | 'key', adUnitId?: string) => {
     if (opening) return;
+    setPreOpenDiscoveryKeys(knownDiscoveryKeys);
     setOpening(true);
+    setOpeningProgress({ current: 1, total: 1 });
     setError(null);
     setItemActions({});
     setEquipUndo(null);
@@ -274,16 +521,67 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
         return;
       }
       setRevealed([item]);
+      absorbDiscoveries([item]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to open cache.');
       void refreshLane();
     } finally {
       setOpening(false);
+      setOpeningProgress(null);
+    }
+  };
+
+  /** Server-verified Open ×5: bounded sequential verifiedOps.makeItem calls.
+   *  Never client-rolled; preserves any items already granted if a later call fails. */
+  const openBatchWithKey = async (count: number) => {
+    if (opening || keys < count) return;
+    setPreOpenDiscoveryKeys(knownDiscoveryKeys);
+    setOpening(true);
+    setOpeningProgress({ current: 1, total: count });
+    setError(null);
+    setItemActions({});
+    setEquipUndo(null);
+    setMomentDone(false);
+    setMomentHeld(false);
+    setHoldReleased(false);
+    setInspectOpen(false);
+
+    const granted: GearItem[] = [];
+    try {
+      for (let i = 0; i < count; i += 1) {
+        setOpeningProgress({ current: i + 1, total: count });
+        const result = await verifiedOps.makeItem({ payment: 'key' });
+        applyLaneFromResult(result);
+        const item = serverItemRowToDisplayGear(result.item as ServerItemRow);
+        if (item) granted.push(item);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to finish opening all caches.');
+      void refreshLane();
+    } finally {
+      setOpening(false);
+      setOpeningProgress(null);
+    }
+
+    if (granted.length > 0) {
+      const hasHighRarity = granted.some(
+        (item) => item.rarity === Rarity.Epic || item.rarity === Rarity.Legendary,
+      );
+      setRevealed(granted);
+      absorbDiscoveries(granted);
+      // Fast Open on an all-Rare batch jumps directly to the 5-card settled summary deck;
+      // any Epic/Legendary pull keeps the full anticipation + beam beat first.
+      if (fastOpen && !hasHighRarity) {
+        setMomentDone(true);
+      }
     }
   };
 
   const handleOpenKey = () => {
     if (keys > 0) void openWith('key');
+  };
+  const handleOpenFive = () => {
+    if (keys >= MULTI_OPEN_COUNT) void openBatchWithKey(MULTI_OPEN_COUNT);
   };
   const handleOpenAd = async () => {
     if (opening || adPending) return;
@@ -326,6 +624,12 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
     setInspectOpen(false);
   };
 
+  const handleOpenAnother = () => {
+    if (opening || keys <= 0) return;
+    close();
+    void openWith('key');
+  };
+
   // Reveal actions surface failures in the screen's error banner
   // (flow-fix F13) — they used to await the verified ops bare, so a
   // rejection left the card exactly as it was with no explanation.
@@ -359,18 +663,15 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
     setRevealed((prev) => prev?.map((i) => (i.id === item.id ? { ...i, isLocked: nextLocked } : i)) ?? null);
   };
 
-  // Audit UX-01: the reveal card's Equip button equips for real.
-  // Slot resolution mirrors the shipped call sites (roaming feed F11,
-  // gear home): first empty weapon slot, else primary — then the
-  // strict compatibility rule (loadoutSlotCompat) gets the final say
-  // before the verified op runs. On success the SwapUndoToast offers
-  // the same one-tap reversal as the loadout panel: re-equip the
-  // displaced item, or clear the slot when it was empty.
+  // Audit UX-01 + PR-02: the reveal card's Equip button equips any
+  // compatible gear slot (Weapons, Shields, Ordnance, Class Mods,
+  // Relics) for real via verifiedOps.equipItem, with SwapUndoToast
+  // offering one-tap reversal for every slot.
   const handleEquip = async (item: GearItem) => {
     const slots = useLoadoutStore.getState().slots;
-    const slot = (['primary', 'secondary', 'heavy'] as LoadoutSlot[]).find((s) => !slots[s]) ?? 'primary';
-    if (!isItemCompatibleWithSlot(item, slot)) {
-      setError(`"${item.name}" doesn't fit the ${slot} slot — open Gear to place it manually.`);
+    const slot = resolveEquipSlot(item, slots);
+    if (!slot) {
+      setError(`"${item.name}" has no compatible equip slot — open Gear to place it manually.`);
       return;
     }
     const previousId = slots[slot] ?? null;
@@ -382,6 +683,13 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to equip that item.');
     }
+  };
+
+  const handleSendToMarket = (item: GearItem) => {
+    useMarketStore.getState().requestSellSegment('sell');
+    useMarketStore.getState().requestSellItem(item.id);
+    close();
+    onNavigate?.('market:sell');
   };
 
   const handleEquipUndo = async () => {
@@ -422,6 +730,25 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
   // (PR #483) applies here too.
   const cachePropSprite = getPixelSprite('prop-cache-crate');
   const canOpenAnother = !opening && keys > 0;
+  const equippedItems = useMemo(() => {
+    const ids = Object.values(loadoutSlots).filter((id): id is string => !!id);
+    if (ids.length === 0) return [];
+    const idSet = new Set(ids);
+    return inventory.items.filter((i) => idSet.has(i.id));
+  }, [loadoutSlots, inventory.items]);
+  const synergyCtx = useMemo<RevealSynergyContext>(
+    () => ({
+      knownDiscoveryKeys: preOpenDiscoveryKeys,
+      standingView,
+      equippedItems,
+    }),
+    [preOpenDiscoveryKeys, standingView, equippedItems],
+  );
+  const inspectedRevealItem = useMemo(() => {
+    if (!revealed || revealed.length === 0) return null;
+    if (revealed.length === 1) return revealed[0];
+    return [...revealed].sort((a, b) => RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity])[0];
+  }, [revealed]);
 
   return (
     <div className="p-4 space-y-4 pb-20">
@@ -452,20 +779,52 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
         </div>
         <div className="space-y-2">
             <button
+              type="button"
               onClick={handleOpenKey}
               disabled={keys <= 0 || opening}
-              className="w-full py-3 rounded-xl bg-amber text-bg font-black text-sm uppercase tracking-wider disabled:opacity-40 active:scale-95 transition-transform"
+              className="w-full min-h-[44px] py-3 rounded-xl bg-amber text-bg font-black text-sm uppercase tracking-wider disabled:opacity-40 active:scale-95 transition-transform"
             >
               {opening ? 'Decrypting...' : `OPEN WITH KEY (${keys})`}
             </button>
+            {keys >= MULTI_OPEN_COUNT && (
+              <button
+                type="button"
+                data-testid="cache-open-x5-btn"
+                onClick={handleOpenFive}
+                disabled={opening}
+                className="flex w-full min-h-[44px] items-center justify-center gap-2 py-3 rounded-xl bg-amber/20 border border-amber text-amber font-black text-sm uppercase tracking-wider disabled:opacity-40 active:scale-95 transition-transform"
+              >
+                <PxIcon name="crate" size={14} />
+                {opening && openingProgress && openingProgress.total > 1
+                  ? `Decrypting ${openingProgress.current}/${openingProgress.total}...`
+                  : `OPEN ×${MULTI_OPEN_COUNT}`}
+              </button>
+            )}
             <button
+              type="button"
               onClick={handleOpenAd}
               disabled={opening || adPending || !adsReady}
-              className="flex w-full items-center justify-center gap-2 py-3 rounded-xl bg-amber/20 border border-amber text-amber font-black text-sm uppercase tracking-wider disabled:opacity-40 active:scale-95 transition-transform"
+              className="flex w-full min-h-[44px] items-center justify-center gap-2 py-3 rounded-xl bg-amber/20 border border-amber text-amber font-black text-sm uppercase tracking-wider disabled:opacity-40 active:scale-95 transition-transform"
             >
               <Play size={14} />
               {adPending ? 'Showing ad…' : 'Watch Ad to Open'}
             </button>
+            <div className="flex items-center justify-center pt-1">
+              <button
+                type="button"
+                data-testid="cache-fast-open-toggle"
+                aria-pressed={fastOpen}
+                onClick={toggleFastOpen}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-[11px] font-bold transition-colors active:scale-95 ${
+                  fastOpen
+                    ? 'border-amber/60 bg-amber/15 text-amber'
+                    : 'border-border bg-surface text-text-secondary'
+                }`}
+              >
+                <PxIcon name="bolt" size={13} />
+                {fastOpen ? 'Fast Open: On' : 'Fast Open: Off'}
+              </button>
+            </div>
             {!adsReady && (
               <div className="text-[10px] text-text-muted">
                 Rewarded ads are available in Android app builds.
@@ -496,7 +855,8 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, pointerEvents: 'none' }}
+            transition={{ duration: reducedMotion ? 0 : 0.15 }}
             className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
           >
             <motion.div
@@ -520,7 +880,9 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
             <div
               className={`absolute bottom-20 text-amber font-bold text-sm ${reducedMotion ? '' : 'animate-pulse'}`}
             >
-              DECRYPTING CACHE...
+              {openingProgress && openingProgress.total > 1
+                ? `DECRYPTING CACHE ${openingProgress.current}/${openingProgress.total}...`
+                : 'DECRYPTING CACHE...'}
             </div>
           </motion.div>
         )}
@@ -529,9 +891,11 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
       <AnimatePresence>
         {revealed && (
           <motion.div
+            key={revealed.map((item) => item.id).join('|')}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, pointerEvents: 'none' }}
+            transition={{ duration: reducedMotion ? 0 : 0.15 }}
             data-testid="cache-reveal-overlay"
             className="fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-black/90"
           >
@@ -571,27 +935,29 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
                 and closed back into it), Open Another, and Collect.
                 On short stages the moment's ground line lowers
                 (revealGroundYPct) so beam, item, deck, and buttons
-                all fit. Only the post-Collect deck region scrolls,
-                exactly as it did when the whole overlay scrolled. */}
+                all fit. Only the post-Collect deck body scrolls,
+                while its Open Another / Collect footer stays pinned
+                in frame so item-stat-deck can never cover actions
+                (issue #572). */}
             <div
               ref={stageRef}
               data-testid="cache-reveal-stage"
-              className={`relative w-full overflow-hidden ${reducedMotion ? '' : 'transition-[height] duration-500 ease-out'} ${momentDone ? 'h-[120px] shrink-0' : 'min-h-0 flex-1'}`}
+              className={`relative isolate w-full overflow-hidden ${reducedMotion ? '' : 'transition-[height] duration-500 ease-out'} ${momentDone ? 'h-[120px] shrink-0' : 'min-h-0 flex-1'}`}
             >
               {/* P3 loot moment over the pixel zone backdrop — the
                   cache's actual drop, celebrated before the cards. */}
               {zoneBg && (
-                <img src={zoneBg.url} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover opacity-55" style={{ imageRendering: 'pixelated' }} />
+                <img src={zoneBg.url} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55" style={{ imageRendering: 'pixelated' }} />
               )}
               {/* Header law (DESIGN.md §8): the header text is an
                   unmodified top layer above every FX canvas; it sits
                   on a soft dark underlay, and the beam's luminance is
                   notched behind this band (headerBandPx below), so
                   CACHE DECRYPTED reads clean at every reveal frame. */}
-              <div className="absolute left-0 right-0 top-8 z-50 text-center">
+              <div className="pointer-events-none absolute left-0 right-0 top-8 z-50 text-center">
                 <div
                   aria-hidden
-                  className="absolute left-1/2 top-1/2 -z-10 h-[76px] w-[min(560px,94vw)] -translate-x-1/2 -translate-y-1/2 rounded-[50%]"
+                  className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[76px] w-[min(560px,94vw)] -translate-x-1/2 -translate-y-1/2 rounded-[50%]"
                   style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.34) 48%, rgba(0,0,0,0) 74%)' }}
                 />
                 <div className="relative text-xl font-black text-amber">CACHE DECRYPTED</div>
@@ -601,50 +967,51 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
                   finishes, and AnimatePresence would otherwise
                   reuse the subtree — the moment must start a fresh
                   playback state machine for every open. */}
-              <LootMoment
-                key={revealed.map((item) => item.id).join('|')}
-                items={revealed}
-                surface="stage"
-                reduced={reducedMotion}
-                anchorXPct={50}
-                groundYPct={revealGroundYPct}
-                propCache
-                headerBandPx={{ top: 24, bottom: 72 }}
-                onDone={() => setMomentDone(true)}
-                holdSettled={!holdReleased}
-                onSettled={() => setMomentHeld(true)}
-                testId="cache-loot-moment"
-              />
+              {!(revealed.length > 1 && momentDone) && (
+                <LootMoment
+                  key={revealed.map((item) => item.id).join('|')}
+                  items={revealed}
+                  surface="stage"
+                  reduced={reducedMotion}
+                  fastOpen={fastOpen}
+                  anchorXPct={50}
+                  groundYPct={revealGroundYPct}
+                  propCache
+                  headerBandPx={{ top: 24, bottom: 72 }}
+                  onDone={() => setMomentDone(true)}
+                  holdSettled={!holdReleased}
+                  onSettled={() => setMomentHeld(true)}
+                  testId="cache-loot-moment"
+                />
+              )}
             </div>
             {!momentDone && (
               <div
                 data-testid="cache-reveal-actions-slot"
-                className="relative z-10 flex h-[64px] shrink-0 items-center justify-center px-4"
+                className="relative z-20 flex h-[64px] shrink-0 items-center justify-center px-4"
               >
                 {momentHeld && (
                   <div data-testid="cache-reveal-hold-actions" className="flex items-center justify-center gap-2">
                     <button
+                      type="button"
                       onClick={() => setInspectOpen(true)}
-                      className="px-4 py-3 rounded-xl bg-surface-raised border border-border text-text-primary font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
+                      className="min-h-[44px] px-4 py-3 rounded-xl bg-surface-raised border border-border text-text-primary font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
                     >
                       Details
                     </button>
                     {canOpenAnother && (
                       <button
-                        onClick={() => {
-                          setRevealed(null);
-                          setItemActions({});
-                          setEquipUndo(null);
-                          handleOpenKey();
-                        }}
-                        className="px-4 py-3 rounded-xl bg-amber/20 border border-amber text-amber font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
+                        type="button"
+                        onClick={handleOpenAnother}
+                        className="min-h-[44px] px-4 py-3 rounded-xl bg-amber/20 border border-amber text-amber font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
                       >
                         Open Another
                       </button>
                     )}
                     <button
+                      type="button"
                       onClick={() => setHoldReleased(true)}
-                      className="px-5 py-3 rounded-xl bg-amber text-bg font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
+                      className="min-h-[44px] px-5 py-3 rounded-xl bg-amber text-bg font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
                     >
                       Collect
                     </button>
@@ -653,47 +1020,75 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
               </div>
             )}
             {momentDone && (
-              <div className="relative z-10 min-h-0 w-full flex-1 overflow-y-auto">
-              <div data-testid="cache-reveal-deck" className="mx-auto w-full max-w-[480px] px-4 pb-10 pt-2">
-                <div className="space-y-3">
-                  {visibleItems.map((item, i) => (
-                    <GearItemCard
-                      key={item.id}
-                      item={item}
-                      action={itemActions[item.id] ?? 'none'}
-                      onEquip={() => void handleEquip(item)}
-                      onScrap={() => handleScrap(item, i)}
-                      onLockToggle={() => handleLockToggle(item, i)}
-                    />
-                  ))}
-                  {visibleItems.length === 0 && (
-                    <div className="text-text-muted text-sm text-center py-8">
-                      All items collected.
+              <div
+                data-testid="cache-reveal-deck"
+                className="relative z-20 flex min-h-0 w-full flex-1 flex-col"
+              >
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  <div className="mx-auto w-full max-w-[480px] px-4 pb-4 pt-2">
+                    {revealed.length > 1 && (
+                      <div
+                        data-testid="cache-reveal-batch-summary"
+                        className="mb-3 flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-xs font-bold text-text-secondary"
+                      >
+                        <span>{revealed.length} Caches Opened</span>
+                        <span className="text-[11px] text-text-muted">
+                          {[Rarity.Legendary, Rarity.Epic, Rarity.Rare]
+                            .map((r) => {
+                              const count = revealed.filter((i) => i.rarity === r).length;
+                              return count > 0 ? `${count} ${r}` : null;
+                            })
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </div>
+                    )}
+                    <div className="space-y-3">
+                      {visibleItems.map((item, i) => (
+                        <GearItemCard
+                          key={item.id}
+                          item={item}
+                          action={itemActions[item.id] ?? 'none'}
+                          canEquip={resolveEquipSlot(item, loadoutSlots) !== null}
+                          synergyChips={buildRevealSynergyChips(item, synergyCtx)}
+                          breakpointChip={buildRevealBreakpointChip(item, synergyCtx.equippedItems)}
+                          onEquip={() => void handleEquip(item)}
+                          onSendToMarket={() => handleSendToMarket(item)}
+                          onScrap={() => handleScrap(item, i)}
+                          onLockToggle={() => handleLockToggle(item, i)}
+                        />
+                      ))}
+                      {visibleItems.length === 0 && (
+                        <div className="text-text-muted text-sm text-center py-8">
+                          All items collected.
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
-                <div className="flex items-center justify-center gap-3 mt-4">
-                  {canOpenAnother && (
+                <div
+                  data-testid="cache-reveal-deck-actions"
+                  className="relative z-20 shrink-0 border-t border-border/60 bg-bg/95 px-4 py-3"
+                >
+                  <div className="mx-auto flex w-full max-w-[480px] items-center justify-center gap-3">
+                    {canOpenAnother && (
+                      <button
+                        type="button"
+                        onClick={handleOpenAnother}
+                        className="min-h-[44px] px-5 py-2 rounded-xl bg-amber/20 border border-amber text-amber font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
+                      >
+                        Open Another
+                      </button>
+                    )}
                     <button
-                      onClick={() => {
-                        setRevealed(null);
-                        setItemActions({});
-                        setEquipUndo(null);
-                        handleOpenKey();
-                      }}
-                      className="px-5 py-2 rounded-xl bg-amber/20 border border-amber text-amber font-bold text-sm active:scale-95 transition-transform"
+                      type="button"
+                      onClick={close}
+                      className="min-h-[44px] px-6 py-2 rounded-xl bg-amber text-bg font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
                     >
-                      Open Another
+                      Collect
                     </button>
-                  )}
-                  <button
-                    onClick={close}
-                    className="px-6 py-2 rounded-xl bg-amber text-bg font-bold text-sm active:scale-95 transition-transform"
-                  >
-                    Collect
-                  </button>
+                  </div>
                 </div>
-              </div>
               </div>
             )}
           </motion.div>
@@ -706,7 +1101,7 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
           the moment underneath is never unmounted or released, so
           closing the sheet returns to the reveal exactly as it was. */}
       <GearInspectSheet
-        item={revealed?.[0] ?? null}
+        item={inspectedRevealItem}
         open={inspectOpen && !!revealed}
         onClose={() => setInspectOpen(false)}
         contextLabel="Cache Reveal"

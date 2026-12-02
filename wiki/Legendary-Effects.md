@@ -97,6 +97,36 @@ trade raw elemental damage for a drawback — Glass Sun's "+50% Fire
 damage, but -30% Shield effectiveness" is the honest shape of the tier:
 power with a price.
 
+## Overclock Combos
+
+A legendary effect on its own is a weapon's identity. **Overclocked**
+by the right skill node, it becomes a build's. Ten named combos each
+pair one effect with one skill node: equip a weapon carrying the
+effect, hold the node at its full points, and the combo pays its
+bonus on top of everything else. The node is read at **effective
+points** — points your class mod boosts count, so a mod that tops up
+the node completes the combo exactly like spending the point would.
+
+| Combo | Effect × Node | Pays |
+| --- | --- | --- |
+| Full Ledger | The Accountant × Weakspot Analysis | +6% crit chance, +25% crit damage |
+| Glass Cannon Doctrine | Glass Sun × Unstable Power | +10% weapon damage, −10% survival |
+| Ricochet Revival | Ricochet Gospel × Speedloader | +8% attack speed |
+| Thunder Audit | Thunder Receipt × Elemental Overclock | +8% status chance, +20% status damage |
+| Debt Spiral | Debt Collector × King of Scrap | +6% weapon damage, +5% status chance |
+| Salvage Doctrine | Salvage Rights × Lucky Find | +5% crit chance, +4% weapon damage |
+| Warranty Fraud | Insurance Fraud × Master Artificer | +12% survival |
+| Second Shift | Second Opinion × Sutter's Hands | +6% attack speed, +8% survival |
+| Molten Mandate | Molten Core × Scorched Earth | +30% status damage |
+| Cluster Doctrine | Chain Lightning × Cluster Bombs | +7% status chance, +5% weapon damage |
+
+Combos you have completed print on your Hunter profile under Build
+Identity, and on your public profile's Trophy Shelf — they are the
+part of a build another hunter can read at a glance. The Build
+Synergies sheet on the Gear page lists all ten with their state, and
+The Trade calls out a swap that completes or drops one before you
+commit to it.
+
 ## Hunting an effect
 
 - Effects are tied to boss tiers, so farm the tier that unlocks the one
