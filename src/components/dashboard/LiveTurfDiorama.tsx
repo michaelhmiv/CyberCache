@@ -121,6 +121,12 @@ interface LiveTurfDioramaProps {
    *  the panel's published endless fight/presence only when its
    *  run id matches this one, the #431 bossId guard's analogue. */
   endlessRunId?: string | null;
+  /** PR-09: the boss_fight activity record's targetId while a
+   *  world boss attempt is staged — the chassis id. The stage
+   *  renders the panel's published world boss fight only when
+   *  the presentation's chassisId matches this one, the same
+   *  guard family as the bossId / runId checks. */
+  worldBossTargetId?: string | null;
   statSummary?: CharacterStatSummary;
   /** Owner ruling 2026-11-02: the running action's control
    *  floats ON the stage as a chip in the plates' language —
@@ -1945,7 +1951,7 @@ const RoamHunterHpPlate: React.FC<{ groundY: number }> = ({ groundY }) => {
  *  stage has no crossfade grammar to match. */
 const CRAFT_ZOOM_CAMERA = { scale: 1.75, origin: '55% 68%' };
 
-export const LiveTurfDiorama: React.FC<LiveTurfDioramaProps> = ({ area, weapon, bossName, boss, playerLevel: _playerLevel, equippedCount, activityKind = 'idle_standby', bossPhase, endlessRunId, stageControls }) => {
+export const LiveTurfDiorama: React.FC<LiveTurfDioramaProps> = ({ area, weapon, bossName, boss, playerLevel: _playerLevel, equippedCount, activityKind = 'idle_standby', bossPhase, endlessRunId, worldBossTargetId, stageControls }) => {
   const stageRef = useRef<HTMLElement | null>(null);
   const stageVisible = useStageVisible(stageRef);
   const reduced = !!useReducedMotion();
@@ -1981,6 +1987,15 @@ export const LiveTurfDiorama: React.FC<LiveTurfDioramaProps> = ({ area, weapon, 
   // and the screen passes it — see ActionScreenContextual.)
   const fightPresentation = useBossStore((state) => state.fightPresentation);
   const showFightStage = mode === 'bossFight' && !!fightPresentation && !!boss && fightPresentation.bossId === boss.id;
+  // PR-09 — the world boss fight's animated home (the same
+  // One-Stage Law pattern): the World Boss panel publishes its
+  // walk here; the stage renders it only while the staged boss
+  // activity's target IS the presentation's chassis. The chassis
+  // has no shipped painting yet, so BossFightStage's own sprite
+  // fallback carries the plate (the reserved art keys land with
+  // the follow-up art commission).
+  const worldBossPresentation = useBossStore((state) => state.worldBossPresentation);
+  const showWorldBossFightStage = mode === 'bossFight' && !!worldBossPresentation && !!worldBossTargetId && worldBossPresentation.chassisId === worldBossTargetId;
   // Motion Reboot M3 — endless comes home (the #431 pattern): the
   // Endless panel publishes its fight walk and the run's presence
   // to the same store. The fight renders here only while the run
@@ -2057,6 +2072,24 @@ export const LiveTurfDiorama: React.FC<LiveTurfDioramaProps> = ({ area, weapon, 
             weapon={fightPresentation.weapon}
             reduced={reduced}
             signatureFire={fightPresentation.signatureFire ?? null}
+          />
+        </div>
+      ) : showWorldBossFightStage && worldBossPresentation ? (
+        /* The world boss fight's animated home (One-Stage Law):
+           the decided attempt plays HERE, on the main stage — the
+           World Boss panel below keeps prep and the result, and
+           mounts no fight stage of its own. The timeline's pool
+           is the tier's shared pool, so the stage's HP walk is
+           the community's pool draining, not a private boss bar. */
+        <div className="absolute inset-0" data-testid="diorama-world-boss-fight">
+          <BossFightStage
+            embedded
+            timeline={worldBossPresentation.timeline}
+            phases={worldBossPresentation.phases}
+            bossId={worldBossPresentation.chassisId}
+            weapon={worldBossPresentation.weapon}
+            reduced={reduced}
+            signatureFire={worldBossPresentation.signatureFire ?? null}
           />
         </div>
       ) : showEndlessFightStage && endlessPresentation ? (

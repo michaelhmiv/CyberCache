@@ -58,13 +58,36 @@ type FirebaseAnalyticsModule = typeof import('firebase/analytics');
 /** Documented screen names (DESIGN.md §2 four tabs + §9 doors). */
 export type ScreenName =
   | 'Home' | 'Gear' | 'Market' | 'Hunter'
-  | 'Workshop' | 'Boss' | 'Endless' | 'Garage' | 'Standings' | 'Cache'
+  | 'Workshop' | 'Boss' | 'World Boss' | 'Endless' | 'Garage' | 'Standings' | 'Cache'
   | 'Dispatch' | 'Collections' | 'Settings' | 'Help' | 'Activity Log';
 
 export type SignInMethod = 'google' | 'email' | 'apple';
 export type AccountTypeProperty = 'guest' | 'linked';
 export type CacheOpenSource = 'free' | 'ad' | 'key';
 export type BossAttemptResult = 'victory' | 'defeat';
+export type OnboardingStep = 'bundle_opened' | 'handle_set' | 'hunter_picked';
+export type SessionCacheOrdinal = 1 | 2;
+export type EndlessOutcome = 'bank' | 'death' | 'cap' | 'abandoned';
+export type RewardedAdStage = 'requested' | 'completed' | 'failed';
+export type RewardedAdSurface = 'cache' | 'bench_time';
+export type ReminderOptInProperty = 'on' | 'off';
+
+export interface BootInteractiveParams {
+  duration_ms: number;
+  loaf_count: number;
+}
+
+export interface ReturnSummaryViewedParams {
+  away_minutes: number;
+  had_hold: boolean;
+  cap_hit: boolean;
+}
+
+export interface WorldBossAttemptParams {
+  boss_id: string;
+  tier: number;
+  damage_band: string;
+}
 
 export interface FirebaseWebConfig {
   apiKey: string;
@@ -102,6 +125,11 @@ interface AnalyticsState {
   seenActiveCraftJobs: Set<string>;
   reportedCraftJobs: Set<string>;
   reportedEndlessRuns: Set<string>;
+  bootInteractiveReported: boolean;
+  reportedOnboardingSteps: Set<OnboardingStep>;
+  sessionCacheOpens: number;
+  reportedSessionCacheOrdinals: Set<SessionCacheOrdinal>;
+  reportedReturnSummaries: Set<string>;
 }
 
 const freshState = (): AnalyticsState => ({
@@ -117,6 +145,11 @@ const freshState = (): AnalyticsState => ({
   seenActiveCraftJobs: new Set(),
   reportedCraftJobs: new Set(),
   reportedEndlessRuns: new Set(),
+  bootInteractiveReported: false,
+  reportedOnboardingSteps: new Set(),
+  sessionCacheOpens: 0,
+  reportedSessionCacheOrdinals: new Set(),
+  reportedReturnSummaries: new Set(),
 });
 
 let state = freshState();
@@ -293,6 +326,11 @@ export function setAccountTypeProperty(accountType: AccountTypeProperty): void {
   applyUserProperties({ account_type: accountType });
 }
 
+/** reminder_opt_in property: tracks local timer reminder opt-in state ('on' | 'off'). */
+export function setReminderOptInProperty(value: ReminderOptInProperty): void {
+  applyUserProperties({ reminder_opt_in: value });
+}
+
 /**
  * Feed the player store's level here (App subscribes once). The
  * first observation is the session baseline — a restored level-40
@@ -369,8 +407,50 @@ export function trackMarketList(kind: string): void {
   send('market_list', { kind });
 }
 
+/** boot_interactive fires once per session after shell hydration settles. */
+export function trackBootInteractive(params: BootInteractiveParams): void {
+  if (state.bootInteractiveReported) return;
+  if (!Number.isFinite(params.duration_ms) || params.duration_ms < 0) return;
+  if (!Number.isFinite(params.loaf_count) || params.loaf_count < 0) return;
+  state.bootInteractiveReported = true;
+  send('boot_interactive', {
+    duration_ms: Math.round(params.duration_ms),
+    loaf_count: Math.round(params.loaf_count),
+  });
+}
+
+/** onboarding_step fires at most once per step per session. */
+export function trackOnboardingStep(step: OnboardingStep): void {
+  if (state.reportedOnboardingSteps.has(step)) return;
+  state.reportedOnboardingSteps.add(step);
+  send('onboarding_step', { step });
+}
+
+/** session_cache_ordinal marks the 1st and 2nd cache open of a session (fire-once each). */
+export function trackSessionCacheOrdinal(ordinal: SessionCacheOrdinal): void {
+  if (state.reportedSessionCacheOrdinals.has(ordinal)) return;
+  state.reportedSessionCacheOrdinals.add(ordinal);
+  send('session_cache_ordinal', { ordinal });
+}
+
 export function trackCacheOpen(source: CacheOpenSource): void {
   send('cache_open', { source });
+  state.sessionCacheOpens += 1;
+  if (state.sessionCacheOpens === 1 || state.sessionCacheOpens === 2) {
+    trackSessionCacheOrdinal(state.sessionCacheOpens);
+  }
+}
+
+/** return_summary_viewed fires when the offline Return Sheet is shown (deduped by settlement key). */
+export function trackReturnSummaryViewed(params: ReturnSummaryViewedParams, dedupeKey?: string): void {
+  if (dedupeKey && state.reportedReturnSummaries.has(dedupeKey)) return;
+  if (!Number.isFinite(params.away_minutes) || params.away_minutes < 0) return;
+  if (dedupeKey) state.reportedReturnSummaries.add(dedupeKey);
+  send('return_summary_viewed', {
+    away_minutes: Math.round(params.away_minutes),
+    had_hold: Boolean(params.had_hold),
+    cap_hit: Boolean(params.cap_hit),
+  });
 }
 
 export function trackSalvage(count: number): void {
@@ -386,11 +466,27 @@ export function trackEquip(slot: string): void {
  * a run abandoned by starting another), keyed by run id so the
  * several settlement paths can never double-count one run.
  */
-export function trackEndlessRunEnd(runId: string, depth: number): void {
+export function trackEndlessRunEnd(runId: string, depth: number, outcome?: EndlessOutcome): void {
   if (!runId || state.reportedEndlessRuns.has(runId)) return;
   if (!Number.isFinite(depth) || depth < 0) return;
   state.reportedEndlessRuns.add(runId);
-  send('endless_run', { depth });
+  send('endless_run', outcome ? { depth, outcome } : { depth });
+}
+
+/** rewarded_ad tracks rewarded ad funnel stages across cache and bench_time surfaces. */
+export function trackRewardedAd(stage: RewardedAdStage, surface: RewardedAdSurface): void {
+  send('rewarded_ad', { stage, surface });
+}
+
+/** world_boss_attempt records a settled weekly world boss attempt (no PII). */
+export function trackWorldBossAttempt(params: WorldBossAttemptParams): void {
+  if (!params.boss_id || !params.damage_band) return;
+  if (!Number.isFinite(params.tier) || params.tier < 1) return;
+  send('world_boss_attempt', {
+    boss_id: params.boss_id,
+    tier: Math.round(params.tier),
+    damage_band: params.damage_band,
+  });
 }
 
 /** The workshop half of the taxonomy: the slice's server-view shape, structurally. */

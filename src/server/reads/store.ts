@@ -564,12 +564,52 @@ export interface LeaderboardEntryData {
   trend: number;
 }
 
+/** One hunter directly above the caller on a board (PR-12 Your
+ *  Bracket): rank, public identity, their score, and the exact
+ *  numeric gap the caller has to close. */
+export interface RivalAheadData {
+  rank: number;
+  player_id: string;
+  display_name: string;
+  score: number;
+  gap: number;
+}
+
 export interface MyLeaderboardRankData {
   rank: number;
   value: number;
   previous_value: number | null;
   trend: number;
   total_players: number;
+  /** The 2 hunters directly above the caller on this board
+   *  (empty at rank 1; fewer when the caller is rank 2). */
+  rivals_ahead: RivalAheadData[];
+}
+
+/**
+ * The Your Bracket slice of a folded board: the two entries
+ * directly above `playerId`, with exact gaps. Shared by both read
+ * stores — the in-memory store slices its folded board, the Pg
+ * store slices the cc_get_leaderboard page that ends at the
+ * caller. Tied scores yield gap 0 (the rival is ahead on board
+ * order only). Display names resolve display_name ?? username ??
+ * 'Vault Runner' (the mastery-board pattern).
+ */
+export function rivalsAheadOf(
+  board: readonly LeaderboardEntryData[],
+  playerId: string,
+  displayNames: ReadonlyMap<string, string | null>,
+): RivalAheadData[] {
+  const idx = board.findIndex((e) => e.player_id === playerId);
+  if (idx <= 0) return [];
+  const mine = board[idx];
+  return board.slice(Math.max(0, idx - 2), idx).map((e) => ({
+    rank: e.rank,
+    player_id: e.player_id,
+    display_name: displayNames.get(e.player_id) ?? e.username ?? 'Vault Runner',
+    score: e.value,
+    gap: e.value - mine.value,
+  }));
 }
 
 /**
@@ -761,6 +801,9 @@ export function browseRowFor(listing: RawListingFields, item: RawItemFields | nu
   let category: MarketCategory;
   let displayName: string;
   let weaponType: string | null = null;
+  // Gear manufacturer (PR-12): read from the item payload — the one
+  // place it is stamped; null for every non-gear kind.
+  let manufacturer: string | null = null;
   let element: string | null = null;
   let rarity: string | null = null;
   let itemLevel: number | null = null;
@@ -816,6 +859,7 @@ export function browseRowFor(listing: RawListingFields, item: RawItemFields | nu
   } else {
     category = (listing.category as MarketCategory | null) ?? gearCategoryFromPayload(payload, item?.kind);
     weaponType = listing.weapon_type ?? (typeof payload.weaponType === 'string' ? payload.weaponType : null);
+    manufacturer = typeof payload.manufacturer === 'string' ? payload.manufacturer : null;
     element = listing.element ?? (typeof payload.element === 'string' ? payload.element : null);
     rarity = listing.rarity ?? item?.rarity ?? (typeof payload.rarity === 'string' ? payload.rarity : null);
     itemLevel = listing.item_level ?? item?.item_level ?? (typeof payload.level === 'number' ? payload.level : null);
@@ -836,6 +880,7 @@ export function browseRowFor(listing: RawListingFields, item: RawItemFields | nu
     category,
     displayName,
     weaponType,
+    manufacturer,
     element,
     rarity,
     itemLevel,
@@ -1918,9 +1963,11 @@ export class InMemoryReadStore implements ReadStore {
     const board = await this.getLeaderboard(metric, period, 100000);
     const mine = board.find((e) => e.player_id === playerId);
     if (!mine) return null;
+    const displayNames = new Map(this.seed.profiles.map((p) => [p.id, p.display_name ?? p.username]));
     return {
       rank: mine.rank, value: mine.value, previous_value: mine.previous_value,
       trend: mine.trend, total_players: board.length,
+      rivals_ahead: rivalsAheadOf(board, playerId, displayNames),
     };
   }
 
@@ -2798,9 +2845,30 @@ export class PgReadStore implements ReadStore {
     );
     if (!rows.length) return null;
     const r = rows[0];
+    const rank = num(r.rank);
+    // Your Bracket (PR-12): the board page that ends at the caller,
+    // sliced by the shared helper — the same fold the in-memory
+    // store runs, over the RPC's own ordering.
+    let rivals: RivalAheadData[] = [];
+    if (rank > 1) {
+      const board = await this.getLeaderboard(metric, period, rank);
+      const rivalIds = board.filter((e) => e.player_id !== playerId).slice(-2).map((e) => e.player_id);
+      const displayNames = new Map<string, string | null>();
+      if (rivalIds.length) {
+        const { rows: profileRows } = await this.db.query(
+          'select id, display_name, username from public.profiles where id = any($1)',
+          [rivalIds],
+        );
+        for (const p of profileRows) {
+          displayNames.set(p.id as string, (p.display_name as string | null) ?? (p.username as string | null));
+        }
+      }
+      rivals = rivalsAheadOf(board, playerId, displayNames);
+    }
     return {
-      rank: num(r.rank), value: num(r.value), previous_value: numOrNull(r.previous_value),
+      rank, value: num(r.value), previous_value: numOrNull(r.previous_value),
       trend: num(r.trend), total_players: num(r.total_players),
+      rivals_ahead: rivals,
     };
   }
 
@@ -2889,7 +2957,8 @@ export class PgReadStore implements ReadStore {
   async getActiveMarketListings(query: MarketListingQuery = {}): Promise<{ listings: MarketListingData[]; total: number }> {
     // SQL twin of applyListingQuery (src/lib/market/listingQuery.ts)
     // over the columns migration 0019 stamps at creation — a browse
-    // never opens an item payload to filter.
+    // never opens an item payload to filter, except manufacturer
+    // (PR-12), which lives only in the payload.
     const where: string[] = [`ml.status = 'active'`];
     // Pure player market (owner ruling, 2026-11-04, superseding the
     // 2026-11-03 Common-stock compromise): NPC listings NEVER browse
@@ -2914,6 +2983,9 @@ export class PgReadStore implements ReadStore {
     if (query.search) push((i) => `position(lower($${i}) in lower(coalesce(ml.display_name, ''))) > 0`, query.search);
     if (query.category) push((i) => `ml.category = $${i}`, query.category);
     if (query.weaponType) push((i) => `ml.weapon_type = $${i}`, query.weaponType);
+    // Manufacturer (PR-12): not a stamped column — the payload is
+    // the stamp, and both queries already join item_instances.
+    if (query.manufacturer) push((i) => `ii.payload ->> 'manufacturer' = $${i}`, query.manufacturer);
     if (query.element) push((i) => `ml.element = $${i}`, query.element);
     if (query.rarity) push((i) => `ml.rarity = $${i}`, query.rarity);
     if (query.levelMin !== undefined) push((i) => `ml.item_level >= $${i}`, query.levelMin);

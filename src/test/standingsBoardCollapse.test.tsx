@@ -107,6 +107,7 @@ describe('standings board — All Time top-10 collapse (owner ruling 2026-11-15)
       previous_value: null,
       trend: 0,
       total_players: 15,
+      rivals_ahead: [],
     };
     render(board('all_time', entries(15), { myPlayerId: 'p-12', myRank }));
     expect(screen.getByTestId('standings-board-my-reading')).toBeTruthy();

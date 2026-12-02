@@ -22,11 +22,13 @@ import {
   RaceChannels,
 } from '@/components/leaderboard/StandingsConsole';
 import { METRIC_SHORT } from '@/components/leaderboard/standingsConsoleTokens';
+import { YourBracketCard } from '@/components/leaderboard/YourBracketCard';
 import { getPublicProfile, type PlayerPublicProfile } from '@/lib/api/publicProfileService';
 import { PublicProfilePanel } from '@/components/profile/PublicProfilePanel';
 import { PlayerProfileSheet } from '@/components/profile/PlayerProfileSheet';
+import type { ShopSimilarArchetype } from '@/components/profile/shopSimilar';
 import { useHunterLooks } from '@/lib/pixel/useHunterLooks';
-import { useSkillStore } from '@/store';
+import { useMarketStore, useSkillStore } from '@/store';
 import { hunterById } from '@/lib/hunters/hunters';
 
 interface LeaderboardsScreenProps {
@@ -140,9 +142,10 @@ const RacesSection: React.FC<{
  * 2026-11-05): squared rack panels, inset LCD readouts, LED deltas
  * and segment meters against the leader.
  */
-const LeaderboardBoard: React.FC<{ focusEarningsNonce?: number; bareHead?: boolean }> = ({
+const LeaderboardBoard: React.FC<{ focusEarningsNonce?: number; bareHead?: boolean; onNavigate?: (screen: string) => void }> = ({
   focusEarningsNonce = 0,
   bareHead = false,
+  onNavigate,
 }) => {
   const { user } = useAuth();
   const [metric, setMetric] = useState<LeaderboardMetric>('level');
@@ -204,6 +207,19 @@ const LeaderboardBoard: React.FC<{ focusEarningsNonce?: number; bareHead?: boole
     setSelectedProfile(null);
     setSelectedPlayerId(playerId);
   }, []);
+
+  // Shop This Build (PR-12): the profile sheet's Shop Similar door
+  // records the Buy browse intent (manufacturer + kind) and rides
+  // the App's market:buy deep link — MarketScreen applies the
+  // intent on the Buy stop. Browse is read-only; guests ride it
+  // too (Guest Visibility Law).
+  const shopSimilar = useCallback((archetype: ShopSimilarArchetype) => {
+    useMarketStore.getState().requestBuyBrowse(archetype.category, null, archetype.manufacturer);
+    setFullProfileOpen(false);
+    setSelectedPlayerId(null);
+    setSelectedProfile(null);
+    onNavigate?.('market:buy');
+  }, [onNavigate]);
 
   // All state writes happen inside the promise callbacks (never
   // synchronously in the effect body): first load shows the spinner
@@ -311,21 +327,27 @@ const LeaderboardBoard: React.FC<{ focusEarningsNonce?: number; bareHead?: boole
           <button type="button" onClick={retry} className="bl-primary mt-3 px-4 py-2 text-xs font-black">Retry</button>
         </div>
       ) : (
-        <BoardConsole
-          metric={metric}
-          period={period}
-          onMetricChange={setMetric}
-          onPeriodChange={setPeriod}
-          entries={entries}
-          loading={loading}
-          myPlayerId={user?.id}
-          myRank={myRanks[metric] ?? null}
-          myRanks={myRankNumbers}
-          looks={boardLooks}
-          totalPlayers={totalPlayers}
-          onRowClick={openPlayer}
-          hubControlled
-        />
+        <>
+          {/* Your Bracket (PR-12): the two hunters directly above
+              the viewer on the active channel, above the full
+              standings list. Renders nothing at rank 1 / unranked. */}
+          <YourBracketCard metric={metric} myRank={myRanks[metric] ?? null} onSelectPlayer={openPlayer} />
+          <BoardConsole
+            metric={metric}
+            period={period}
+            onMetricChange={setMetric}
+            onPeriodChange={setPeriod}
+            entries={entries}
+            loading={loading}
+            myPlayerId={user?.id}
+            myRank={myRanks[metric] ?? null}
+            myRanks={myRankNumbers}
+            looks={boardLooks}
+            totalPlayers={totalPlayers}
+            onRowClick={openPlayer}
+            hubControlled
+          />
+        </>
       )}
 
       <RacesSection
@@ -354,6 +376,7 @@ const LeaderboardBoard: React.FC<{ focusEarningsNonce?: number; bareHead?: boole
         open={fullProfileOpen}
         profile={selectedProfile}
         onClose={() => setFullProfileOpen(false)}
+        onShopSimilar={shopSimilar}
       />
     </>
   );
@@ -367,7 +390,7 @@ export const LeaderboardsScreen: React.FC<
     // (resource strip, rail, stop title), so the board mounts bare.
     return (
       <div className="space-y-3">
-        <LeaderboardBoard focusEarningsNonce={focusEarningsNonce} bareHead />
+        <LeaderboardBoard focusEarningsNonce={focusEarningsNonce} bareHead onNavigate={onNavigate} />
       </div>
     );
   }
@@ -383,7 +406,7 @@ export const LeaderboardsScreen: React.FC<
           Hunter profile, and this screen is the standings for
           everyone. Appearing under a name still takes a username —
           that rule lives in the fold, not in a view lock. */}
-      <LeaderboardBoard focusEarningsNonce={focusEarningsNonce} />
+      <LeaderboardBoard focusEarningsNonce={focusEarningsNonce} onNavigate={onNavigate} />
     </div>
   );
 };

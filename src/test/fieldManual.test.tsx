@@ -62,11 +62,31 @@ describe('Field Manual (HelpScreen)', () => {
     // [[Endless Mode|Chaos Chamber]]) and +1 Bosses (the
     // prep-bar note cross-references
     // [[Endless Mode|Chaos Chamber]]).
-    // Bump the pin in
-    // the same change as any wiki edit that moves the census.
+    // The World Boss page (0107, #223) moves the census
+    // 337 -> 342: the new page's own outbound links
+    // ([[Bosses]], [[Collections]], [[Leaderboards and
+    // Streaks|weekly leaderboards]]) plus inbound links from
+    // the Changelog bullet and the Economy faucet list.
+    // PR-09 (the World Boss fighting surface, #223) moves the
+    // census 342 -> 344 on this composed stack: +2 Bosses (the
+    // weekly World Boss section links [[World Boss]] twice),
+    // +1 World-Boss (the Finding-the-fight section links
+    // [[Bosses]]), -1 World-Boss (the history line's
+    // [[Leaderboards and Streaks|weekly leaderboards]] link is
+    // retired — the history lives in the panel now). Stack
+    // accounting: master 337 + PR-08's page 5 = this branch's
+    // 342 baseline; PR-05 and PR-06 contribute no wiki links.
+    // PR-12 (Your Bracket / Shop This Build / World Pulse salutes)
+    // moves the census 344 -> 348 on this composed stack: +2
+    // Changelog (the world-notices bullet cross-references
+    // [[Leaderboards and Streaks]] and [[The Board]]), +1 Economy
+    // (the salute faucet entry cross-references [[The Board]]),
+    // +1 The-Market (the Shop Similar note cross-references
+    // [[Leaderboards and Streaks]]); the Leaderboards-and-Streaks
+    // and The-Board page additions are link-free by design.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(337);
-    await waitFor(() => expect(screen.getByText('337')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(348);
+    await waitFor(() => expect(screen.getByText('348')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {

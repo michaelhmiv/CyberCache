@@ -236,6 +236,7 @@ describe('trust hardening — roaming claim (POST /api/claim)', () => {
     const forged = await makeServer(new InMemoryChefGameplayStore(), pinVariance);
     for (const h of [honest, forged]) {
       h.store.seedProfile({ id: A, player_level: 10, credits: 0, scrap: 0 });
+      h.store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
       seedHonestWeapon(h.store);
     }
 
@@ -316,9 +317,11 @@ describe('trust hardening — roaming claim (POST /api/claim)', () => {
     const withWhole = await makeServer();
     const bare = await makeServer();
     seedClaimPlayer(withSparse.store, true);
+    withSparse.store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     // The same row id seeded with the whole, generated weapon the
     // gear-truth repair materializes from the sparse payload.
     withWhole.store.seedProfile({ id: A, player_level: 10, credits: 0, scrap: 0 });
+    withWhole.store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     withWhole.store.seedItem({
       id: 'starter-row',
       owner_user_id: A,
@@ -328,6 +331,7 @@ describe('trust hardening — roaming claim (POST /api/claim)', () => {
       payload: buildStarterWeaponPayload('starter-row'),
     });
     seedClaimPlayer(bare.store, false);
+    bare.store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     const body = {
       playerId: A, areaId: 'dustwaste_frontier', ticks: 20, tickCount: 20, playerLevel: 10,

@@ -52,8 +52,8 @@ interface MarketState {
    *  MarketScreen consumes it on the Buy stop (applies + clears);
    *  `seq` makes a repeat intent re-apply even while Market is
    *  mounted. */
-  buyBrowseIntent: { category: MarketCategory; search: string | null; seq: number } | null;
-  requestBuyBrowse: (category: MarketCategory, search?: string | null) => void;
+  buyBrowseIntent: { category: MarketCategory; search: string | null; manufacturer: string | null; seq: number } | null;
+  requestBuyBrowse: (category: MarketCategory, search?: string | null, manufacturer?: string | null) => void;
   clearBuyBrowseIntent: () => void;
   /** Shield-tech deep link (0044): a shield id handed from the gear
    *  inspect sheet to the Shield Tech tab's post form, consumed once. */
@@ -92,8 +92,8 @@ export const useMarketStore = create<MarketState>()((set) => ({
   requestSellSegment: (segment) => set({ sellSegmentIntent: { segment, seq: Date.now() } }),
   clearSellSegmentIntent: () => set({ sellSegmentIntent: null }),
   buyBrowseIntent: null,
-  requestBuyBrowse: (category, search = null) =>
-    set({ buyBrowseIntent: { category, search, seq: Date.now() } }),
+  requestBuyBrowse: (category, search = null, manufacturer = null) =>
+    set({ buyBrowseIntent: { category, search, manufacturer, seq: Date.now() } }),
   clearBuyBrowseIntent: () => set({ buyBrowseIntent: null }),
   shieldTechPreselect: null,
   setShieldTechPreselect: (itemId) => set({ shieldTechPreselect: itemId }),

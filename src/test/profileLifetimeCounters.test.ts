@@ -154,6 +154,7 @@ describe('kill element record (0051 twin) — same choke point as weapon type', 
   it('attributes claim kills to the equipped weapon\'s element, alongside its type', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: A });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'redline_circuit' });
     store.seedItem({
       id: 'gun-fire', owner_user_id: A, runtime_state: 'equipped', equipped_slot: 'primary',
       payload: { weaponType: 'Rifle', element: 'Fire' },
@@ -168,6 +169,7 @@ describe('kill element record (0051 twin) — same choke point as weapon type', 
   it('two elements both land when the equipped weapon changes between claims', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: A });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'redline_circuit' });
     store.seedItem({
       id: 'gun-fire', owner_user_id: A, runtime_state: 'equipped', equipped_slot: 'primary',
       payload: { weaponType: 'Rifle', element: 'Fire' },
@@ -190,6 +192,7 @@ describe('kill element record (0051 twin) — same choke point as weapon type', 
   it('records unarmed in both dimensions when no weapon is equipped', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: B });
+    store.seedActiveAction({ user_id: B, active_action: 'roaming_loot', target_id: 'redline_circuit' });
     await store.applyChefRewards(B, rewards(4), 1, 'redline_circuit');
     expect(store.killElementStatsFor(B)).toEqual({ unarmed: 4 });
     expect(store.killStatsFor(B)).toEqual({ unarmed: 4 });

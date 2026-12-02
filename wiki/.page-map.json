@@ -145,6 +145,15 @@
     },
     {
       "pages": [
+        "wiki/World-Boss.md"
+      ],
+      "sources": [
+        "src/content/worldBoss.ts",
+        "src/server/worldBoss/"
+      ]
+    },
+    {
+      "pages": [
         "wiki/Leaderboards-and-Streaks.md",
         "wiki/The-Board.md"
       ],

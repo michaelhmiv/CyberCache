@@ -85,6 +85,7 @@ describe('fractional credits/XP — profile bank persistence (in-memory store)',
   it('applyChefRewards persists both banks; reads return them; omitting leaves them untouched', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: PLAYER });
+    store.seedActiveAction({ user_id: PLAYER, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     await store.applyChefRewards(
       PLAYER,

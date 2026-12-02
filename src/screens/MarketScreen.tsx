@@ -255,6 +255,9 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
   const [stackPrice, setStackPrice] = useState<Record<string, number>>({});
   const [filterRarity, setFilterRarity] = useState<string | null>(null);
   const [buyCategory, setBuyCategory] = useState<MarketCategory | null>(null);
+  // Shop Similar bridge (PR-12): the manufacturer filter arrives
+  // only via the buy-browse intent; it is not a lane chip of its own.
+  const [buyManufacturer, setBuyManufacturer] = useState<string | null>(null);
   const [buyWeaponType, setBuyWeaponType] = useState<string | null>(null);
   const [buyElement, setBuyElement] = useState<string | null>(null);
   const [buyLevelMin, setBuyLevelMin] = useState('');
@@ -347,6 +350,7 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
   if (buyBrowseIntent && buyBrowseIntent.seq !== appliedBrowseSeq) {
     setAppliedBrowseSeq(buyBrowseIntent.seq);
     setBuyCategory(buyBrowseIntent.category);
+    setBuyManufacturer(buyBrowseIntent.manufacturer ?? null);
     setSearch(buyBrowseIntent.search ?? '');
     setBuyWeaponType(null);
     setBuyElement(null);
@@ -366,6 +370,7 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
     return {
       search: search || undefined,
       category: buyCategory ?? undefined,
+      manufacturer: buyManufacturer ?? undefined,
       weaponType: buyWeaponType ?? undefined,
       element: buyElement ?? undefined,
       rarity: filterRarity ?? undefined,
@@ -376,7 +381,7 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
       sort: buySort,
       excludeSellerId: currentUserId ?? undefined,
     };
-  }, [search, buyCategory, buyWeaponType, buyElement, filterRarity, buyLevelMin, buyLevelMax, buyPriceMin, buyPriceMax, buySort, currentUserId]);
+  }, [search, buyCategory, buyManufacturer, buyWeaponType, buyElement, filterRarity, buyLevelMin, buyLevelMax, buyPriceMin, buyPriceMax, buySort, currentUserId]);
 
   // The displayed buy list: since 0019 the filtering happens
   // server-side, so the loaded page IS the filtered list (the name is
@@ -844,6 +849,7 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
     setSearch('');
     setFilterRarity(null);
     setBuyCategory(null);
+    setBuyManufacturer(null);
     setBuyWeaponType(null);
     setBuyElement(null);
     setBuyLevelMin('');
@@ -853,7 +859,7 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
     setToastMessage('Market filters cleared.');
   };
 
-  const hasBuyFilters = Boolean(search || filterRarity || buyCategory || buyWeaponType || buyElement || buyLevelMin || buyLevelMax || buyPriceMin || buyPriceMax);
+  const hasBuyFilters = Boolean(search || filterRarity || buyCategory || buyManufacturer || buyWeaponType || buyElement || buyLevelMin || buyLevelMax || buyPriceMin || buyPriceMax);
 
   // The Filters door's badge count (F3): only the detailed filters
   // that live inside the sheet — search, category and sort stay on
@@ -973,6 +979,20 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
               </button>
             </div>
           </div>
+          {buyManufacturer && (
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold text-text-muted">Maker</span>
+              <button
+                type="button"
+                onClick={() => setBuyManufacturer(null)}
+                aria-label={`Clear manufacturer filter ${buyManufacturer}`}
+                className="flex min-h-[44px] items-center gap-2 rounded-lg border border-amber/60 bg-surface-raised px-3 text-xs font-black text-text-primary"
+              >
+                {buyManufacturer}
+                <PxIcon name="x" size={13} />
+              </button>
+            </div>
+          )}
           <div className="space-y-2">
             {buyError && (
               <div data-testid="market-buy-error" className="space-y-2 border border-red/50 bg-red/10 px-3 py-3 text-center">

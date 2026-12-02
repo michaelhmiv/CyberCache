@@ -31,13 +31,6 @@ import { getRoamingArea, DEFAULT_ROAMING_AREA_ID } from '@/constants/roamingArea
 import { useTickFeedStore } from '@/store/slices/tickSlice';
 import type { TickEvent } from '@/store/slices/tickSlice';
 
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
-
 const makeWeapon = (overrides: Partial<Weapon> = {}): Weapon =>
   ({
     id: 'w-1',

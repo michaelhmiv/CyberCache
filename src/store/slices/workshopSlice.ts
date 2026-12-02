@@ -12,6 +12,7 @@
  * The client animates progress between reads for display only — it
  * never derives an outcome from a local clock.
  */
+import { cancelReminder, syncWorkshopReminders } from '@/lib/notifications/localReminders';
 import { create } from 'zustand';
 import { fetchWorkshopState, verifiedOps } from '@/lib/api/verifiedOps';
 import { trackCraftCompletions } from '@/lib/analytics/analytics';
@@ -152,6 +153,9 @@ export const useWorkshopStore = create<WorkshopState>()((set, get) => ({
     try {
       const view = asView(await fetchWorkshopState());
       set({ server: view, loading: false, error: null });
+      // PR-05: reconcile local timer reminders with the server's
+      // bench truth (opt-in only; no-op otherwise).
+      void syncWorkshopReminders(view.jobs, Date.now());
       // Analytics: this refresh is the one place new server views
       // land, so it is where craft completions are observed.
       trackCraftCompletions(view);
@@ -187,6 +191,7 @@ export const useWorkshopStore = create<WorkshopState>()((set, get) => ({
   cancel: async (jobId) => {
     try {
       await verifiedOps.cancelCraftJob(jobId);
+      void cancelReminder('workshop', jobId);
       await get().refresh();
       return true;
     } catch (err) {

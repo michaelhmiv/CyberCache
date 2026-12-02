@@ -24,6 +24,7 @@ import { useLoginStreakStore } from './slices/loginStreakSlice';
 import { useContractsStore } from './slices/contractsSlice';
 import { useCosmeticsStore } from './slices/cosmeticsSlice';
 import { useAnnouncementsStore } from './slices/announcementsSlice';
+import { useWorldBossStore } from './slices/worldBossSlice';
 export { combatStatsSelectors };
 
 export {
@@ -55,4 +56,5 @@ export {
   useContractsStore,
   useCosmeticsStore,
   useAnnouncementsStore,
+  useWorldBossStore,
 };

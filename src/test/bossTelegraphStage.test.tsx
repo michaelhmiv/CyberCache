@@ -10,17 +10,10 @@
  * telegraph or none.
  */
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { BossFightStageDom } from '@/components/pixelArt/BossFightStage';
 import { FIXTURE_PHASES, FIXTURE_WEAPON, freezeSnapshot } from '@/harness/fightFixture';
-
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
 
 describe('BossFightStageDom — C3 special telegraph', () => {
   it('the special phase mounts the name callout, charge glow, and danger ring — and not the generic glow', () => {

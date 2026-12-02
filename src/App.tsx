@@ -48,11 +48,13 @@ import { isGuestAccount, isVerificationGraceExpired, shouldShowVerificationRemin
 
 import { useAuth } from './auth/AuthProvider';
 import { useEffect } from 'react';
-import { mountIdleTicker, unmountIdleTicker, usePlayerStore } from './store';
+import { mountIdleTicker, unmountIdleTicker, usePlayerStore, useWorldBossStore } from './store';
+import { startTickHaptics } from './lib/feedback/tickHaptics';
 import {
   initAnalytics,
   observePlayerLevel,
   setAccountTypeProperty,
+  trackBootInteractive,
   trackScreen,
   type ScreenName,
 } from './lib/analytics/analytics';
@@ -237,6 +239,7 @@ function App() {
   useEffect(() => {
     if (!user || loading) return undefined;
     mountIdleTicker();
+    startTickHaptics();
     void syncPushRegistration();
     return () => {
       unmountIdleTicker();
@@ -249,6 +252,25 @@ function App() {
   useEffect(() => {
     initAnalytics();
   }, []);
+
+  // Boot-to-interactive telemetry: fire once per session once the
+  // authenticated shell has finished hydrating without a bootstrap error.
+  useEffect(() => {
+    if (!user || loading || bootstrapError) return;
+    const durationMs =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? Math.max(0, Math.round(performance.now()))
+        : 0;
+    let loafCount = 0;
+    try {
+      if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+        loafCount = performance.getEntriesByType('long-animation-frame').length;
+      }
+    } catch {
+      loafCount = 0;
+    }
+    trackBootInteractive({ duration_ms: durationMs, loaf_count: loafCount });
+  }, [user, loading, bootstrapError]);
 
   // The current surface as a GA4 screen_view: a sub-screen outranks
   // the tab beneath it; the boss door and the Garage (the Loadout
@@ -355,6 +377,16 @@ function App() {
     }
     setProfileFocus(null);
     setInventoryTabIntent(null);
+    if (screen === 'world-boss') {
+      // World Boss door (PR-09): the announcement chip's tap lands
+      // on Home with the World Boss view open — the intent rides
+      // the world boss store's nonce (the market-stop pattern),
+      // consumed by the Home screen on arrival.
+      activateTab('home');
+      setSubScreen(null);
+      useWorldBossStore.getState().requestOpen();
+      return;
+    }
     if (screen === 'workshop') {
       // Route alias (crafting consolidation, 2026-11-04): the
       // Workshop is Home's Craft workspace — the Gear status

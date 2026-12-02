@@ -41,6 +41,7 @@ describe('recordKillStats weapon attribution (gameplay twin)', () => {
   it('a fresh guest’s kills attribute to the Starter Pistol, not unarmed', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: A, player_level: 1, credits: 0, scrap: 0 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     store.seedItem({
       id: STARTER_ROW,
       owner_user_id: A,
@@ -62,6 +63,7 @@ describe('recordKillStats weapon attribution (gameplay twin)', () => {
   it('slot order wins: a lone secondary attributes, a primary outranks it', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: A, player_level: 5, credits: 0, scrap: 0 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     store.seedItem({
       id: 'sec-1',
       owner_user_id: A,
@@ -98,6 +100,7 @@ describe('recordKillStats weapon attribution (gameplay twin)', () => {
   it('a truly weaponless hunter still records unarmed', async () => {
     const store = new InMemoryChefGameplayStore();
     store.seedProfile({ id: A, player_level: 1, credits: 0, scrap: 0 });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     await store.applyChefRewards(
       A,
       { credits: 0, scrap: 0, xp: 0, keys: 0, materials: {}, essences: {}, kills: 4 },

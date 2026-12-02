@@ -135,6 +135,7 @@ describe('InMemoryReadStore semantics (mirror of the ported SQL)', () => {
   it('my rank reports board totals; unknown players have no rank', async () => {
     await expect(store.getMyLeaderboardRank(A, 'xp', 'weekly')).resolves.toEqual({
       rank: 2, value: 2000, previous_value: 1000, trend: 1, total_players: 3,
+      rivals_ahead: [{ rank: 1, player_id: B, display_name: 'Bravo', score: 3000, gap: 1000 }],
     });
     await expect(store.getMyLeaderboardRank(D, 'xp', 'weekly')).resolves.toBeNull();
   });
@@ -328,7 +329,10 @@ describe('read routes (HTTP)', () => {
     expect((await get('/api/leaderboard?metric=xp&period=bogus', tokenA)).status).toBe(400);
 
     const mine = await get('/api/leaderboard/me?metric=xp&period=weekly', tokenA);
-    expect(mine.json).toEqual({ rank: 2, value: 2000, previous_value: 1000, trend: 1, total_players: 3 });
+    expect(mine.json).toEqual({
+      rank: 2, value: 2000, previous_value: 1000, trend: 1, total_players: 3,
+      rivals_ahead: [{ rank: 1, player_id: B, display_name: 'Bravo', score: 3000, gap: 1000 }],
+    });
     expect((await get('/api/leaderboard/me?metric=xp&period=weekly', tokenD)).status).toBe(404);
   });
 

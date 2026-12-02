@@ -30,13 +30,22 @@
  *     is). If the bench itself is in view (the Workshop screen
  *     is mounted), the completion already reads there — no chip.
  *
+ *  3. WORLD BOSS PAYOUT (third citizen, PR-09). A settled week
+ *     auto-pays via the Chef's heartbeat settler — there is no
+ *     claim moment, so the chip is a NOTICE priced from the
+ *     server's payout records on the caller's history read,
+ *     which the world boss store hands here on every load. A
+ *     persisted watermark remembers which settlements have been
+ *     seen; settlements newer than it announce, aggregated into
+ *     one chip ("World Boss paid · +N cr").
+ *
  * Baseline rule (shared with the Strip pulse): the FIRST sales
  * read establishes the watermark silently — opening the app
  * never replays a backlog of old sales as news. Announcements
  * live in this store (not in any screen), so they survive tab
  * switches and present when Home next renders; the claim row
- * shows at most one at a time, Sold before bench-ready (the
- * owner's follow-on order).
+ * shows at most one at a time, Sold before the World Boss
+ * payout before bench-ready (the owner's follow-on order).
  */
 import { create } from 'zustand';
 import { fetchActivityLog, type ActivityRecord } from '@/lib/api/activityLogService';
@@ -57,14 +66,28 @@ export interface BenchAnnouncement {
   latestName: string | null;
 }
 
-/** Which announcement the claim row shows (owner order: Sold first). */
-export type VisibleAnnouncement = 'sold' | 'bench' | null;
+export interface WorldBossAnnouncement {
+  /** How many settled weeks the chip aggregates. */
+  count: number;
+  /** Total credits the settlement auto-paid across those weeks. */
+  totalCredits: number;
+  /** Total cache keys the settlement auto-paid across those weeks. */
+  totalKeys: number;
+  /** The newest settled week's key (e.g. '2026-11-23'). */
+  latestWeek: string | null;
+}
+
+/** Which announcement the claim row shows (owner order: Sold first,
+ *  then the World Boss payout, then bench-ready). */
+export type VisibleAnnouncement = 'sold' | 'worldboss' | 'bench' | null;
 
 export function visibleAnnouncement(state: {
   sold: SoldAnnouncement | null;
   bench: BenchAnnouncement | null;
+  worldboss?: WorldBossAnnouncement | null;
 }): VisibleAnnouncement {
   if (state.sold) return 'sold';
+  if (state.worldboss) return 'worldboss';
   if (state.bench) return 'bench';
   return null;
 }
@@ -162,9 +185,82 @@ export interface WorkshopViewObservation {
   recentCompletions?: readonly WorkshopCompletionObservation[];
 }
 
+/** One settled world boss week, as the history route reports it —
+ *  the observation the world boss store hands here on every load. */
+export interface WorldBossHistoryObservation {
+  isoWeek: string;
+  settledAt: string | null;
+  payout: { credits: number; xp: number; cacheKeys: number } | null;
+}
+
+interface WorldBossWatermark {
+  /** ISO timestamp of the newest seen settlement. */
+  at: string;
+  /** Week keys of seen settlements AT that exact timestamp. */
+  weeks: string[];
+}
+
+const WORLD_BOSS_WATERMARK_KEY = 'cybercache.worldBossPaidSeen.v1';
+
+function readWorldBossWatermark(): WorldBossWatermark | null {
+  try {
+    const raw = localStorage.getItem(WORLD_BOSS_WATERMARK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WorldBossWatermark>;
+    if (typeof parsed.at !== 'string' || !Array.isArray(parsed.weeks)) return null;
+    return { at: parsed.at, weeks: parsed.weeks.filter((w): w is string => typeof w === 'string') };
+  } catch {
+    return null;
+  }
+}
+
+function writeWorldBossWatermark(wm: WorldBossWatermark): void {
+  try {
+    localStorage.setItem(WORLD_BOSS_WATERMARK_KEY, JSON.stringify(wm));
+  } catch {
+    // Storage unavailable: the session announced-week guard still
+    // prevents double-counting within the session.
+  }
+}
+
+/** A history entry that actually paid the caller (settled + payout). */
+function isPaidWeek(entry: WorldBossHistoryObservation): entry is WorldBossHistoryObservation & {
+  settledAt: string;
+  payout: { credits: number; xp: number; cacheKeys: number };
+} {
+  return typeof entry.settledAt === 'string' && entry.payout !== null;
+}
+
+function isSeenWeek(entry: { isoWeek: string; settledAt: string }, wm: WorldBossWatermark): boolean {
+  const at = Date.parse(entry.settledAt);
+  const seenAt = Date.parse(wm.at);
+  if (Number.isNaN(at) || Number.isNaN(seenAt)) return false;
+  if (at < seenAt) return true;
+  if (at > seenAt) return false;
+  return wm.weeks.includes(entry.isoWeek);
+}
+
+/** Advance a watermark to cover the given paid weeks (any order). */
+function coverWeeks(
+  wm: WorldBossWatermark | null,
+  paid: Array<{ isoWeek: string; settledAt: string }>,
+): WorldBossWatermark | null {
+  if (paid.length === 0) return wm;
+  const newestAt = paid.reduce((max, e) => (e.settledAt > max ? e.settledAt : max), paid[0].settledAt);
+  const weeks = new Set<string>();
+  for (const entry of paid) {
+    if (entry.settledAt === newestAt) weeks.add(entry.isoWeek);
+  }
+  if (wm && wm.at === newestAt) {
+    for (const week of wm.weeks) weeks.add(week);
+  }
+  return { at: newestAt, weeks: [...weeks] };
+}
+
 interface AnnouncementsState {
   sold: SoldAnnouncement | null;
   bench: BenchAnnouncement | null;
+  worldboss: WorldBossAnnouncement | null;
   /** True while the Workshop screen (the bench itself) is mounted. */
   benchInView: boolean;
   setBenchInView: (inView: boolean) => void;
@@ -174,8 +270,11 @@ interface AnnouncementsState {
   markSalesSeen: () => Promise<void>;
   acknowledgeSold: () => void;
   acknowledgeBench: () => void;
+  acknowledgeWorldBoss: () => void;
   /** Observe one workshop server view for completions (called by the workshop store's refresh). */
   observeWorkshop: (view: WorkshopViewObservation, now?: number) => void;
+  /** Observe one world boss history read (called by the world boss store's load). */
+  observeWorldBossHistory: (entries: readonly WorldBossHistoryObservation[]) => void;
 }
 
 // Session bookkeeping (module state, like the analytics
@@ -185,6 +284,10 @@ interface AnnouncementsState {
 const announcedSaleIds = new Set<string>();
 const seenActiveJobs = new Set<string>();
 const reportedJobs = new Set<string>();
+const announcedWeeks = new Set<string>();
+/** The paid weeks from the most recent history observation — the
+ *  acknowledge path covers exactly these in the watermark. */
+let observedPaidWeeks: Array<{ isoWeek: string; settledAt: string }> = [];
 let salesCheckInFlight = false;
 
 /** Test-only: restore pristine module state between suites. */
@@ -192,6 +295,8 @@ export function __resetAnnouncementsForTests(): void {
   announcedSaleIds.clear();
   seenActiveJobs.clear();
   reportedJobs.clear();
+  announcedWeeks.clear();
+  observedPaidWeeks = [];
   salesCheckInFlight = false;
 }
 
@@ -215,6 +320,7 @@ export const useAnnouncementsStore = create<AnnouncementsState>()((set, get) => 
   return {
     sold: null,
     bench: null,
+    worldboss: null,
     benchInView: false,
 
     setBenchInView: (inView) => set({ benchInView: inView }),
@@ -271,6 +377,49 @@ export const useAnnouncementsStore = create<AnnouncementsState>()((set, get) => 
     },
 
     acknowledgeBench: () => set({ bench: null }),
+
+    acknowledgeWorldBoss: () => {
+      // Acknowledging IS having seen the payout: clear the chip
+      // and advance the watermark past every paid week the store
+      // has observed, so settled weeks never re-announce.
+      const observed = observedPaidWeeks;
+      const wm = coverWeeks(readWorldBossWatermark(), observed);
+      if (wm) writeWorldBossWatermark(wm);
+      for (const entry of observed) announcedWeeks.add(entry.isoWeek);
+      observedPaidWeeks = [];
+      set({ worldboss: null });
+    },
+
+    observeWorldBossHistory: (entries) => {
+      // Settlement auto-pays (PR-08's heartbeat settler), so this
+      // chip is a NOTICE, not a claimable: past tense, priced from
+      // the server's own payout records. The first history read
+      // ever baselines silently — no backlog replay, the shared
+      // rule with the Sold citizen.
+      const paid = entries.filter(isPaidWeek);
+      if (paid.length === 0) return;
+      observedPaidWeeks = paid.map((e) => ({ isoWeek: e.isoWeek, settledAt: e.settledAt }));
+      const wm = readWorldBossWatermark();
+      if (!wm) {
+        const base = coverWeeks(null, observedPaidWeeks);
+        if (base) writeWorldBossWatermark(base);
+        for (const entry of paid) announcedWeeks.add(entry.isoWeek);
+        return;
+      }
+      const fresh = paid.filter((e) => !isSeenWeek(e, wm) && !announcedWeeks.has(e.isoWeek));
+      if (fresh.length === 0) return;
+      const pending = get().worldboss;
+      for (const entry of fresh) announcedWeeks.add(entry.isoWeek);
+      const newest = fresh.reduce((a, b) => (b.settledAt > a.settledAt ? b : a));
+      set({
+        worldboss: {
+          count: (pending?.count ?? 0) + fresh.length,
+          totalCredits: (pending?.totalCredits ?? 0) + fresh.reduce((sum, e) => sum + e.payout.credits, 0),
+          totalKeys: (pending?.totalKeys ?? 0) + fresh.reduce((sum, e) => sum + e.payout.cacheKeys, 0),
+          latestWeek: newest.isoWeek,
+        },
+      });
+    },
 
     observeWorkshop: (view, now = Date.now()) => {
       const freshNames: string[] = [];

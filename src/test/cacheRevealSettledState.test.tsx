@@ -119,13 +119,6 @@ vi.mock('@/lib/ads/rewardedCacheAd', () => ({
   showRewardedCacheAd: vi.fn(async () => { throw new Error('ads unavailable in tests'); }),
 }));
 
-vi.mock('@/lib/feedback/sfx', () => ({
-  playTone: vi.fn(),
-  playSfxEvent: vi.fn(),
-  initAudio: vi.fn(),
-  setSfxEnabled: vi.fn(),
-}));
-
 vi.mock('framer-motion', async (importOriginal) => {
   const actual = await importOriginal<typeof import('framer-motion')>();
   return { ...actual, useReducedMotion: () => true };

@@ -16,6 +16,7 @@
  */
 import { AdMob, AdmobConsentStatus, type RewardAdOptions } from '@capacitor-community/admob';
 import { Capacitor } from '@capacitor/core';
+import { trackRewardedAd } from '@/lib/analytics/analytics';
 import { rewardedCacheAdUnitId } from './rewardedCacheAd';
 import { presentRewardedAd } from './rewardedAdPresentation';
 
@@ -70,24 +71,31 @@ export async function showRewardedBenchTimeAd(userId?: string): Promise<Rewarded
     throw new Error('Rewarded ads are available in the Android app.');
   }
 
-  await initializeAdMob();
+  trackRewardedAd('requested', 'bench_time');
+  try {
+    await initializeAdMob();
 
-  const adUnitId = rewardedBenchTimeAdUnitId();
-  const options: RewardAdOptions = {
-    adId: adUnitId,
-    isTesting: shouldUseTestAds(),
-    immersiveMode: true,
-    ...(userId ? { ssv: { userId } } : {}),
-  };
+    const adUnitId = rewardedBenchTimeAdUnitId();
+    const options: RewardAdOptions = {
+      adId: adUnitId,
+      isTesting: shouldUseTestAds(),
+      immersiveMode: true,
+      ...(userId ? { ssv: { userId } } : {}),
+    };
 
-  // Presentation settles on EVERY outcome via the shared helper
-  // — same law as the cache lane (the plugin's raw show call
-  // never settles on dismiss/fail-to-show).
-  const reward = await presentRewardedAd(options);
+    // Presentation settles on EVERY outcome via the shared helper
+    // — same law as the cache lane (the plugin's raw show call
+    // never settles on dismiss/fail-to-show).
+    const reward = await presentRewardedAd(options);
+    trackRewardedAd('completed', 'bench_time');
 
-  return {
-    adUnitId,
-    rewardAmount: Number(reward.amount ?? 1),
-    rewardType: String(reward.type ?? 'bench_time'),
-  };
+    return {
+      adUnitId,
+      rewardAmount: Number(reward.amount ?? 1),
+      rewardType: String(reward.type ?? 'bench_time'),
+    };
+  } catch (err) {
+    trackRewardedAd('failed', 'bench_time');
+    throw err;
+  }
 }

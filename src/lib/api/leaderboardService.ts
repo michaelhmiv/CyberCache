@@ -56,12 +56,22 @@ export function formatLeaderboardValue(metric: LeaderboardMetric, value: number)
   return metric === 'kdr' ? value.toFixed(2) : Math.round(value).toLocaleString();
 }
 
+/** One hunter directly above the caller (Your Bracket, PR-12). */
+export interface RivalAhead {
+  rank: number;
+  player_id: string;
+  display_name: string;
+  score: number;
+  gap: number;
+}
+
 export interface MyLeaderboardRank {
   rank: number;
   value: number;
   previous_value: number | null;
   trend: number;
   total_players: number;
+  rivals_ahead: RivalAhead[];
 }
 
 export async function getLeaderboard(
