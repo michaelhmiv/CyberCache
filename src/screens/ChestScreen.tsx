@@ -326,6 +326,12 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
     setInspectOpen(false);
   };
 
+  const handleOpenAnother = () => {
+    if (opening || keys <= 0) return;
+    close();
+    void openWith('key');
+  };
+
   // Reveal actions surface failures in the screen's error banner
   // (flow-fix F13) — they used to await the verified ops bare, so a
   // rejection left the card exactly as it was with no explanation.
@@ -496,7 +502,8 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, pointerEvents: 'none' }}
+            transition={{ duration: reducedMotion ? 0 : 0.15 }}
             className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
           >
             <motion.div
@@ -529,9 +536,11 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
       <AnimatePresence>
         {revealed && (
           <motion.div
+            key={revealed.map((item) => item.id).join('|')}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, pointerEvents: 'none' }}
+            transition={{ duration: reducedMotion ? 0 : 0.15 }}
             data-testid="cache-reveal-overlay"
             className="fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-black/90"
           >
@@ -571,27 +580,29 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
                 and closed back into it), Open Another, and Collect.
                 On short stages the moment's ground line lowers
                 (revealGroundYPct) so beam, item, deck, and buttons
-                all fit. Only the post-Collect deck region scrolls,
-                exactly as it did when the whole overlay scrolled. */}
+                all fit. Only the post-Collect deck body scrolls,
+                while its Open Another / Collect footer stays pinned
+                in frame so item-stat-deck can never cover actions
+                (issue #572). */}
             <div
               ref={stageRef}
               data-testid="cache-reveal-stage"
-              className={`relative w-full overflow-hidden ${reducedMotion ? '' : 'transition-[height] duration-500 ease-out'} ${momentDone ? 'h-[120px] shrink-0' : 'min-h-0 flex-1'}`}
+              className={`relative isolate w-full overflow-hidden ${reducedMotion ? '' : 'transition-[height] duration-500 ease-out'} ${momentDone ? 'h-[120px] shrink-0' : 'min-h-0 flex-1'}`}
             >
               {/* P3 loot moment over the pixel zone backdrop — the
                   cache's actual drop, celebrated before the cards. */}
               {zoneBg && (
-                <img src={zoneBg.url} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover opacity-55" style={{ imageRendering: 'pixelated' }} />
+                <img src={zoneBg.url} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55" style={{ imageRendering: 'pixelated' }} />
               )}
               {/* Header law (DESIGN.md §8): the header text is an
                   unmodified top layer above every FX canvas; it sits
                   on a soft dark underlay, and the beam's luminance is
                   notched behind this band (headerBandPx below), so
                   CACHE DECRYPTED reads clean at every reveal frame. */}
-              <div className="absolute left-0 right-0 top-8 z-50 text-center">
+              <div className="pointer-events-none absolute left-0 right-0 top-8 z-50 text-center">
                 <div
                   aria-hidden
-                  className="absolute left-1/2 top-1/2 -z-10 h-[76px] w-[min(560px,94vw)] -translate-x-1/2 -translate-y-1/2 rounded-[50%]"
+                  className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[76px] w-[min(560px,94vw)] -translate-x-1/2 -translate-y-1/2 rounded-[50%]"
                   style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.34) 48%, rgba(0,0,0,0) 74%)' }}
                 />
                 <div className="relative text-xl font-black text-amber">CACHE DECRYPTED</div>
@@ -619,32 +630,30 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
             {!momentDone && (
               <div
                 data-testid="cache-reveal-actions-slot"
-                className="relative z-10 flex h-[64px] shrink-0 items-center justify-center px-4"
+                className="relative z-20 flex h-[64px] shrink-0 items-center justify-center px-4"
               >
                 {momentHeld && (
                   <div data-testid="cache-reveal-hold-actions" className="flex items-center justify-center gap-2">
                     <button
+                      type="button"
                       onClick={() => setInspectOpen(true)}
-                      className="px-4 py-3 rounded-xl bg-surface-raised border border-border text-text-primary font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
+                      className="min-h-[44px] px-4 py-3 rounded-xl bg-surface-raised border border-border text-text-primary font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
                     >
                       Details
                     </button>
                     {canOpenAnother && (
                       <button
-                        onClick={() => {
-                          setRevealed(null);
-                          setItemActions({});
-                          setEquipUndo(null);
-                          handleOpenKey();
-                        }}
-                        className="px-4 py-3 rounded-xl bg-amber/20 border border-amber text-amber font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
+                        type="button"
+                        onClick={handleOpenAnother}
+                        className="min-h-[44px] px-4 py-3 rounded-xl bg-amber/20 border border-amber text-amber font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
                       >
                         Open Another
                       </button>
                     )}
                     <button
+                      type="button"
                       onClick={() => setHoldReleased(true)}
-                      className="px-5 py-3 rounded-xl bg-amber text-bg font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
+                      className="min-h-[44px] px-5 py-3 rounded-xl bg-amber text-bg font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
                     >
                       Collect
                     </button>
@@ -653,47 +662,54 @@ export const ChestScreen: React.FC<{ onNavigate?: (screen: string) => void }> = 
               </div>
             )}
             {momentDone && (
-              <div className="relative z-10 min-h-0 w-full flex-1 overflow-y-auto">
-              <div data-testid="cache-reveal-deck" className="mx-auto w-full max-w-[480px] px-4 pb-10 pt-2">
-                <div className="space-y-3">
-                  {visibleItems.map((item, i) => (
-                    <GearItemCard
-                      key={item.id}
-                      item={item}
-                      action={itemActions[item.id] ?? 'none'}
-                      onEquip={() => void handleEquip(item)}
-                      onScrap={() => handleScrap(item, i)}
-                      onLockToggle={() => handleLockToggle(item, i)}
-                    />
-                  ))}
-                  {visibleItems.length === 0 && (
-                    <div className="text-text-muted text-sm text-center py-8">
-                      All items collected.
+              <div
+                data-testid="cache-reveal-deck"
+                className="relative z-20 flex min-h-0 w-full flex-1 flex-col"
+              >
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  <div className="mx-auto w-full max-w-[480px] px-4 pb-4 pt-2">
+                    <div className="space-y-3">
+                      {visibleItems.map((item, i) => (
+                        <GearItemCard
+                          key={item.id}
+                          item={item}
+                          action={itemActions[item.id] ?? 'none'}
+                          onEquip={() => void handleEquip(item)}
+                          onScrap={() => handleScrap(item, i)}
+                          onLockToggle={() => handleLockToggle(item, i)}
+                        />
+                      ))}
+                      {visibleItems.length === 0 && (
+                        <div className="text-text-muted text-sm text-center py-8">
+                          All items collected.
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
-                <div className="flex items-center justify-center gap-3 mt-4">
-                  {canOpenAnother && (
+                <div
+                  data-testid="cache-reveal-deck-actions"
+                  className="relative z-20 shrink-0 border-t border-border/60 bg-bg/95 px-4 py-3"
+                >
+                  <div className="mx-auto flex w-full max-w-[480px] items-center justify-center gap-3">
+                    {canOpenAnother && (
+                      <button
+                        type="button"
+                        onClick={handleOpenAnother}
+                        className="min-h-[44px] px-5 py-2 rounded-xl bg-amber/20 border border-amber text-amber font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
+                      >
+                        Open Another
+                      </button>
+                    )}
                     <button
-                      onClick={() => {
-                        setRevealed(null);
-                        setItemActions({});
-                        setEquipUndo(null);
-                        handleOpenKey();
-                      }}
-                      className="px-5 py-2 rounded-xl bg-amber/20 border border-amber text-amber font-bold text-sm active:scale-95 transition-transform"
+                      type="button"
+                      onClick={close}
+                      className="min-h-[44px] px-6 py-2 rounded-xl bg-amber text-bg font-bold text-sm whitespace-nowrap active:scale-95 transition-transform"
                     >
-                      Open Another
+                      Collect
                     </button>
-                  )}
-                  <button
-                    onClick={close}
-                    className="px-6 py-2 rounded-xl bg-amber text-bg font-bold text-sm active:scale-95 transition-transform"
-                  >
-                    Collect
-                  </button>
+                  </div>
                 </div>
-              </div>
               </div>
             )}
           </motion.div>

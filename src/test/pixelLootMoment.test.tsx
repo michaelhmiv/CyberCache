@@ -276,10 +276,14 @@ describe('LootMoment — hold-at-settled (cache host opt-in)', () => {
       vi.advanceTimersByTime(MOVEMENT.LOOT_COMMON_MS + 10);
     });
     // Parked: the host is told the moment settled, done never fires,
-    // and the completed stack (risen item + full deck) stays up.
+    // and the completed stack (risen item + full deck) stays up —
+    // while yielding pointer events so host action buttons stay unobstructed (#572).
     expect(onSettled).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();
-    expect(screen.getByTestId('lm')).toBeTruthy();
+    const root = screen.getByTestId('lm');
+    expect(root).toBeTruthy();
+    expect(root.className).toContain('pointer-events-none');
+    expect(root.getAttribute('role')).toBeNull();
     expect(screen.getByTestId('loot-risen-item')).toBeTruthy();
     expect(screen.getByTestId('loot-card-hero').textContent).toContain('Volt Carbine');
     // The 650 ms skip linger must NOT end a held moment.
