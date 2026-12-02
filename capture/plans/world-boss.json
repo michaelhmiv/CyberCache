@@ -25,7 +25,7 @@
    "shot": "world-boss"
   },
   {
-   "eval": "window.scrollBy(0, 620)"
+   "eval": "document.querySelector('[data-testid=\"wb-modifiers\"]')?.scrollIntoView({block:'center'})"
   },
   {
    "wait": 900
