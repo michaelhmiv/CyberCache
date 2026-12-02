@@ -11,6 +11,10 @@ Per-release notes for CyberCache, newest first. Entries are written by hand in t
 - **The instruments are in** — the game now measures its own long frames during play, so the next round of speed work aims at measured stalls instead of guesses.
 - **A World Boss wakes up** — the server now runs a weekly communal damage race: one shared health pool on a monthly-rotating chassis with two seeded weekly modifiers, infinite Overkill tiers when the pool breaks, and an automatic 60/40 personal/communal payout when the week closes. The full rules live on the [[World Boss]] page; the fighting surface arrives in a follow-up.
 
+## 2026-12-02 — Under the hood, continued
+
+- **Cold start travels lighter still** — the icon paintings and small sprites used to be packed inside the game's code files themselves, so the phone parsed over a megabyte of pictures before the first screen, whether or not they ever appeared. They ship as picture files now and load only when something actually shows them; the code the game boots with shed about 1.2 megabytes, and nothing on screen looks any different.
+
 ## 2026-11-30 — The chrome minds its manners
 
 - **Sheets answer to the keyboard now** — every picker and sheet closes with **Esc**, the way desktop players expect; while a sheet is open, Tab stays inside it instead of wandering the page behind, closing hands focus back to whatever opened it, and the page behind no longer scrolls along while you work a sheet's own list — a flick at the end of a list stops at the end of the list.
@@ -479,12 +483,17 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 378 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 380 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-01** — 7 merges
+**2026-12-02** — 4 merges
 
-- #557 — fix(chef): enforce strict roaming token bucket and post-settle bank cap
-- #557 — fix(roaming): enforce server-owned roaming authority and survival state
+- #658 — fix(chest): resolve reveal deck and OPEN WITH KEY hit-testing (#572)
+- #659 — fix(roaming): enforce server-owned roaming authority and survival state (#557)
+- #661 — feat(analytics): add engagement funnel telemetry events (PR-06)
+- #665 — feat(world-boss): Weekly World Boss server engine — 0107 appliers, Chef pricing, heartbeat settlement (#223 part 1)
+
+**2026-12-01** — 5 merges
+
 - #653 — perf: LoAF long-frame probe + CI chunk/LoAF measurement (MWG PR A)
 - #654 — Perf (MWG PR B): self-host the brand fonts — kill the Google Fonts @import chain
 - #655 — perf(sprites): lossless WebP pipeline — payload 38,206,153 → 36,504,402 B (MWG PR D)

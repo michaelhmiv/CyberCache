@@ -19,6 +19,8 @@
  * rarity-bordered plates, uppercase micro-labels at the 11px
  * floor, tap targets ≥44px, scroll-don't-shrink chip rail.
  */
+// PR-04: register the extended painted-icon atlas before this screen renders.
+import '@/lib/pixel/iconPaintingsExtended';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PxIcon } from '@/components/pixelArt/PxIcon';
 import { ActivityRecordCard } from '@/components/activity/ActivityRecordCard';

@@ -3,16 +3,29 @@
   "startDate": "2026-11-01",
   "days": [
     {
-      "date": "2026-12-01",
+      "date": "2026-12-02",
       "merges": [
         {
-          "number": 557,
-          "title": "fix(chef): enforce strict roaming token bucket and post-settle bank cap"
+          "number": 658,
+          "title": "fix(chest): resolve reveal deck and OPEN WITH KEY hit-testing (#572)"
         },
         {
-          "number": 557,
-          "title": "fix(roaming): enforce server-owned roaming authority and survival state"
+          "number": 659,
+          "title": "fix(roaming): enforce server-owned roaming authority and survival state (#557)"
         },
+        {
+          "number": 661,
+          "title": "feat(analytics): add engagement funnel telemetry events (PR-06)"
+        },
+        {
+          "number": 665,
+          "title": "feat(world-boss): Weekly World Boss server engine — 0107 appliers, Chef pricing, heartbeat settlement (#223 part 1)"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "merges": [
         {
           "number": 653,
           "title": "perf: LoAF long-frame probe + CI chunk/LoAF measurement (MWG PR A)"
