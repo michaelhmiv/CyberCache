@@ -281,6 +281,7 @@ export async function claimOfflineEarnings(
       items: keptItems,
       feedEvents: claim.feedEvents ?? [],
       idempotent: false,
+      ...(claim.consumedConsumables ? { consumedConsumables: claim.consumedConsumables } : {}),
       ...(claim.autoSalvage ? { autoSalvage: claim.autoSalvage } : {}),
       ...(claim.standing ? { standing: claim.standing } : {}),
     };

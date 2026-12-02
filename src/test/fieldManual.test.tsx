@@ -84,6 +84,21 @@ describe('Field Manual (HelpScreen)', () => {
     // +1 The-Market (the Shop Similar note cross-references
     // [[Leaderboards and Streaks]]); the Leaderboards-and-Streaks
     // and The-Board page additions are link-free by design.
+    // PR-07's wiki pass adds +12 on its own branch (337 -> 349):
+    // The-Board's announcement/Return-Sheet paragraphs (+3:
+    // Deep Delve ×2, Dispatch), Bosses' prep build-strip note
+    // (+1: Endless Mode), The-Market's first-arrival callout
+    // line (+4: Repair Board, Shield Tech, Research, Deep
+    // Delve), Repair-Board (+2: The Market, Shield Tech),
+    // Shield-Tech (+2: The Market, Repair Board), Research
+    // (+2: The Market, Repair Board), Progression's cap-remedy
+    // note (+1: The Board), Dispatch's settlement note (+0 —
+    // plain text), Endless-Mode's prep-strip line (+0 — the
+    // Bosses link already counted).
+    // COMPOSITE (preview/engagement-full): the pin below is the
+    // ACTUAL wikilink count measured on the composed tree of
+    // all five engagement stacks — see the composite note at
+    // the end of this comment chain after the final merge.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
     expect(getWikiLinkCount()).toBe(348);
     await waitFor(() => expect(screen.getByText('348')).toBeTruthy());

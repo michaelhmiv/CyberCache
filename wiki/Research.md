@@ -1,5 +1,7 @@
 # Research
 
+The first time you open Research, a one-line callout at its head says what the place is; tap it and it never prints again — the same first-arrival line that introduces [[The Market]] and the [[Repair Board]].
+
 Research is schooling: enroll in a course and it completes on **pure wall-clock time** while everything else in the game goes on without it. It is the one deliberate exception to the [[Actions and Occupations|one-action law]] — an education track that runs **in parallel** with your personal action, because it uses your calendar, not your hunter's hands. Roam, craft, fight bosses, die, resurrect — none of it pauses, speeds, or even touches an enrollment.
 
 That is also why nothing caps it. Research pays out **nothing farmable** — no credits, no materials, no drops — so there is no offline cap and no accrual window. A course enrolled for 7 days completes 7 days later, whether you played every day or never opened the app.

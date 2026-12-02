@@ -77,9 +77,13 @@
  * sale proceeds ("Sold · +N cr", the amount actually credited,
  * opening Market → Sell → History). Second: a bench job that
  * finished while the player was elsewhere ("Bench ready",
- * opening the Workshop). The announcements store owns the
- * signals and the queue order (Sold before bench); this row
- * only renders and routes.
+ * opening the Workshop). PR-07 adds two more citizens in the
+ * same grammar: a returned dispatch crew ("Dispatch ready",
+ * opening Dispatch) and the Deep Delve under-strength warning
+ * ("Deep Delve < ×0.80", opening the extraction rundown). The
+ * announcements store owns the signals and the queue order
+ * (Sold, delve, dispatch, bench); this row only renders and
+ * routes.
  */
 import React, { useEffect, useState } from 'react';
 import { PxIcon, type PxIconName } from '@/components/pixelArt/PxIcon';
@@ -108,6 +112,7 @@ import {
   useAnnouncementsStore,
   visibleAnnouncement,
 } from '@/store/slices/announcementsSlice';
+import { useExtractionRunStore } from '@/store/slices/extractionRunSlice';
 import { GAIN_GREEN } from '@/lib/ui/stripPulse';
 import { MAX_PLAYER_LEVEL, xpToNextLevel } from '@/content/simulation';
 
@@ -152,6 +157,8 @@ function CornerBadge({ text, icon, color }: { text?: string; icon?: PxIconName; 
 const SOLD_ACCENT = GAIN_GREEN;
 const BENCH_ACCENT = '#FFA01F';
 const WORLD_BOSS_ACCENT = '#FF5A48';
+const DISPATCH_ACCENT = '#3FD6E8';
+const DELVE_ACCENT = '#FF5A48';
 
 interface DashboardTopBarProps {
   /** App navigation for the announcement chips' destinations
@@ -183,10 +190,17 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
   const soldAnnouncement = useAnnouncementsStore((s) => s.sold);
   const benchAnnouncement = useAnnouncementsStore((s) => s.bench);
   const worldBossAnnouncement = useAnnouncementsStore((s) => s.worldboss);
+  const dispatchAnnouncement = useAnnouncementsStore((s) => s.dispatch);
+  const delveAnnouncement = useAnnouncementsStore((s) => s.delve);
   const checkSales = useAnnouncementsStore((s) => s.checkSales);
+  const checkDispatch = useAnnouncementsStore((s) => s.checkDispatch);
   const acknowledgeSold = useAnnouncementsStore((s) => s.acknowledgeSold);
   const acknowledgeBench = useAnnouncementsStore((s) => s.acknowledgeBench);
   const acknowledgeWorldBoss = useAnnouncementsStore((s) => s.acknowledgeWorldBoss);
+  const acknowledgeDispatch = useAnnouncementsStore((s) => s.acknowledgeDispatch);
+  const acknowledgeDelve = useAnnouncementsStore((s) => s.acknowledgeDelve);
+  const observeExtraction = useAnnouncementsStore((s) => s.observeExtraction);
+  const extractionView = useExtractionRunStore((s) => s.view);
   const [sheet, setSheet] = useState<TopSheet>(null);
 
   // The check-in + board reads fire HERE, on Dashboard mount —
@@ -200,7 +214,15 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
     void loadContracts();
     void loadStanding();
     void checkSales();
-  }, [loadStreak, loadContracts, loadStanding, checkSales]);
+    void checkDispatch();
+  }, [loadStreak, loadContracts, loadStanding, checkSales, checkDispatch]);
+
+  // The Deep Delve warning (PR-07): the announcements store
+  // derives it from the same lifted extraction view the stage
+  // zone's rundown renders — one derivation, two surfaces.
+  useEffect(() => {
+    observeExtraction(extractionView?.state ?? null);
+  }, [extractionView, observeExtraction]);
 
   // Day-boundary revalidation (streak audit D3): a session kept
   // alive across 00:00 UTC re-reads the streak when it returns
@@ -213,18 +235,26 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
       if (document.visibilityState === 'visible') {
         void revalidateStreak();
         void checkSales();
+        void checkDispatch();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [revalidateStreak, checkSales]);
+  }, [revalidateStreak, checkSales, checkDispatch]);
 
   // Announcement chips (eye-leading pass, DESIGN.md §9): orphan
   // earning events with no moment of their own announce under
   // this row — past tense, pulsing until acknowledged, opening
-  // their destination. One at a time, in the owner's order:
-  // market sale proceeds first, then a finished bench job.
-  const announcement = visibleAnnouncement({ sold: soldAnnouncement, bench: benchAnnouncement, worldboss: worldBossAnnouncement });
+  // their destination. One at a time, in the owner's order
+  // (ruling, 2026-12-01): Sold, the World Boss payout, the
+  // Deep Delve warning, dispatch-ready, then bench-ready.
+  const announcement = visibleAnnouncement({
+    sold: soldAnnouncement,
+    bench: benchAnnouncement,
+    worldboss: worldBossAnnouncement,
+    dispatch: dispatchAnnouncement,
+    delve: delveAnnouncement,
+  });
 
   // Unspent skill points (Arena Plates follow-on, owner-approved
   // 2026-11-05): a standing state, not an event, so it does not
@@ -256,6 +286,19 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
   const openWorldBoss = () => {
     acknowledgeWorldBoss();
     onNavigate?.('world-boss');
+  };
+  const openDispatch = () => {
+    acknowledgeDispatch();
+    onNavigate?.('dispatch');
+  };
+  const openDelve = () => {
+    acknowledgeDelve();
+    // The Extract workspace's Home surface is the stage zone's
+    // rundown — bring it into view (it carries the same warning
+    // and, while paused, the Resume door).
+    document
+      .querySelector('[data-testid="extract-rundown"]')
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
 
   // The level pop-up's Home door: the Strip's LV segment (Home
@@ -738,6 +781,54 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
           <PxIcon name="chevR" size={14} />
         </button>
       )}
+      {announcement === 'delve' && delveAnnouncement && (
+        <button
+          type="button"
+          data-testid="announce-delve-chip"
+          aria-label={`Deep Delve under strength — gear factor times ${delveAnnouncement.gearFactor.toFixed(2)}, below the times 0.80 floor, so the delve pays as Surface. Opens the extraction rundown.`}
+          onClick={openDelve}
+          className="bl-panel relative flex min-h-[40px] w-full items-center gap-2 overflow-hidden px-2.5 py-1.5 text-left"
+        >
+          <ClaimPulse color={DELVE_ACCENT} testId="announce-delve-pulse" />
+          <PxIcon name="pick" size={15} />
+          <span
+            className="whitespace-nowrap text-[11px] font-black uppercase tracking-wider"
+            style={{ color: DELVE_ACCENT }}
+          >
+            Deep Delve &lt; ×0.80
+          </span>
+          <span className="min-w-0 flex-1 truncate text-xs font-bold text-text-primary">
+            Paying as Surface at ×{delveAnnouncement.gearFactor.toFixed(2)}
+          </span>
+          <PxIcon name="chevR" size={14} />
+        </button>
+      )}
+      {announcement === 'dispatch' && dispatchAnnouncement && (
+        <button
+          type="button"
+          data-testid="announce-dispatch-chip"
+          aria-label={
+            dispatchAnnouncement.count === 1
+              ? 'Dispatch ready — a crew is back, its payout waiting on recall. Opens Dispatch.'
+              : `Dispatch ready — ${dispatchAnnouncement.count} crews are back, payouts waiting on recall. Opens Dispatch.`
+          }
+          onClick={openDispatch}
+          className="bl-panel relative flex min-h-[40px] w-full items-center gap-2 overflow-hidden px-2.5 py-1.5 text-left"
+        >
+          <ClaimPulse color={DISPATCH_ACCENT} testId="announce-dispatch-pulse" />
+          <PxIcon name="signal" size={15} />
+          <span
+            className="whitespace-nowrap text-[11px] font-black uppercase tracking-wider"
+            style={{ color: DISPATCH_ACCENT }}
+          >
+            {dispatchAnnouncement.count === 1 ? 'Dispatch ready' : `Dispatch ready ×${dispatchAnnouncement.count}`}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-xs font-bold text-text-primary">
+            {dispatchAnnouncement.count === 1 ? 'Crew back — payout waiting' : 'Crews back — payouts waiting'}
+          </span>
+          <PxIcon name="chevR" size={14} />
+        </button>
+      )}
 
       {/* Unspent skill points — the standing-action chip under the
           announcement line (see the derivation above). Amber is
@@ -838,7 +929,7 @@ export const DashboardTopBar: React.FC<DashboardTopBarProps> = ({ onNavigate }) 
                 record the sheet says so plainly: the OFFLINE
                 button is this sheet's door in every state. */}
             {lastSettlement ? (
-              <OfflineRecapCard onDone={() => setSheet(null)} />
+              <OfflineRecapCard onDone={() => setSheet(null)} onNavigate={onNavigate} />
             ) : (
               <MobileCard className="p-4">
                 <p className="text-sm font-bold text-text-primary">Nothing held right now</p>

@@ -1,5 +1,7 @@
 # The Market
 
+The first time you open the Market, a one-line callout under the resource bar says what the place is; tap it and it never prints again. The same first-arrival line introduces the [[Repair Board]], [[Shield Tech]], [[Research]], and the Deep Delve on their own surfaces.
+
 The Market is where hunters trade with each other. It lives on the Market
 tab, whose **rail of stops** — **Buy · Sell · Vendor · Repair · Shield
 Tech · Rep Desk** — runs across the

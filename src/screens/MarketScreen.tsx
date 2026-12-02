@@ -52,6 +52,7 @@ import type { GearItem, Weapon } from '@/types/items';
 import type { Listing, MarketHistory } from '@/types/market';
 import { ListingRow, GearCandidateRow, VehicleCandidateRow } from '@/components/market/ListingRow';
 import { fmtUnitPrice } from '@/lib/market/unitPriceLabel';
+import { BoardCallout } from '@/components/common/BoardCallout';
 
 const getNow = () => Date.now();
 
@@ -923,6 +924,7 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
     // density layer — the one section gap every tab now shares.
     <div className="space-y-2 px-2.5 pt-4 pb-20">
       <ResourceBar onOpenSettings={onNavigate ? () => onNavigate('settings') : undefined} />
+      <BoardCallout board="market" />
 
       {/* The rail: stops are destinations, current state lit.
           Listings now start in the first viewport — the rail is

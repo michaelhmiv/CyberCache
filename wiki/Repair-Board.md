@@ -10,6 +10,11 @@ a hire.
 Condition runs 0–100, and every repair job is measured in **condition
 points restored**.
 
+The first time you open the board, a one-line callout at its head says
+what the board is; tap it and it never prints again. The same
+first-arrival line introduces [[The Market]], [[Shield Tech]],
+[[Research]], and the Deep Delve.
+
 ## The two lanes
 
 **Hire a mechanic (the board).** Post your vehicle, name the points you

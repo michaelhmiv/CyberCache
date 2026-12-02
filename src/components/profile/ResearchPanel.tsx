@@ -17,6 +17,7 @@ import {
   type ResearchStateView,
 } from '@/content/research';
 import { Lamp, Module, Readout, SegBar, TapeBar } from './ResearchConsoleKit';
+import { BoardCallout } from '@/components/common/BoardCallout';
 import {
   AMBER,
   DANGER,
@@ -733,6 +734,7 @@ export const ResearchPanel: React.FC = () => {
 
   return (
     <div className="space-y-3">
+      <BoardCallout board="research" />
       <ClusterHeader state={state} />
       {state.activeEnrollment && (
         <SessionModule

@@ -593,6 +593,12 @@ export interface OfflineSettlementResult {
   vehicle?: ChefVehicleStatus;
   /** Feed events for UI display. */
   feedEvents: ChefClaimResult['feedEvents'];
+  /** Consumables the roaming engine burned across the settled
+   *  window (id → count) — the settle and claim routes both
+   *  return it (0012: offline ticks run the same consumable
+   *  engine as foreground claims); the Return Sheet prints the
+   *  total so the burn is never invisible. */
+  consumedConsumables?: Record<string, number>;
   /** Whether this is a cached (idempotent) result. */
   idempotent: boolean;
   /** Manufacturer Standing drip paid by this settlement (0043), when any. */

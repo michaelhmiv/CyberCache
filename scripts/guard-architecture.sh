@@ -240,6 +240,7 @@ ALLOWED_STORAGE=(
   "$SRC/lib/feedback/devicePreferences.ts:device-local feedback preferences — haptics on/off, reminder category opt-ins, quiet hours (PR-05; device UX state only, never progression — reminders schedule from server timestamps read live, never stored here)"
   "$SRC/lib/notifications/localReminders.ts:scheduled-reminder ledger — notification id + fire time per (category, entity) so re-syncs replace and cancellations are exact (PR-05; bookkeeping for OS notifications only, the completion times themselves are server facts re-read on every sync, never stored here)"
   "$SRC/store/slices/announcementsSlice.ts:sales-announcement watermark — timestamp + ids of sales already shown in the Sold chip (UI seen-marker only; sales are server ledger facts read from the activity log, never stored here, and a lost watermark re-derives after a silent first-read baseline)"
+  "$SRC/lib/boards/boardCallouts.ts:board-callout seen set — ids of first-arrival board introductions already dismissed (UI seen-marker only, PR-07; the callout never gates a board and no progression fact is stored here — a lost set simply re-offers the one-line introductions)"
   "$SRC/screens/SettingsScreen.tsx:writes the device-local hunter head-variant cosmetic preference (not progression)"
   "$SRC/screens/ChestScreen.tsx:UI fast-open cache animation preference (display pacing only, not progression)"
   "$SRC/test/:test files"

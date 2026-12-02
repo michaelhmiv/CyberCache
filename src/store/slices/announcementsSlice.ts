@@ -39,16 +39,40 @@
  *     seen; settlements newer than it announce, aggregated into
  *     one chip ("World Boss paid · +N cr").
  *
+ *  4. DEEP DELVE WARNING (fourth citizen, PR-07). A standing
+ *     warning, not an event: while the live delve is a Deep
+ *     Delve whose gear factor sits below ×0.80, the delve pays
+ *     as Surface (ExtractRundown's own derivation, lifted here
+ *     so the claim row can carry it too). It presents until
+ *     acknowledged or until the factor moves; acknowledging
+ *     suppresses that exact factor, so a further slide re-arms
+ *     the warning and a recovery clears it.
+ *
+ *  5. DISPATCH-READY (fifth citizen, PR-07). A dispatch crew
+ *     returns while the player is elsewhere and its payout waits
+ *     on a recall tap in the Dispatch bay — until this citizen
+ *     the only surface was the bay itself. The signal is the
+ *     dispatch board's own server read (getDispatchState): a
+ *     mission is ready when it is still 'active' and its ends_at
+ *     has passed. News follows the bench rule — a mission seen
+ *     out earlier this session that has since returned, or one
+ *     that returned inside the freshness window; a session guard
+ *     keeps a waiting crew from re-announcing on every read.
+ *
  * Baseline rule (shared with the Strip pulse): the FIRST sales
  * read establishes the watermark silently — opening the app
  * never replays a backlog of old sales as news. Announcements
  * live in this store (not in any screen), so they survive tab
  * switches and present when Home next renders; the claim row
- * shows at most one at a time, Sold before the World Boss
- * payout before bench-ready (the owner's follow-on order).
+ * shows at most one at a time, in the queue's priority order
+ * (owner ruling, 2026-12-01): Sold (money banked), the World
+ * Boss payout (a settled week auto-paid), the Deep Delve
+ * warning (a live delve is bleeding value now), dispatch-ready
+ * (money waiting), then bench-ready.
  */
 import { create } from 'zustand';
 import { fetchActivityLog, type ActivityRecord } from '@/lib/api/activityLogService';
+import type { ChefDispatchMission, ChefExtractionState } from '@/lib/chef/chefClient';
 
 export interface SoldAnnouncement {
   /** How many sales the chip aggregates. */
@@ -77,19 +101,55 @@ export interface WorldBossAnnouncement {
   latestWeek: string | null;
 }
 
-/** Which announcement the claim row shows (owner order: Sold first,
- *  then the World Boss payout, then bench-ready). */
-export type VisibleAnnouncement = 'sold' | 'worldboss' | 'bench' | null;
+export interface DispatchAnnouncement {
+  /** How many returned crews wait on a recall. */
+  count: number;
+}
+
+export interface DelveAnnouncement {
+  /** The live delve's gear factor (below the ×0.80 Deep Delve floor). */
+  gearFactor: number;
+}
+
+/** Which announcement the claim row shows (owner ruling,
+ *  2026-12-01: Sold, the World Boss payout, the Deep Delve
+ *  warning, dispatch-ready, bench-ready). */
+export type VisibleAnnouncement = 'sold' | 'worldboss' | 'delve' | 'dispatch' | 'bench' | null;
 
 export function visibleAnnouncement(state: {
   sold: SoldAnnouncement | null;
   bench: BenchAnnouncement | null;
   worldboss?: WorldBossAnnouncement | null;
+  dispatch?: DispatchAnnouncement | null;
+  delve?: DelveAnnouncement | null;
 }): VisibleAnnouncement {
   if (state.sold) return 'sold';
   if (state.worldboss) return 'worldboss';
+  if (state.delve) return 'delve';
+  if (state.dispatch) return 'dispatch';
   if (state.bench) return 'bench';
   return null;
+}
+
+/** A dispatch mission is READY when the board still shows it
+ *  active (unsettled) and its return time has passed — the crew
+ *  is back and the payout waits on the player's recall. */
+export function dispatchMissionReady(mission: ChefDispatchMission, now: number): boolean {
+  if (mission.status !== 'active') return false;
+  const endsAt = Date.parse(mission.ends_at);
+  return Number.isFinite(endsAt) && endsAt <= now;
+}
+
+/** The Deep Delve warning derivation — ExtractRundown's own
+ *  formula (the pass method is deep and the preview's gear
+ *  factor sits below ×0.80), shared so the claim row and the
+ *  rundown never disagree about when the delve is degraded. */
+export function deepDelveWarning(state: ChefExtractionState | null): DelveAnnouncement | null {
+  if (!state || !state.hasState) return null;
+  if (state.passMethod !== 'deep') return null;
+  const gearFactor = state.preview?.gearFactor ?? 1;
+  if (gearFactor >= 0.8) return null;
+  return { gearFactor };
 }
 
 /** The credited amount for one sold record: the accept rows'
@@ -261,6 +321,8 @@ interface AnnouncementsState {
   sold: SoldAnnouncement | null;
   bench: BenchAnnouncement | null;
   worldboss: WorldBossAnnouncement | null;
+  dispatch: DispatchAnnouncement | null;
+  delve: DelveAnnouncement | null;
   /** True while the Workshop screen (the bench itself) is mounted. */
   benchInView: boolean;
   setBenchInView: (inView: boolean) => void;
@@ -271,10 +333,16 @@ interface AnnouncementsState {
   acknowledgeSold: () => void;
   acknowledgeBench: () => void;
   acknowledgeWorldBoss: () => void;
+  acknowledgeDispatch: () => void;
+  acknowledgeDelve: () => void;
   /** Observe one workshop server view for completions (called by the workshop store's refresh). */
   observeWorkshop: (view: WorkshopViewObservation, now?: number) => void;
   /** Observe one world boss history read (called by the world boss store's load). */
   observeWorldBossHistory: (entries: readonly WorldBossHistoryObservation[]) => void;
+  /** Read the dispatch board and announce crews that returned as news. */
+  checkDispatch: (now?: number) => Promise<void>;
+  /** Observe the lifted extraction view for the Deep Delve warning. */
+  observeExtraction: (state: ChefExtractionState | null) => void;
 }
 
 // Session bookkeeping (module state, like the analytics
@@ -289,6 +357,14 @@ const announcedWeeks = new Set<string>();
  *  acknowledge path covers exactly these in the watermark. */
 let observedPaidWeeks: Array<{ isoWeek: string; settledAt: string }> = [];
 let salesCheckInFlight = false;
+// Dispatch mirrors the bench bookkeeping: missions seen out
+// this session, and missions already folded into the chip.
+const seenOutMissions = new Set<string>();
+const announcedMissionIds = new Set<string>();
+let dispatchCheckInFlight = false;
+// The delve factor the player has acknowledged; the warning
+// re-arms when the factor moves off this exact value.
+let acknowledgedDelveFactor: number | null = null;
 
 /** Test-only: restore pristine module state between suites. */
 export function __resetAnnouncementsForTests(): void {
@@ -298,6 +374,10 @@ export function __resetAnnouncementsForTests(): void {
   announcedWeeks.clear();
   observedPaidWeeks = [];
   salesCheckInFlight = false;
+  seenOutMissions.clear();
+  announcedMissionIds.clear();
+  dispatchCheckInFlight = false;
+  acknowledgedDelveFactor = null;
 }
 
 export const useAnnouncementsStore = create<AnnouncementsState>()((set, get) => {
@@ -321,6 +401,8 @@ export const useAnnouncementsStore = create<AnnouncementsState>()((set, get) => 
     sold: null,
     bench: null,
     worldboss: null,
+    dispatch: null,
+    delve: null,
     benchInView: false,
 
     setBenchInView: (inView) => set({ benchInView: inView }),
@@ -419,6 +501,64 @@ export const useAnnouncementsStore = create<AnnouncementsState>()((set, get) => 
           latestWeek: newest.isoWeek,
         },
       });
+    },
+
+    acknowledgeDispatch: () => set({ dispatch: null }),
+
+    acknowledgeDelve: () => {
+      // Suppress the acknowledged factor exactly: the warning
+      // returns only if the factor moves (a further slide) —
+      // a recovery clears it in observeExtraction.
+      acknowledgedDelveFactor = get().delve?.gearFactor ?? acknowledgedDelveFactor;
+      set({ delve: null });
+    },
+
+    checkDispatch: async (now = Date.now()) => {
+      if (dispatchCheckInFlight) return;
+      dispatchCheckInFlight = true;
+      try {
+        const { getDispatchState } = await import('@/lib/chef/chefClient');
+        const result = await getDispatchState();
+        const missions = result.dispatch?.missions ?? [];
+        const fresh: ChefDispatchMission[] = [];
+        for (const mission of missions) {
+          if (!dispatchMissionReady(mission, now)) {
+            if (mission.status === 'active') seenOutMissions.add(mission.id);
+            continue;
+          }
+          if (announcedMissionIds.has(mission.id)) continue;
+          // News, bench rule: the crew was seen out this
+          // session, or it returned inside the freshness window.
+          const endsAt = Date.parse(mission.ends_at);
+          const returnedFreshly = Number.isFinite(endsAt) && now - endsAt <= BENCH_COMPLETION_FRESH_MS;
+          if (seenOutMissions.has(mission.id) || returnedFreshly) fresh.push(mission);
+        }
+        if (fresh.length === 0) return;
+        for (const mission of fresh) announcedMissionIds.add(mission.id);
+        const pending = get().dispatch;
+        set({ dispatch: { count: (pending?.count ?? 0) + fresh.length } });
+      } catch {
+        // Announcements never surface their own failures.
+      } finally {
+        dispatchCheckInFlight = false;
+      }
+    },
+
+    observeExtraction: (state) => {
+      const warning = deepDelveWarning(state);
+      if (!warning) {
+        acknowledgedDelveFactor = null;
+        if (get().delve) set({ delve: null });
+        return;
+      }
+      if (acknowledgedDelveFactor === warning.gearFactor) {
+        if (get().delve) set({ delve: null });
+        return;
+      }
+      const current = get().delve;
+      if (!current || current.gearFactor !== warning.gearFactor) {
+        set({ delve: warning });
+      }
     },
 
     observeWorkshop: (view, now = Date.now()) => {
