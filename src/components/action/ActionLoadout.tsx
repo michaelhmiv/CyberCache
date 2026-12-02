@@ -38,6 +38,7 @@ import { ConsumablesChips } from '@/components/action/ConsumablesChips';
 import { HelpHint } from '@/components/common/HelpHint';
 import { SlotGearPicker } from '@/components/action/SlotGearPicker';
 import { PresetSwitcher } from '@/components/action/PresetSwitcher';
+import { SynergyStrip } from '@/components/action/SynergyStrip';
 import { SwapUndoToast } from '@/components/action/SwapUndoToast';
 import { PixelPaintedHunterActor } from '@/components/pixelArt/PixelPaintedHunterActor';
 import { PixelWeapon } from '@/components/pixelArt/PixelWeapon';
@@ -490,7 +491,7 @@ export const ActionLoadout: React.FC<ActionLoadoutProps> = ({
   // ordnance into DPS) prices claims and duels server-side; it is
   // not a display number and no longer prints here (gear-truth
   // slice: the same SMG read 146 on Home and 598 in this header).
-  const { summary } = useCharacterStatSummary();
+  const { summary, snapshot } = useCharacterStatSummary();
   const dps = summary.all.find((entry) => entry.key === 'dps')?.value ?? 0;
 
   // The figure is the fielded hunter's painting (paintings-only
@@ -728,6 +729,11 @@ export const ActionLoadout: React.FC<ActionLoadoutProps> = ({
         </div>
       </div>
       )}
+
+      {/* Build synergies (PR-11): the set-bonus identity strip —
+          management surface, so like the preset switcher it lives
+          only in the gear home, never in read-only display mode. */}
+      {!readOnly && <SynergyStrip synergy={snapshot} />}
 
       {/* Collapsed summary strip — builds are management, so they live
           only in the gear home (hidden in read-only display mode). */}

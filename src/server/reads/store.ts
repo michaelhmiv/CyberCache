@@ -19,7 +19,7 @@
  * cc_get_public_profile / leaderboard projections) — never the profile row.
  */
 import type { PgQuery } from '../auth/store';
-import { isUsableWeaponPayload } from '../gameplay/serverLoadout';
+import { isUsableWeaponPayload, synergyResolutionFromRecords } from '../gameplay/serverLoadout';
 import type { GearItem } from '../../types/items';
 import { utcDayStartIso } from '../../lib/bossFees';
 import {
@@ -270,6 +270,10 @@ export interface ProfileLifetimeInput {
     legendary_cores: number;
     cache_rank_tokens: number;
     cache_rank_spends: Record<string, number>;
+    /** PR-11: hunter context for the showcase's combo resolution. Optional — folds seeded without it resolve no combos. */
+    skill_spends?: Record<string, number>;
+    active_hunter_id?: string | null;
+    action_skill_selection?: string | null;
   };
   discoveries: CollectionDiscoveryData[];
   /** The player's OWN ledger rows (folds never read another player's rows for counts). */
@@ -418,6 +422,8 @@ export interface ProfileLifetimeData {
     cache_rank_tokens: number;
     cache_rank_total_ranks: number;
     collections_discovered: number;
+    /** PR-11: Overclock Combo names completed by the equipped build (see PlayerShowcaseData). */
+    discovered_combos: string[];
   };
 }
 
@@ -628,6 +634,14 @@ export interface PlayerShowcaseData {
   cache_rank_tokens: number;
   cache_rank_total_ranks: number;
   collections_discovered: number;
+  /**
+   * PR-11: names of the Overclock Combos the player's CURRENTLY
+   * EQUIPPED build completes, resolved server-side from the same
+   * records the engines price (equipped items + effective skill
+   * points). Names only — no points, no gear details beyond what the
+   * shelf already shows.
+   */
+  discovered_combos: string[];
 }
 
 export interface PublicProfileData {
@@ -1459,6 +1473,20 @@ export function computeProfileLifetime(input: ProfileLifetimeInput): ProfileLife
       cache_rank_tokens: input.profile.cache_rank_tokens,
       cache_rank_total_ranks: cacheRankTotalRanks,
       collections_discovered: input.discoveries.length,
+      // PR-11: the equipped build's completed Overclock Combos,
+      // resolved from the fold's own item rows (equipped only) + the
+      // profile's skill context — the same resolution the Chef
+      // prices, projected to names for the public shelf.
+      discovered_combos: synergyResolutionFromRecords(
+        input.items
+          .filter((item) => item.equipped_slot != null)
+          .map((item) => item.payload as unknown as GearItem),
+        input.profile.skill_spends ?? {},
+        {
+          active_hunter_id: input.profile.active_hunter_id ?? null,
+          action_skill_selection: input.profile.action_skill_selection ?? null,
+        },
+      ).activeCombos.map((combo) => combo.name),
     },
   };
 }
@@ -1844,6 +1872,9 @@ export class InMemoryReadStore implements ReadStore {
         legendary_cores: profile.legendary_cores ?? 0,
         cache_rank_tokens: profile.cache_rank_tokens ?? 0,
         cache_rank_spends: profile.cache_rank_spends ?? {},
+        skill_spends: profile.skill_spends ?? {},
+        active_hunter_id: profile.active_hunter_id ?? null,
+        action_skill_selection: profile.action_skill_selection ?? null,
       },
       discoveries: (this.seed.discoveries ?? [])
         .filter((d) => d.user_id === playerId)
@@ -2052,6 +2083,7 @@ export class InMemoryReadStore implements ReadStore {
           cache_rank_tokens: 0,
           cache_rank_total_ranks: 0,
           collections_discovered: 0,
+          discovered_combos: [],
         };
     return {
       player_id: s.user_id,
@@ -2627,7 +2659,7 @@ export class PgReadStore implements ReadStore {
   }
   async getProfileStats(playerId: string): Promise<ProfileLifetimeData | null> {
     const { rows: profileRows } = await this.db.query(
-      'select legendary_cores, cache_rank_tokens, cache_rank_spends from public.profiles where id = $1',
+      'select legendary_cores, cache_rank_tokens, cache_rank_spends, skill_spends, active_hunter_id, action_skill_selection from public.profiles where id = $1',
       [playerId],
     );
     if (!profileRows.length) return null;
@@ -2715,6 +2747,9 @@ export class PgReadStore implements ReadStore {
         legendary_cores: num(profileRow.legendary_cores),
         cache_rank_tokens: num(profileRow.cache_rank_tokens),
         cache_rank_spends: (profileRow.cache_rank_spends as Record<string, number>) ?? {},
+        skill_spends: (profileRow.skill_spends as Record<string, number>) ?? {},
+        active_hunter_id: (profileRow.active_hunter_id as string | null) ?? null,
+        action_skill_selection: (profileRow.action_skill_selection as string | null) ?? null,
       },
       discoveries,
       ledger: (ledgerRows as Row[]).map((row) => ({
@@ -2894,6 +2929,7 @@ export class PgReadStore implements ReadStore {
           cache_rank_tokens: 0,
           cache_rank_total_ranks: 0,
           collections_discovered: 0,
+          discovered_combos: [],
         };
     return { ...base, showcase };
   }

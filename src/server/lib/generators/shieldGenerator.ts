@@ -36,7 +36,8 @@ export function generateShield(level: number = 1, externalRng?: () => number, ra
   const elemKeys = Object.values(Element);
   const element = pickWeighted(elemKeys, [1, 1, 1, 1, 1, 1], rng);
 
-  // Pick a manufacturer for activity module purposes
+  // Pick a manufacturer: feeds the activity module AND persists on
+  // the item as its gear-set breakpoint tag (PR-11).
   const shieldMfg = SHIELD_MANUFACTURERS[seededInt(0, SHIELD_MANUFACTURERS.length - 1, rng)];
 
   const baseHp = 150 + level * 30;
@@ -124,5 +125,9 @@ export function generateShield(level: number = 1, externalRng?: () => number, ra
     isLocked: false,
     pixelSeed,
     behavior,
+    // PR-11: persist the manufacturer rolled above (it already fed
+    // the activity module) so the shield counts toward gear-set
+    // breakpoints. No new RNG draw — determinism is unchanged.
+    manufacturer: shieldMfg,
   };
 }

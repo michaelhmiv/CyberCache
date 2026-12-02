@@ -241,6 +241,7 @@ ALLOWED_STORAGE=(
   "$SRC/lib/notifications/localReminders.ts:scheduled-reminder ledger — notification id + fire time per (category, entity) so re-syncs replace and cancellations are exact (PR-05; bookkeeping for OS notifications only, the completion times themselves are server facts re-read on every sync, never stored here)"
   "$SRC/store/slices/announcementsSlice.ts:sales-announcement watermark — timestamp + ids of sales already shown in the Sold chip (UI seen-marker only; sales are server ledger facts read from the activity log, never stored here, and a lost watermark re-derives after a silent first-read baseline)"
   "$SRC/screens/SettingsScreen.tsx:writes the device-local hunter head-variant cosmetic preference (not progression)"
+  "$SRC/screens/ChestScreen.tsx:UI fast-open cache animation preference (display pacing only, not progression)"
   "$SRC/test/:test files"
 )
 

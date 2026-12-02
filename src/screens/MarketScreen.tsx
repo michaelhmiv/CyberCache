@@ -327,6 +327,22 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
     useMarketStore.getState().clearSellSegmentIntent();
   }
 
+  // Sell-item deep link (PR-02 "Send to Market" from ChestScreen):
+  // lands on Sell → Sell, clears filters so the item is guaranteed
+  // visible, and pins the item to the top of the Sell list ready to
+  // price and list (still guest-gated at List submit via guardTransact).
+  const sellItemIntent = useMarketStore((s) => s.sellItemIntent);
+  const [appliedSellItemSeq, setAppliedSellItemSeq] = useState<number | null>(null);
+  const [pinnedSellItemId, setPinnedSellItemId] = useState<string | null>(null);
+  if (sellItemIntent && sellItemIntent.seq !== appliedSellItemSeq) {
+    setAppliedSellItemSeq(sellItemIntent.seq);
+    setPinnedSellItemId(sellItemIntent.itemId);
+    setSellSegment('sell');
+    setSellSearch('');
+    setSellFilterRarity(null);
+    useMarketStore.getState().clearSellItemIntent();
+  }
+
   // Reading your own trade record marks sales as seen: if the
   // player opens History themselves, a pending Sold announcement
   // is stale news and clears (the announcements store advances
@@ -520,6 +536,10 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
       .filter((item) => !sellSearch || item.name.toLowerCase().includes(sellSearch.toLowerCase()))
       .filter((item) => !sellFilterRarity || item.rarity === sellFilterRarity)
       .sort((a, b) => {
+        if (pinnedSellItemId) {
+          if (a.id === pinnedSellItemId && b.id !== pinnedSellItemId) return -1;
+          if (b.id === pinnedSellItemId && a.id !== pinnedSellItemId) return 1;
+        }
         if (sellSort === 'power') {
           const aPow = isWeapon(a) ? a.combatPower : 0;
           const bPow = isWeapon(b) ? b.combatPower : 0;
@@ -531,7 +551,7 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
         }
         return a.name.localeCompare(b.name);
       });
-  }, [tradeableItems, sellSearch, sellFilterRarity, sellSort]);
+  }, [tradeableItems, sellSearch, sellFilterRarity, sellSort, pinnedSellItemId]);
 
   const sortedMyListings = useMemo(() => {
     return [...myListings]
@@ -1132,8 +1152,20 @@ export const MarketScreen: React.FC<MarketScreenProps> = ({ onNavigate, active =
             const price = listingPrice[item.id] || defaultPrice(item);
             const preview = feePreview(price, skillBonuses, item.sourceTag);
             const stats = priceStats[gearIdentityKeyForItem(item)];
+            const isPinned = pinnedSellItemId === item.id;
             return (
-              <div key={item.id} className="bl-card space-y-2 p-2.5" style={{ borderLeftColor: rarityColor(item.rarity), borderLeftWidth: 4 }}>
+              <div
+                key={item.id}
+                data-testid={isPinned ? 'market-sell-pinned-item' : undefined}
+                className={`bl-card space-y-2 p-2.5 ${isPinned ? 'ring-1 ring-amber/70' : ''}`}
+                style={{ borderLeftColor: rarityColor(item.rarity), borderLeftWidth: 4 }}
+              >
+                {isPinned && (
+                  <div className="flex items-center gap-1 text-[11px] font-bold text-amber">
+                    <PxIcon name="tag" size={12} />
+                    Selected to list
+                  </div>
+                )}
                 <GearCandidateRow item={item} onInspect={() => { setInspectItem(item); setInspectListing(null); }} />
                 <div className="flex items-center gap-2">
                   <input type="number" value={price} onChange={(e) => setListingPrice((p) => ({ ...p, [item.id]: Number(e.target.value) }))} className="flex-1 rounded-lg border border-border bg-surface-raised px-2 py-1.5 text-xs text-text-primary" />

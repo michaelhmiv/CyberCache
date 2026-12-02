@@ -75,6 +75,8 @@ The panel derives its small print honestly: **K/D** is your kills divided by you
 
 Directly under the Lifetime Record sits the **[[Activity Log]]** door: where the panel totals your history, the log lists it — every drop with its receipt and the odds it rolled, every trade, craft, boss fight, and while-away settlement, back to the account's first day.
 
+Your Profile also carries a **Build Identity** panel: the manufacturer set breakpoints your equipped gear has lit ([[Gear#manufacturer-set-bonuses]]) and the [[Legendary-Effects#overclock-combos|Overclock Combos]] your current build has discovered, each with its pairing and payoff. It reads the build you are wearing right now — swap a piece and the panel tells the new story. The combos print on your public profile's Trophy Shelf too, so another hunter can read your build's signature at a glance.
+
 Three figures carry their history on their face:
 
 - **Lifetime deaths** counts every death the server has recorded — the full record, reaching back to when deaths first became server-recorded facts.

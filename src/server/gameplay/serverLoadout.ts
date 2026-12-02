@@ -21,8 +21,15 @@ import { type ClassModBoosts } from '../../lib/skills/skillBonuses';
 import {
   activeHunterId,
   computeHunterSkillBonuses,
+  effectivePointsForHunter,
   type HunterId,
 } from '../../lib/hunters/hunters';
+import {
+  applySynergyModifiers,
+  resolveBuildSynergies,
+  type BuildSynergyResolution,
+  type SynergyGearInput,
+} from '../../content/buildSynergies';
 import type { ClassMod, GearItem, Ordnance, Relic, Shield, Weapon } from '../../types/items';
 import type { EquippedItemEntry } from './store';
 
@@ -72,7 +79,56 @@ export function skillBonusesFromRecords(
 ): Record<string, number> {
   const hunterId =
     typeof hunter === 'string' ? hunter : activeHunterId(hunter ?? undefined);
-  return computeHunterSkillBonuses(skillSpends, classModBoostsFromGear(equippedGear), hunterId);
+  const bonuses = computeHunterSkillBonuses(skillSpends, classModBoostsFromGear(equippedGear), hunterId);
+  // Build synergies (PR-11): folded into the SAME derived record, so
+  // every engine that prices from this derivation — roaming, boss,
+  // endless, offline settlement, extraction, and the World Boss route
+  // (PR-08, which builds its sim record here) — prices manufacturer
+  // breakpoints and Overclock Combos identically, from the one
+  // resolution in src/content/buildSynergies.ts. This is itemization
+  // from equipped gear, NOT Manufacturer Standing (reputation only).
+  return applySynergyModifiers(bonuses, synergyModifiersFromRecords(equippedGear, skillSpends, hunterId));
+}
+
+/** Slot-shape classification of a flat equipped array for the synergy resolver. */
+export function synergyGearFromEquipped(equippedGear: GearItem[]): SynergyGearInput {
+  const weapons = equippedGear.filter((g): g is Weapon => 'weaponType' in g);
+  const shield = equippedGear.find((g): g is Shield => 'mitigation' in g);
+  const classMod = equippedGear.find((g): g is ClassMod => 'treeBonus' in g);
+  const ordnance = equippedGear.find(
+    (g): g is Ordnance => 'damage' in g && !('weaponType' in g),
+  );
+  const relic = equippedGear.find(
+    (g): g is Relic =>
+      'affixes' in g && !('weaponType' in g) && !('damage' in g) && !('hp' in g) && !('treeBonus' in g),
+  );
+  return { weapons, shield, classMod, relic, ordnance };
+}
+
+/**
+ * The synergy half of the derivation on its own (PR-11): resolves
+ * breakpoints + combos from server records — equipped gear for the
+ * manufacturer tags and effect ids, EFFECTIVE skill points (spends +
+ * class-mod boosts, hunter-scoped) for the combo nodes, exactly the
+ * points the skill derivation above prices.
+ */
+export function synergyResolutionFromRecords(
+  equippedGear: GearItem[],
+  skillSpends: Record<string, number>,
+  hunter?: HunterId | { active_hunter_id?: string | null; action_skill_selection?: string | null } | null,
+): BuildSynergyResolution {
+  const hunterId =
+    typeof hunter === 'string' ? hunter : activeHunterId(hunter ?? undefined);
+  const effective = effectivePointsForHunter(skillSpends, classModBoostsFromGear(equippedGear), hunterId);
+  return resolveBuildSynergies(synergyGearFromEquipped(equippedGear), effective);
+}
+
+export function synergyModifiersFromRecords(
+  equippedGear: GearItem[],
+  skillSpends: Record<string, number>,
+  hunter?: HunterId | { active_hunter_id?: string | null; action_skill_selection?: string | null } | null,
+): Record<string, number> {
+  return synergyResolutionFromRecords(equippedGear, skillSpends, hunter).modifiers;
 }
 
 /** Per-slot gear fields the boss sim consumes (BossSimulationInput minus boss/intent fields). */

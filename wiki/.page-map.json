@@ -541,6 +541,16 @@
         "src/lib/api/activityLogService.ts",
         "src/lib/activity/activityLogView.ts"
       ]
+    },
+    {
+      "pages": [
+        "wiki/Gear.md",
+        "wiki/Combat.md",
+        "wiki/Legendary-Effects.md"
+      ],
+      "sources": [
+        "src/content/buildSynergies.ts"
+      ]
     }
   ],
   "mode": "fail",

@@ -374,4 +374,66 @@ describe('cache reveal — settled end state presents', () => {
     fireEvent.click(within(holdActions2).getByRole('button', { name: 'Collect' }));
     expect(await screen.findByTestId('cache-reveal-deck', {}, { timeout: 10_000 })).toBeTruthy();
   }, 30_000);
+
+  it('hit-testing invariants (#572): stage isolates decorative layers, settled moment is pointer-transparent, deck footer is pinned outside item-stat-deck, and post-Collect OPEN WITH KEY chains cleanly', async () => {
+    const first = makeWeapon('cache-w1', 'Cache Reaver');
+    const second = makeWeapon('cache-w2', 'Second Saint', { rarity: Rarity.Epic });
+    mockMakeItem
+      .mockResolvedValueOnce({
+        item: { id: first.id, is_locked: false, payload: { ...first } },
+        cache_lane: { keys: 2, rule: '' },
+        profile: { cache_tokens: 3 },
+      } as never)
+      .mockResolvedValueOnce({
+        item: { id: second.id, is_locked: false, payload: { ...second } },
+        cache_lane: { keys: 1, rule: '' },
+        profile: { cache_tokens: 3 },
+      } as never);
+
+    render(<ChestScreen />);
+    fireEvent.click(await screen.findByRole('button', { name: 'OPEN WITH KEY (3)' }));
+
+    // While held: stage isolates z-40/z-50 decorative layers, settled
+    // LootMoment yields pointer events, header is pointer-transparent,
+    // and the action slot sits at z-20.
+    const holdActions = await screen.findByTestId('cache-reveal-hold-actions', {}, { timeout: 10_000 });
+    const stage = screen.getByTestId('cache-reveal-stage');
+    const moment = screen.getByTestId('cache-loot-moment');
+    const headerWrap = screen.getByText('CACHE DECRYPTED').parentElement;
+    const actionsSlot = screen.getByTestId('cache-reveal-actions-slot');
+
+    expect(stage.className).toContain('isolate');
+    expect(moment.className).toContain('pointer-events-none');
+    expect(moment.getAttribute('role')).toBeNull();
+    expect(headerWrap?.className).toContain('pointer-events-none');
+    expect(actionsSlot.className).toContain('z-20');
+
+    // Release hold -> settled deck: Open Another / Collect live in a
+    // dedicated pinned shrink-0 footer sibling outside item-stat-deck.
+    fireEvent.click(within(holdActions).getByRole('button', { name: 'Collect' }));
+    const deck = await screen.findByTestId('cache-reveal-deck', {}, { timeout: 10_000 });
+    const deckActions = screen.getByTestId('cache-reveal-deck-actions');
+    const statDeck = within(deck).getByTestId('item-stat-deck');
+
+    expect(deck.className).toContain('flex-col');
+    expect(deckActions.className).toContain('shrink-0');
+    expect(deckActions.className).toContain('z-20');
+    expect(statDeck.contains(deckActions)).toBe(false);
+    expect(deckActions.contains(statDeck)).toBe(false);
+
+    // Collect closes the overlay completely and OPEN WITH KEY immediately
+    // triggers a fresh open without reload/re-entry.
+    fireEvent.click(within(deckActions).getByRole('button', { name: 'Collect' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('cache-reveal-overlay')).toBeNull();
+      expect(screen.queryByTestId('item-stat-deck')).toBeNull();
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'OPEN WITH KEY (3)' }));
+    await waitFor(() => expect(mockMakeItem).toHaveBeenCalledTimes(2));
+    await waitFor(
+      () => expect(screen.getByTestId('loot-card-hero').textContent).toContain('Second Saint'),
+      { timeout: 10_000 },
+    );
+  }, 30_000);
 });

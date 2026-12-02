@@ -44,6 +44,14 @@ interface MarketState {
   sellSegmentIntent: { segment: 'sell' | 'mine' | 'history'; seq: number } | null;
   requestSellSegment: (segment: 'sell' | 'mine' | 'history') => void;
   clearSellSegmentIntent: () => void;
+  /** Sell-item deep link: a one-shot intent naming a specific item
+   *  a launcher (e.g. ChestScreen's "Send to Market") wants pinned
+   *  to the top of the Sell list. MarketScreen consumes + clears on
+   *  arrival; `seq` makes a repeat intent re-apply even while Market
+   *  is mounted. */
+  sellItemIntent: { itemId: string; seq: number } | null;
+  requestSellItem: (itemId: string) => void;
+  clearSellItemIntent: () => void;
   /** Buy-lane browse deep link: a one-shot intent naming the Buy
    *  category (and optionally a search term) a remedy door elsewhere
    *  in the app wants to land the player ON — e.g. a service board's
@@ -91,6 +99,12 @@ export const useMarketStore = create<MarketState>()((set) => ({
   sellSegmentIntent: null,
   requestSellSegment: (segment) => set({ sellSegmentIntent: { segment, seq: Date.now() } }),
   clearSellSegmentIntent: () => set({ sellSegmentIntent: null }),
+  sellItemIntent: null,
+  requestSellItem: (itemId) =>
+    set((s) => ({
+      sellItemIntent: { itemId, seq: Math.max(Date.now(), (s.sellItemIntent?.seq ?? 0) + 1) },
+    })),
+  clearSellItemIntent: () => set({ sellItemIntent: null }),
   buyBrowseIntent: null,
   requestBuyBrowse: (category, search = null, manufacturer = null) =>
     set({ buyBrowseIntent: { category, search, manufacturer, seq: Date.now() } }),

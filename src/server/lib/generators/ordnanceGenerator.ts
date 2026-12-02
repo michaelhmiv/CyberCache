@@ -118,5 +118,7 @@ export function generateOrdnance(level: number = 1, externalRng?: () => number, 
     sourceTag: DropSource.WorldDrop,
     isLocked: false,
     pixelSeed,
+    // PR-11: persist the generation roll for gear-set breakpoints.
+    manufacturer: ordnanceMfg,
   };
 }

@@ -115,6 +115,24 @@ export const PublicShowcase: React.FC<{ showcase: PlayerShowcaseData }> = ({ sho
         />
       ))
     )}
+    {(showcase.discovered_combos ?? []).length > 0 && (
+      <div data-testid="public-discovered-combos">
+        <div className="mb-1 flex items-center gap-2">
+          <PxIcon name="bolt" size={13} className="text-purple-300" />
+          <div className="text-[11px] font-black uppercase tracking-wide text-text-primary">Discovered Combos</div>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {showcase.discovered_combos.map((name) => (
+            <span
+              key={name}
+              className="inline-flex items-center gap-1 border border-purple-400/40 bg-purple-500/15 px-2 py-0.5 text-[11px] font-bold text-purple-300"
+            >
+              {name}
+            </span>
+          ))}
+        </div>
+      </div>
+    )}
     <ShowcaseFactChips showcase={showcase} />
   </div>
 );

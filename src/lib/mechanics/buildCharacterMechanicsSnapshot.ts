@@ -7,6 +7,14 @@ import { computeCanonicalMaxHp, computeHunterMaxHp } from '@/lib/combat/damageCo
 import { computeEffectiveDpsFromGear } from '@/lib/combat/loadoutSurvival';
 import { computeSkillBonuses } from '@/lib/skills/skillBonuses';
 import { cacheRankBonuses } from '@/content/cacheRank';
+import {
+  resolveBuildSynergies,
+  synergyCompositeDps,
+  type ActiveCombo,
+  type ActiveSynergy,
+  type BuildSynergyResolution,
+} from '@/content/buildSynergies';
+import type { Manufacturer } from '@/types/game';
 import { computeBossRelativeDps, computeStandardDps } from '@/lib/stats/dpsChain';
 import { STAT_SOURCE_BUCKETS, type StatSourceBucket } from '@/lib/stats/sourceBuckets';
 
@@ -43,6 +51,19 @@ export type CharacterMechanicsSnapshot = {
   scrapModifier: MechanicsScalar;
   xpModifier: MechanicsScalar;
   offlineEarningModifier: MechanicsScalar;
+  /**
+   * Build synergies (PR-11): the ONE resolution from
+   * src/content/buildSynergies.ts — equipped-manufacturer counts, the
+   * active gear-set breakpoints and Overclock Combos, and their summed
+   * raw modifiers. The scalars above already include these modifiers
+   * (folded at the same composite weights the boss simulator uses);
+   * these fields exist so surfaces (Synergy Strip, The Trade, Profile)
+   * can NAME the build identity without recomputing anything.
+   */
+  synergyCounts: Partial<Record<Manufacturer, number>>;
+  activeSynergies: ActiveSynergy[];
+  activeCombos: ActiveCombo[];
+  synergyModifiers: Record<string, number>;
 };
 
 export type BuildCharacterMechanicsSnapshotInput = {
@@ -123,17 +144,28 @@ export function buildCharacterMechanicsSnapshot(input: BuildCharacterMechanicsSn
   const effectiveHp = Math.round(maxHp / Math.max(0.2, 1 - mitigation));
   const standardWeaponDps = weapons.reduce((sum, weapon) => sum + computeStandardDps(weapon), 0);
   const skills = computeSkillBonuses(input.spentSkills);
+  // Build synergies (PR-11): resolved ONCE here from the equipped
+  // gear + the hunter's effective skill points (the production caller
+  // passes cc_skill_effective_points, so class-mod node boosts can
+  // complete Overclock Combos). The folds below use the module's own
+  // composite weights — the same numbers the boss simulator and the
+  // Chef engines price from the same resolution.
+  const synergy: BuildSynergyResolution = resolveBuildSynergies(
+    { weapons, shield: input.shield, classMod: input.classMod, relic: input.relic, ordnance: input.ordnance },
+    input.spentSkills,
+  );
+  const synergyDps = synergyCompositeDps(synergy.modifiers);
   const roamingInput = {
     weapons,
     ordnance: input.ordnance ?? null,
     relic: input.relic ?? null,
     classMod: input.classMod ?? null,
-    skillStatusChance: skills.statusChance ?? 0,
+    skillStatusChance: (skills.statusChance ?? 0) + (synergy.modifiers.statusChance ?? 0),
   };
   const roamingBaseDps = computeEffectiveDpsFromGear({ ...roamingInput, skillDpsMult: 1 });
   const roamingDps = computeEffectiveDpsFromGear({
     ...roamingInput,
-    skillDpsMult: 1 + (skills.dps ?? 0) + cacheRankDamageBonus,
+    skillDpsMult: 1 + (skills.dps ?? 0) + synergyDps + cacheRankDamageBonus,
   });
   const bossRelativeDps = input.boss
     ? computeBossRelativeDps(weapons, input.boss.weaknesses, input.boss.resistances)
@@ -171,14 +203,19 @@ export function buildCharacterMechanicsSnapshot(input: BuildCharacterMechanicsSn
   // rather than threaded into the per-weapon chain to keep the snapshot
   // fast and the contribution trace readable. For the authoritative combat
   // number, use bossSimulator.simulateBoss() which runs the full chain.
-  const playerDamageBonus = skillDamageBonus + gearDamageBonus + skillBossBonus + gearBossBonus + cacheRankDamageBonus;
+  // Synergy damage joins the lump at the SIMULATOR's composite
+  // weights (synergyCompositeDps), not this scalar's looser skill
+  // weights — a synergy must promise exactly what the sim prices.
+  const playerDamageBonus = skillDamageBonus + gearDamageBonus + skillBossBonus + gearBossBonus + cacheRankDamageBonus + synergyDps;
   const bossDpsAfterPlayerMods = bossRelativeDps * (1 + playerDamageBonus);
   const weaponShieldBreak = weapons.reduce((sum, weapon) => sum + computeStandardDps(weapon) * Math.max(0, weapon.shieldDamageMod), 0);
   const weaponArmorBreak = weapons.reduce((sum, weapon) => sum + computeStandardDps(weapon) * Math.max(0, weapon.armorDamageMod), 0);
   const skillShieldBreak = standardWeaponDps * (skillTotal(input.spentSkills, 'shieldDamageMod') + skillTotal(input.spentSkills, 'ordnanceShieldBreak'));
   const skillArmorBreak = standardWeaponDps * (skillTotal(input.spentSkills, 'armorDamageMod') + skillTotal(input.spentSkills, 'explosiveArmorBreak'));
-  const shieldBreak = weaponShieldBreak + (input.ordnance?.shieldDamage ?? 0) + skillShieldBreak;
-  const armorBreak = weaponArmorBreak + (input.ordnance?.armorDamage ?? 0) + skillArmorBreak;
+  const synergyShieldBreak = standardWeaponDps * (synergy.modifiers.shieldDamageMod ?? 0);
+  const synergyArmorBreak = standardWeaponDps * (synergy.modifiers.armorDamageMod ?? 0);
+  const shieldBreak = weaponShieldBreak + (input.ordnance?.shieldDamage ?? 0) + skillShieldBreak + synergyShieldBreak;
+  const armorBreak = weaponArmorBreak + (input.ordnance?.armorDamage ?? 0) + skillArmorBreak + synergyArmorBreak;
   const ordnanceContribution = input.ordnance?.damage ?? 0;
   const activityRareFind = recordTotal(input.activityMods, ['rareDropChanceMod']);
   const activityScrap = recordTotal(input.activityMods, ['scrapYieldMod']);
@@ -209,6 +246,9 @@ export function buildCharacterMechanicsSnapshot(input: BuildCharacterMechanicsSn
     roamingDps: scalar(roamingDps, [
       contribution('weapon', 'Roaming loadout', 'baseRoamingDps', roamingBaseDps),
       contribution('skill', 'Skill tree', 'roamingSkillDps', roamingBaseDps * (skills.dps ?? 0)),
+      ...(synergyDps !== 0
+        ? [contribution('gear', 'Build synergies', 'synergyDps', roamingBaseDps * synergyDps)]
+        : []),
       contribution('skill', 'Cache Rank', 'cacheRankDamageBonus', roamingBaseDps * cacheRankDamageBonus),
     ]),
     bossRelativeDps: scalar(
@@ -222,18 +262,27 @@ export function buildCharacterMechanicsSnapshot(input: BuildCharacterMechanicsSn
         ? [contribution('skill', 'Cache Rank', 'cacheRankDamageBonus', bossRelativeDps * cacheRankDamageBonus)]
         : []),
       contribution('gear', 'Gear affixes', 'gearDamageMods', bossRelativeDps * (gearDamageBonus + gearBossBonus)),
+      ...(synergyDps !== 0
+        ? [contribution('gear', 'Build synergies', 'synergyDamageMods', bossRelativeDps * synergyDps)]
+        : []),
       contribution('server', 'Server simulation override', 'bossSimDpsOverride', input.bossSimDps === undefined ? 0 : input.bossSimDps - bossDpsAfterPlayerMods),
     ]),
     shieldBreak: scalar(input.bossSimShieldBreak ?? shieldBreak, [
       ...weapons.map((weapon) => contribution('weapon', weapon.name, 'shieldBreak', computeStandardDps(weapon) * Math.max(0, weapon.shieldDamageMod))),
       contribution('gear', input.ordnance?.name ?? 'No ordnance', 'ordnanceShieldBreak', input.ordnance?.shieldDamage ?? 0),
       contribution('skill', 'Skill tree', 'shieldBreakSkillMods', skillShieldBreak),
+      ...(synergyShieldBreak !== 0
+        ? [contribution('gear', 'Build synergies', 'synergyShieldBreak', synergyShieldBreak)]
+        : []),
       contribution('server', 'Boss simulation override', 'bossSimShieldBreakOverride', input.bossSimShieldBreak === undefined ? 0 : input.bossSimShieldBreak - shieldBreak),
     ]),
     armorBreak: scalar(armorBreak, [
       ...weapons.map((weapon) => contribution('weapon', weapon.name, 'armorBreak', computeStandardDps(weapon) * Math.max(0, weapon.armorDamageMod))),
       contribution('gear', input.ordnance?.name ?? 'No ordnance', 'ordnanceArmorBreak', input.ordnance?.armorDamage ?? 0),
       contribution('skill', 'Skill tree', 'armorBreakSkillMods', skillArmorBreak),
+      ...(synergyArmorBreak !== 0
+        ? [contribution('gear', 'Build synergies', 'synergyArmorBreak', synergyArmorBreak)]
+        : []),
     ]),
     ordnanceContribution: scalar(ordnanceContribution, [contribution('gear', input.ordnance?.name ?? 'No ordnance', 'ordnanceDamage', ordnanceContribution)]),
     lootRareFind: (() => {
@@ -286,5 +335,9 @@ export function buildCharacterMechanicsSnapshot(input: BuildCharacterMechanicsSn
         ],
       );
     })(),
+    synergyCounts: synergy.counts,
+    activeSynergies: synergy.activeSynergies,
+    activeCombos: synergy.activeCombos,
+    synergyModifiers: synergy.modifiers,
   };
 }

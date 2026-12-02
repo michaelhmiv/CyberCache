@@ -2,6 +2,7 @@ import { triggerHaptic } from '@/lib/feedback/haptics';
 import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { GearItem, Weapon } from '@/types/items';
+import { Rarity } from '@/types/game';
 import { getPixelSprite } from '@/lib/pixel/manifest';
 import { MOVEMENT } from '@/lib/pixel/movement';
 import {
@@ -120,6 +121,11 @@ interface LootMomentProps {
   holdSettled?: boolean;
   /** Fired once when the moment parks in its held state. */
   onSettled?: () => void;
+  /** Fast Open (cache reveal UI preference): when true and the reveal
+   *  plan has no Epic or Legendary items, initialize directly in the
+   *  settled state so Rare pulls present immediately while Epic and
+   *  Legendary keep the full anticipation + beam reveal. */
+  fastOpen?: boolean;
   testId?: string;
 }
 
@@ -541,6 +547,7 @@ export const LootMoment: React.FC<LootMomentProps> = ({
   onDone,
   holdSettled = false,
   onSettled,
+  fastOpen = false,
   testId,
 }) => {
   const itemsKey = items.map((item) => `${item.id}:${item.rarity}`).join('|');
@@ -549,7 +556,22 @@ export const LootMoment: React.FC<LootMomentProps> = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const plan = useMemo(() => planLootMoment(items), [itemsKey]);
   const mode = modeProp ?? (plan ? lootMomentMode(items, surface) : null);
-  const [state, dispatch] = useReducer(lootMomentReducer, initialLootMomentState);
+  const startSettled =
+    fastOpen &&
+    !!plan &&
+    !plan.hasLegendary &&
+    !plan.steps.some((step) => step.item.rarity === Rarity.Epic);
+  const [state, dispatch] = useReducer(
+    lootMomentReducer,
+    startSettled && plan
+      ? {
+          stepIndex: Math.max(0, plan.steps.length - 1),
+          status: 'settled' as const,
+          skipped: true,
+          held: holdSettled,
+        }
+      : initialLootMomentState,
+  );
   const doneFiredRef = useRef(false);
 
   const stepCount = plan?.steps.length ?? 0;
@@ -664,22 +686,24 @@ export const LootMoment: React.FC<LootMomentProps> = ({
   const beamStep = currentStep;
   const riseBudgetMs = Math.max(300, Math.min(MOVEMENT.LOOT_RISE_MS, currentStep.celebration.durationMs - 300));
 
+  const interactiveTap = full && state.status === 'playing';
+
   return (
     <div
       ref={rootRef}
       data-testid={testId ?? 'loot-moment'}
       data-mode={mode}
       data-step={state.stepIndex}
-      className={`absolute inset-0 z-40 ${full ? '' : 'pointer-events-none'}`}
-      onPointerDown={full ? () => dispatch({ type: 'tap', seenBefore: hasSeenLootMoment(), holdSettled }) : undefined}
-      role={full ? 'button' : undefined}
-      aria-label={full ? 'Loot celebration — tap to skip' : undefined}
+      className={`absolute inset-0 z-40 ${interactiveTap ? '' : 'pointer-events-none'}`}
+      onPointerDown={interactiveTap ? () => dispatch({ type: 'tap', seenBefore: hasSeenLootMoment(), holdSettled }) : undefined}
+      role={interactiveTap ? 'button' : undefined}
+      aria-label={interactiveTap ? 'Loot celebration — tap to skip' : undefined}
     >
       {/* World dim — legendary steps only (spec: ~40%) */}
       {full && (
         <motion.div
           data-testid="loot-dim"
-          className="absolute inset-0 bg-black"
+          className="pointer-events-none absolute inset-0 bg-black"
           initial={false}
           animate={{ opacity: legendaryShowing ? MOVEMENT.LOOT_DIM_OPACITY : 0 }}
           transition={{ duration: reduced ? 0 : 0.45 }}

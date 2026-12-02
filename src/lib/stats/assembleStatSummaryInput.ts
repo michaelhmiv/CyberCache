@@ -32,6 +32,7 @@ import {
   type ClassModBoosts,
 } from '@/lib/skills/skillBonuses';
 import { simulateBoss } from '@/lib/simulation/bossSimulator';
+import { applySynergyModifiers, resolveBuildSynergies } from '@/content/buildSynergies';
 import {
   computeHunterSkillBonuses,
   effectivePointsForHunter,
@@ -159,9 +160,20 @@ export function assembleStatSummaryInput(
       // computeSkillBonuses folds effective points itself (raw
       // spends + boosts) — the same derivation the Chef's
       // skillBonusesFromRecords performs for the settling sim.
-      skillBonuses: state.activeHunterId
-        ? computeHunterSkillBonuses(state.spent, boosts, state.activeHunterId)
-        : computeSkillBonuses(state.spent, boosts),
+      // Build synergies (PR-11) fold onto the same record here,
+      // resolved from the post-override loadout + effective points —
+      // exactly the fold skillBonusesFromRecords performs server-side,
+      // so prep prices what the Chef settles (candidate swaps in The
+      // Trade included).
+      skillBonuses: applySynergyModifiers(
+        state.activeHunterId
+          ? computeHunterSkillBonuses(state.spent, boosts, state.activeHunterId)
+          : computeSkillBonuses(state.spent, boosts),
+        resolveBuildSynergies(
+          { weapons, shield, classMod, relic, ordnance },
+          spentSkills,
+        ).modifiers,
+      ),
     });
     bossSimDps = sim.effectiveDPS;
     bossSimShieldBreak = sim.shieldBreakValue;
