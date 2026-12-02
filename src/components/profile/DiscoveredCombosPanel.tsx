@@ -63,26 +63,29 @@ export const DiscoveredCombosPanel: React.FC<{ synergy: SynergyFields }> = ({ sy
                 <div
                   key={combo.id}
                   data-testid={`profile-combo-${combo.id}`}
-                  className="flex items-start justify-between gap-3 border-b border-border/40 pb-1 last:border-b-0"
+                  className="border-b border-border/40 pb-1 last:border-b-0"
                 >
-                  <div className="flex min-w-0 items-start gap-2">
-                    <PxIcon name="bolt" size={13} className="mt-[2px] shrink-0 text-purple-300" />
-                    {/* Combo name + pair stack in one wrapping block:
-                        name first, pair after it, both in full
-                        (DESIGN.md names-in-full law). The old
-                        side-by-side truncate spans ellipsized both
-                        names at phone width ("Fu…", "The Accounta…"). */}
-                    <div className="min-w-0 leading-snug">
-                      <span className="text-xs font-bold" style={{ ...tmHeadStyle, color: TM_INK }}>
+                  {/* Name + hook share the synergy rows' line; the
+                      pair stacks beneath at full width, indented to
+                      the name's edge. Names print in full, wrapping
+                      (DESIGN.md names-in-full law) — the old
+                      side-by-side truncate spans ellipsized both
+                      names at phone width ("Fu…", "The Accounta…"),
+                      and a wrapping names column beside the hook
+                      squeezed the pair into a word-per-line stack. */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-2">
+                      <PxIcon name="bolt" size={13} className="mt-[2px] shrink-0 text-purple-300" />
+                      <span className="min-w-0 text-xs font-bold" style={{ ...tmHeadStyle, color: TM_INK }}>
                         {combo.name}
-                      </span>{' '}
-                      <span className="text-[11px]" style={{ ...tmMonoStyle, color: TM_FAINT }}>
-                        {legendaryEffectName(combo.legendaryEffectId)} ×{' '}
-                        {SKILL_NODES.find((n) => n.id === combo.skillNodeId)?.name ?? combo.skillNodeId}
                       </span>
                     </div>
+                    <span className="shrink-0 text-[11px]" style={{ ...tmMonoStyle, color: TM_FAINT }}>{combo.hook}</span>
                   </div>
-                  <span className="shrink-0 text-[11px]" style={{ ...tmMonoStyle, color: TM_FAINT }}>{combo.hook}</span>
+                  <div className="mt-0.5 pl-[21px] text-[11px] leading-snug" style={{ ...tmMonoStyle, color: TM_FAINT }}>
+                    {legendaryEffectName(combo.legendaryEffectId)} ×{' '}
+                    {SKILL_NODES.find((n) => n.id === combo.skillNodeId)?.name ?? combo.skillNodeId}
+                  </div>
                 </div>
               ))}
             </div>
