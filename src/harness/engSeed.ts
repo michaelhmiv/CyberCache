@@ -661,7 +661,9 @@ export const WEEKLY_BODY = {
   previous_week: {
     key: '2026-11-23', start: '2026-11-23T00:00:00.000Z', ends_at: '2026-11-30T00:00:00.000Z',
     settled: true, settled_at: '2026-11-30T00:05:00.000Z',
+    races: [],
   },
+  my_drop_buff: null,
 };
 
 /** World Pulse feed (PR-12): three verified server milestones,
