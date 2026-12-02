@@ -56,6 +56,12 @@ import {
   createStandingOrderHandler,
   createTurnInItemHandler,
 } from '../routes/standing';
+import {
+  createGetWorldBossCurrentHandler,
+  createGetWorldBossHistoryHandler,
+  createWorldBossAttemptHandler,
+} from '../routes/worldBoss';
+import type { WorldBossStore } from '../worldBoss/store';
 import type { WriteStore } from '../writes/store';
 import type { ChefGameplayStore } from './store';
 
@@ -242,4 +248,23 @@ export function mountStandingRoutes(
   app.post('/api/standing/buy', createStandingBuyHandler(gameplayStore, config));
   app.post('/api/standing/order', createStandingOrderHandler(gameplayStore, config));
   console.log('[chef] standing routes mounted: GET /api/standing/me, POST /api/standing/turn-in, POST /api/standing/rank-up, POST /api/standing/buy, POST /api/standing/order (0043)');
+}
+
+/**
+ * Weekly World Boss routes (0107, #223): the week's facts read +
+ * attempt + caller history. Attempts derive gear/skills on the
+ * gameplay store (the #207 pattern) while the pool, cap, and
+ * payouts live on the world boss store's SQL appliers. Settlement
+ * rides the daily heartbeat (jobs routes), never a route here.
+ */
+export function mountWorldBossRoutes(
+  app: Express,
+  gameplayStore: ChefGameplayStore,
+  worldBossStore: WorldBossStore,
+  config: GameplayRoutesConfig,
+): void {
+  app.get('/api/world-boss/current', createGetWorldBossCurrentHandler(worldBossStore, config));
+  app.post('/api/world-boss/attempt', createWorldBossAttemptHandler(worldBossStore, gameplayStore, config));
+  app.get('/api/world-boss/history', createGetWorldBossHistoryHandler(worldBossStore, config));
+  console.log('[chef] world boss routes mounted: GET /api/world-boss/current, POST /api/world-boss/attempt, GET /api/world-boss/history (0107)');
 }
