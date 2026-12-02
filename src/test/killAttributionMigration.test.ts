@@ -175,6 +175,7 @@ describe('kill attribution — twin parity over the probe fixture matrix', () =>
     it(fixture.name, async () => {
       const store = new InMemoryChefGameplayStore();
       store.seedProfile({ id: A, player_level: 5, credits: 0, scrap: 0 });
+      store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
       fixture.items.forEach((item, i) => {
         store.seedItem({
           id: `fixture-item-${i}`,

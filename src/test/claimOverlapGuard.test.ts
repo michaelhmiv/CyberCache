@@ -172,6 +172,7 @@ describe('claim-overlap guard', () => {
     // so only tick 21 may simulate and pay.
     const h1 = await makeServer(new InMemoryChefGameplayStore(), overrides);
     h1.store.seedProfile({ id: A });
+    h1.store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const first = await post(h1.base, '/api/claim', claimBody('dustwaste_frontier', 20, 20), h1.tokenA);
     expect(first.status).toBe(200);
     const p1 = h1.store.profiles.get(A)!;
@@ -210,6 +211,7 @@ describe('claim-overlap guard', () => {
       last_claimed_tick: 20,
       ...banked,
     });
+    h2.store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
     const suffix = await post(h2.base, '/api/claim', claimBody('dustwaste_frontier', 1, 21), h2.tokenA);
     expect(suffix.status).toBe(200);
 
@@ -224,6 +226,7 @@ describe('claim-overlap guard', () => {
     const overrides = { economyConfig: economy({ cacheKeyChance: 0.03, eventChanceBase: 0 }) };
     const { base, store, tokenA } = await makeServer(new InMemoryChefGameplayStore(), overrides);
     store.seedProfile({ id: A });
+    store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
 
     const first = await post(base, '/api/claim', claimBody('dustwaste_frontier', 20, 20), tokenA);
     expect(first.status).toBe(200);
@@ -284,6 +287,7 @@ describe('claim-overlap guard', () => {
     // one at a time. Banked key remainder after each claim.
     const h1 = await makeServer(new InMemoryChefGameplayStore());
     h1.store.seedProfile({ id: A, last_claimed_tick: S });
+    h1.store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'ironwood_bastion' });
     const honest: number[] = [];
     for (let i = 1; i <= 8; i++) {
       const res = await post(h1.base, '/api/claim', claimBody('ironwood_bastion', 1, S + i), h1.tokenA);
@@ -301,6 +305,7 @@ describe('claim-overlap guard', () => {
     // tick and the sequences agree step for step.
     const h2 = await makeServer(new InMemoryChefGameplayStore());
     h2.store.seedProfile({ id: A, last_claimed_tick: S });
+    h2.store.seedActiveAction({ user_id: A, active_action: 'roaming_loot', target_id: 'ironwood_bastion' });
     const runnerShape: number[] = [];
     for (let i = 0; i < 8; i++) {
       const watermark = h2.store.profiles.get(A)!.last_claimed_tick;

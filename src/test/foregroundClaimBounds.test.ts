@@ -13,6 +13,7 @@ afterEach(async () => { while (close.length) await close.pop()!(); });
 async function server() {
   const store = new InMemoryChefGameplayStore();
   store.seedProfile({ id: playerId, player_level: 20 });
+  store.seedActiveAction({ user_id: playerId, active_action: 'roaming_loot', target_id: 'dustwaste_frontier' });
   const app = express();
   app.use(express.json());
   app.post('/api/claim', createClaimHandler(store, { jwtSecret: secret, now: () => new Date('2026-11-04T12:00:00Z') }));

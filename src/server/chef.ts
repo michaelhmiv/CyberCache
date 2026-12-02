@@ -184,7 +184,12 @@ export interface ClaimRequest {
     totalKills: number;
     lastKilledMonsterId: string | null;
   };
-  /** Current survival HP and shield from the client. */
+  /**
+   * Authoritative starting survival HP and shield for the claim.
+   * Foreground routes populate this exclusively from server-persisted
+   * `profiles.roaming_survival_state` (migration 0106) and canonical
+   * gear/level ceilings — never from the client request body.
+   */
   survival?: {
     currentHp: number;
     shieldHp: number;

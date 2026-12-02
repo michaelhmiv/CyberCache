@@ -46,6 +46,7 @@ import {
   type ExtractionSettle,
   type ExtractionSettleInput,
   type ExtractionStateRow,
+  type ApplyChefRewardsOptions,
   type ApplyEndlessEncounterInput,
   type BossProfileRow,
   type ChefBossAttemptInput,
@@ -263,6 +264,8 @@ export interface InMemoryProfile {
   consumables: Record<string, number>;
   /** Roaming consumable engine state (migration 0096); null = none stored yet. */
   roaming_consumable_state: Json | null;
+  /** Server-persisted foreground roaming survival state (migration 0106); null = fresh life. */
+  roaming_survival_state: Json | null;
   skill_spends: Json;
   boss_state: Record<string, unknown>;
   /** Server death record (migration 0013); {} = alive. */
@@ -272,6 +275,8 @@ export interface InMemoryProfile {
   last_idle_claim_at: string | null;
   last_claimed_tick: number;
   last_roaming_settled_at: string | null;
+  last_roaming_claim_at: string | null;
+  roaming_claim_banked_ticks: number;
   last_settlement_nonce: string | null;
   offline_cap_hours: number | null;
   /** Auto-Salvage Rule (migration 0080): profile-owned; absent = the shipped defaults. */
@@ -655,6 +660,7 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
       essences: {},
       consumables: {},
       roaming_consumable_state: null,
+      roaming_survival_state: null,
       skill_spends: {},
       boss_state: {},
       death_state: {},
@@ -662,6 +668,8 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
       last_idle_claim_at: null,
       last_claimed_tick: 0,
       last_roaming_settled_at: null,
+      last_roaming_claim_at: null,
+      roaming_claim_banked_ticks: 4,
       last_settlement_nonce: null,
       offline_cap_hours: null,
       dispatch_board_index: 0,
@@ -699,9 +707,18 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
   }
 
   /** Test helper: set the player's active action row. */
-  seedActiveAction(action: InMemoryActiveAction): InMemoryActiveAction {
-    this.activeActions.set(action.user_id, action);
-    return action;
+  seedActiveAction(
+    action: Partial<InMemoryActiveAction> & { user_id: string; active_action: string },
+  ): InMemoryActiveAction {
+    const row: InMemoryActiveAction = {
+      target_id: null,
+      started_at: this.now().toISOString(),
+      last_heartbeat_at: null,
+      activity_payload: {},
+      ...action,
+    };
+    this.activeActions.set(row.user_id, row);
+    return row;
   }
 
   /** cc_profile_snapshot's key set (final June definition, ported in 0004). */
@@ -877,7 +894,7 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
   async getRoamingProfile(playerId: string): Promise<RoamingProfileRow | null> {
     const p = this.profiles.get(playerId);
     if (!p) return null;
-    return { player_level: p.player_level, skill_spends: JSON.parse(JSON.stringify(p.skill_spends)) as Json, last_claimed_tick: p.last_claimed_tick, consumables: { ...p.consumables }, scrap_remainder: p.scrap_remainder, credits_remainder: p.credits_remainder, xp_remainder: p.xp_remainder, cache_key_remainder: p.cache_key_remainder ?? 0, vehicle_fuel: p.vehicle_fuel, roaming_consumable_state: p.roaming_consumable_state ? (JSON.parse(JSON.stringify(p.roaming_consumable_state)) as Json) : null, cache_rank_spends: JSON.parse(JSON.stringify(p.cache_rank_spends ?? {})) as Json, active_hunter_id: (p as { active_hunter_id?: string | null }).active_hunter_id ?? null, action_skill_selection: (p as { action_skill_selection?: string | null }).action_skill_selection ?? null };
+    return { player_level: p.player_level, skill_spends: JSON.parse(JSON.stringify(p.skill_spends)) as Json, last_claimed_tick: p.last_claimed_tick, consumables: { ...p.consumables }, scrap_remainder: p.scrap_remainder, credits_remainder: p.credits_remainder, xp_remainder: p.xp_remainder, cache_key_remainder: p.cache_key_remainder ?? 0, vehicle_fuel: p.vehicle_fuel, roaming_consumable_state: p.roaming_consumable_state ? (JSON.parse(JSON.stringify(p.roaming_consumable_state)) as Json) : null, roaming_survival_state: p.roaming_survival_state ? (JSON.parse(JSON.stringify(p.roaming_survival_state)) as Json) : null, cache_rank_spends: JSON.parse(JSON.stringify(p.cache_rank_spends ?? {})) as Json, active_hunter_id: (p as { active_hunter_id?: string | null }).active_hunter_id ?? null, action_skill_selection: (p as { action_skill_selection?: string | null }).action_skill_selection ?? null };
   }
 
   async getBossProfile(playerId: string): Promise<BossProfileRow | null> {
@@ -3089,6 +3106,7 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
     rewards: ChefRewardsInput,
     tickCount: number,
     areaId: string,
+    options?: ApplyChefRewardsOptions,
   ): Promise<Json> {
     const p = this.requireProfile(playerId);
     const nonceKey = `${playerId}:chef:${tickCount}`;
@@ -3099,6 +3117,44 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
         `tick_count ${tickCount} is not after last claimed tick ${p.last_claimed_tick}`,
       );
     }
+
+    // 0106: hard active-action enforcement (mirrors cc_apply_chef_rewards).
+    const action = this.activeActions.get(playerId);
+    if (!action || action.active_action !== 'roaming_loot') {
+      throw new GameplayStoreError('roaming_not_active: No active roaming activity');
+    }
+    if ((action.target_id ?? '') !== (areaId ?? '')) {
+      throw new GameplayStoreError(
+        `roaming_area_mismatch: Active roaming area ${action.target_id ?? ''} does not match requested area ${areaId ?? ''}`,
+      );
+    }
+
+    // 0106: atomic DB elapsed-time allowance (mirrors cc_apply_chef_rewards).
+    const nowTs = this.now();
+    const claimedTicks = Math.max(1, Math.min(20, Math.trunc(options?.ticks ?? 1)));
+    const enforcePacing = options?.enforceWallClockPacing ?? true;
+    let nextBankedTicks = p.roaming_claim_banked_ticks ?? 4;
+    if (enforcePacing) {
+      const claimAtMs = p.last_roaming_claim_at ? Date.parse(p.last_roaming_claim_at) : -Infinity;
+      const settledAtMs = p.last_roaming_settled_at ? Date.parse(p.last_roaming_settled_at) : -Infinity;
+      const refMs = Math.max(claimAtMs, settledAtMs);
+      if (Number.isFinite(refMs)) {
+        const elapsedTicks = Math.max(0, (nowTs.getTime() - refMs) / 3000);
+        const settledAfterLastClaim =
+          Number.isFinite(settledAtMs) && (!Number.isFinite(claimAtMs) || settledAtMs > claimAtMs);
+        const baseBankedTicks = settledAfterLastClaim
+          ? Math.min(p.roaming_claim_banked_ticks ?? 4, 2)
+          : (p.roaming_claim_banked_ticks ?? 4);
+        const availableTicks = Math.min(25, baseBankedTicks + elapsedTicks);
+        if (claimedTicks > availableTicks) {
+          throw new GameplayStoreError('claim_rate_limited: Claim arrived faster than tick cadence allows');
+        }
+        nextBankedTicks = Math.max(0, availableTicks - claimedTicks);
+      } else {
+        nextBankedTicks = 4;
+      }
+    }
+
     const echo = this.applyRewardBundle(p, rewards);
     // 0034: lifetime kill record (cc_record_kill_stats on the pay path).
     this.recordKillStats(playerId, rewards.kills);
@@ -3106,17 +3162,16 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
     this.addContractStat(playerId, 'combat.roaming_kills', rewards.kills);
     this.addContractStat(playerId, 'combat.idle_xp_claimed', rewards.xp);
     p.last_claimed_tick = tickCount;
-    p.last_roaming_settled_at = this.now().toISOString();
+    p.last_roaming_settled_at = nowTs.toISOString();
+    p.last_roaming_claim_at = nowTs.toISOString();
+    p.roaming_claim_banked_ticks = nextBankedTicks;
 
-    const action = this.activeActions.get(playerId);
-    if (action) {
-      action.last_heartbeat_at = this.now().toISOString();
-      action.activity_payload = {
-        ...action.activity_payload,
-        last_claim_ticks: 1,
-        last_claim_at: this.now().getTime(),
-      };
-    }
+    action.last_heartbeat_at = nowTs.toISOString();
+    action.activity_payload = {
+      ...action.activity_payload,
+      last_claim_ticks: claimedTicks,
+      last_claim_at: nowTs.getTime(),
+    };
 
     const result: Json = {
       action_type: 'cc_apply_chef_rewards',
@@ -3206,6 +3261,11 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
   async saveRoamingConsumableState(playerId: string, state: Json): Promise<void> {
     const p = this.requireProfile(playerId);
     p.roaming_consumable_state = JSON.parse(JSON.stringify(state)) as Json;
+  }
+
+  async saveRoamingSurvivalState(playerId: string, state: Json | null): Promise<void> {
+    const p = this.requireProfile(playerId);
+    p.roaming_survival_state = state === null ? null : (JSON.parse(JSON.stringify(state)) as Json);
   }
 
   /**
@@ -3762,6 +3822,7 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
 
     p.credits -= cost;
     p.death_state = {};
+    p.roaming_survival_state = null;
     const result: Json = {
       resurrected: true,
       method: input.method,
