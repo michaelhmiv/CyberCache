@@ -286,6 +286,13 @@ export interface ChefVerifyBossRequest {
    * client never names them.
    */
   fireActionSkill?: boolean;
+  /**
+   * Counter Stance INTENT (PR-10, Option A): the pre-fight counter
+   * tactic picked on Boss Prep. The Chef prices it only when the
+   * server-derived boss def carries a cadence — the stance's terms
+   * never come from the client.
+   */
+  counterStance?: import('@/content/counterStance').CounterStanceId;
   jwt?: string;
 }
 
@@ -755,6 +762,10 @@ export interface ChefEndlessRun {
   paid_xp: number;
   paid_scrap: number;
   payout_fraction: number | null;
+  /** Mutator ids dealt at the last milestone, awaiting a pick (0108). */
+  pending_mutator_offer: string[];
+  /** Mutator ids signed for this run (0108); wiped at run end. */
+  active_mutators: string[];
 }
 
 export interface ChefEndlessPayout {
@@ -814,10 +825,14 @@ export interface ChefEndlessEncounterResult {
       surgeLoot?: string[];
       qualityMultiplier?: number;
     };
+    /** Milestone mutators in force for this encounter (0108). */
+    activeMutators?: { id: string; name: string }[];
   };
   victory: boolean;
   rewards: { xp: number; credits: number; scrap: number };
   milestone?: boolean;
+  /** The 1-of-3 contract draft this encounter dealt (0108), when it dealt one. */
+  mutatorOffer?: string[];
   capReached?: boolean;
   items: GearItem[];
   escrow: { credits: number; xp: number; scrap: number };
@@ -855,8 +870,18 @@ export interface ChefEndlessMeResult {
   actionSkill?: import('@/content/actionSkills').ActionSkillStateView;
 }
 
+export interface ChefPickEndlessMutatorResult {
+  verified: true;
+  runId: string;
+  mutatorId: string;
+  activeMutators: string[];
+  profile?: Record<string, unknown>;
+  run: ChefEndlessRun;
+  idempotentReplay?: boolean;
+}
+
 /** Idempotency nonce for one endless call — unique per tap, stable per send. */
-export function newEndlessNonce(kind: 'start' | 'encounter' | 'bank'): string {
+export function newEndlessNonce(kind: 'start' | 'encounter' | 'bank' | 'pick-mutator'): string {
   const random = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return `endless-${kind}:${random}`;
 }
@@ -937,6 +962,18 @@ export async function bankEndlessRun(request: { nonce: string }): Promise<ChefBa
 
 export async function getEndlessMe(): Promise<ChefEndlessMeResult> {
   return endlessFetch<ChefEndlessMeResult>('/endless/me', { method: 'GET' }, 'Chef endless facts failed');
+}
+
+export async function pickEndlessMutator(request: {
+  nonce: string;
+  /** The offered mutator id to sign — the server validates it against the run's stored offer. */
+  mutatorId: string;
+}): Promise<ChefPickEndlessMutatorResult> {
+  return endlessFetch<ChefPickEndlessMutatorResult>(
+    '/endless/pick-mutator',
+    { method: 'POST', body: JSON.stringify(request) },
+    'Chef endless mutator pick failed',
+  );
 }
 
 /**

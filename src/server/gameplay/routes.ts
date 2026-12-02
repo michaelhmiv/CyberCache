@@ -21,6 +21,7 @@ import {
   createAdvanceEndlessHandler,
   createBankEndlessHandler,
   createGetEndlessHandler,
+  createPickEndlessMutatorHandler,
   createStartEndlessRunHandler,
 } from '../routes/endless';
 import {
@@ -96,6 +97,7 @@ export function mountGameplayRoutes(app: Express, store: ChefGameplayStore, conf
   app.post('/api/endless/start', createStartEndlessRunHandler(store, config));
   app.post('/api/endless/encounter', createAdvanceEndlessHandler(store, config));
   app.post('/api/endless/bank', createBankEndlessHandler(store, config));
+  app.post('/api/endless/pick-mutator', createPickEndlessMutatorHandler(store, config));
   app.get('/api/endless/me', createGetEndlessHandler(store, config));
   console.log(
     '[chef] gameplay routes mounted: POST /api/claim, /api/settle-offline, /api/claim-offline, /api/verify-boss, /api/salvage, /api/resurrect, /api/endless/* (Route B B6)',

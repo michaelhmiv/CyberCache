@@ -99,6 +99,11 @@ describe('Field Manual (HelpScreen)', () => {
     // ACTUAL wikilink count measured on the composed tree of
     // all five engagement stacks — see the composite note at
     // the end of this comment chain after the final merge.
+    // Engagement PR-10 adds +1 on its own branch (337 -> 338):
+    // The-Board's stage section Counter Stance note
+    // cross-references [[Bosses#Counter Stance: answering the
+    // special|Counter Stance]]; its Endless-Mode and Bosses
+    // prose adds no new wikilinks.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
     expect(getWikiLinkCount()).toBe(348);
     await waitFor(() => expect(screen.getByText('348')).toBeTruthy());

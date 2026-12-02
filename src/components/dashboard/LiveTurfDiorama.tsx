@@ -2072,6 +2072,7 @@ export const LiveTurfDiorama: React.FC<LiveTurfDioramaProps> = ({ area, weapon, 
             weapon={fightPresentation.weapon}
             reduced={reduced}
             signatureFire={fightPresentation.signatureFire ?? null}
+            counterStance={fightPresentation.counterStance ?? null}
           />
         </div>
       ) : showWorldBossFightStage && worldBossPresentation ? (

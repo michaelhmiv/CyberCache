@@ -36,6 +36,18 @@ Currency rewards do **not** pay out as you go. Credits, XP, and scrap from each 
 - Per encounter cleared, escrow gains **encounter level × 6 XP**, **encounter level × 22 credits**, and **encounter level × 0.5 scrap** — each growing by an additional **+4% per depth** cleared.
 - **Milestone gear drops are the exception.** Boss-tier depths (every 5th) drop gear that is yours immediately, stored like boss loot at the encounter's level. Its Epic and Legendary weights grow the deeper you are when it drops — but even deep, a milestone Legendary stays rarer than a boss's dedicated-drop rate. The Chamber taxes the bank, never the trophies. And if your weekly [[Leaderboards and Streaks|leaderboard]] drop-luck buff is active, it covers Chamber milestone drops too, exactly as it covers roaming and boss drops.
 
+## Milestone contracts: the 1-of-3 draft
+
+Every milestone clear (depths 5, 10, 15, …) deals you a **contract draft**: three Chamber contracts, dealt by the server for that run and that depth — the same run always draws the same hand, and only the hand you were dealt can be signed. Pick one and it holds for **the rest of the run**; contracts stack, so a deep run signs one more at every milestone. Every contract wipes clean when the run ends, however it ends.
+
+The roster spans three archetypes:
+
+- **Pure Power** — strength with no catch: bonus damage, harder crits, stronger shield and armor break, a bigger survival pool.
+- **Greedy Risk** — the escrow swells in exchange for blood: richer yield while enemy hits pierce your shield, your survival pool shrinks, or the Chamber itself hits harder and tougher. *Escrow Fever* is the signature: +40% escrow yield, enemy hits pierce 20% of your shield.
+- **Tactical Pivot** — trade one strength for another: a breach build that gives up raw damage, a bunker build that gives up yield, a siege build that softens every pool in the Chamber at the cost of your own damage.
+
+A signed contract's combat terms price into every later encounter exactly like your gear and skills do, and its yield terms multiply the escrow each clear adds — the chips above your escrow bar name what you have signed. Leave a draft unpicked and it stays waiting (the run view keeps the button) until the next milestone deals a fresh hand over it.
+
 ## Banking, death, and the tax
 
 How the run ends decides what the escrow pays:

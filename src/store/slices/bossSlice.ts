@@ -21,6 +21,12 @@ export interface BossFightPresentation {
   bossId: string;
   weapon?: Weapon;
   signatureFire?: SkillTreeType | null;
+  /**
+   * Counter Stance priced in this fight (PR-10): the stages mark
+   * the boss's telegraph windows with it. Presentation only — the
+   * stance's price was decided by the Chef before the walk.
+   */
+  counterStance?: import('@/content/counterStance').CounterStanceId | null;
 }
 
 /**

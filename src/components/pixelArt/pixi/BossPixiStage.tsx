@@ -1024,6 +1024,7 @@ export const BossPixiStage: React.FC<BossPixiStageProps> = (props) => {
               specialName={overlay.special.specialName}
               startMs={overlay.special.startMs}
               landsAtMs={overlay.special.landsAtMs}
+              counterStance={props.counterStance ?? null}
             />
           </div>
         )}

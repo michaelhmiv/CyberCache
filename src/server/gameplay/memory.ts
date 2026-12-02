@@ -56,6 +56,7 @@ import {
   type EndEndlessRunInput,
   type EndlessFacts,
   type EndlessRunRow,
+  type PickEndlessMutatorInput,
   type EquippedItemEntry,
   type EquippedVehicleRow,
   type LoadoutSlot,
@@ -79,6 +80,7 @@ import {
 } from '../../lib/skills/salvageBonuses';
 import { isCraftedGearPayload, isCraftedNamedRelicPayload } from '../../lib/vendor/catalog';
 import { legendaryCoreYieldFor, type DiscoveryRecord } from '../../content/collections';
+import { endlessMutatorOffer, isEndlessMilestoneDepth } from '../../content/endless';
 import {
   accrueActionSkillCharge,
   isActionSkillTree,
@@ -3449,6 +3451,10 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
     run.paid_xp = paid.xp;
     run.paid_scrap = paid.scrap;
     run.payout_fraction = frac;
+    // 0108: mutators are run-temporary — the offer and every signed
+    // contract wipe clean when the run ends, on every ending path.
+    run.pending_mutator_offer = [];
+    run.active_mutators = [];
     // 0030: every run ending resets the action skill charge pool
     // (the SQL appliers write the same reset on each ending path).
     p.action_skill_charge = 0;
@@ -3534,6 +3540,8 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
       paid_xp: 0,
       paid_scrap: 0,
       payout_fraction: null,
+      pending_mutator_offer: [],
+      active_mutators: [],
       encounters: [],
     };
     this.endlessRuns.push(run);
@@ -3606,6 +3614,12 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
       }
       if (input.capReached) {
         payout = this.settleEndlessEscrow(p, run, 'banked', 1);
+      } else if (isEndlessMilestoneDepth(Math.trunc(input.depth))) {
+        // 0108: a milestone clear deals a fresh 1-of-3 contract
+        // draft, replacing any unpicked offer. Deterministic in
+        // (run id, depth) — the cc_hash_string ordering inside
+        // cc_apply_endless_encounter deals the identical hand.
+        run.pending_mutator_offer = endlessMutatorOffer(run.id, Math.trunc(input.depth), run.active_mutators);
       }
     } else {
       payout = this.settleEndlessEscrow(p, run, 'died', input.deathPayoutFraction);
@@ -3650,6 +3664,38 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
       run_id: run.id,
       depth_reached: run.depth_reached,
       payout,
+      profile: this.snapshot(p),
+      run: this.endlessRunView(run),
+    };
+    this.ledger.set(nonceKey, result);
+    return result;
+  }
+
+  async pickEndlessMutator(playerId: string, input: PickEndlessMutatorInput): Promise<Json> {
+    const p = this.requireProfile(playerId);
+    const nonceKey = `${playerId}:endless-pick-mutator:${input.nonce}`;
+    const prior = this.ledger.get(nonceKey);
+    if (prior) return { ...(prior as Record<string, unknown>), idempotent_replay: true };
+
+    const run = this.endlessRuns.find((r) => r.user_id === playerId && r.status === 'active');
+    if (!run) {
+      throw new GameplayStoreError('No active endless run');
+    }
+    // The pick validates against the run's STORED offer — the twin
+    // of cc_pick_endless_mutator's membership check. A mutator id
+    // that was never offered (or whose offer already resolved) is
+    // rejected; the client can never forge a contract.
+    if (!run.pending_mutator_offer.includes(input.mutatorId)) {
+      throw new GameplayStoreError('Mutator is not in the pending offer');
+    }
+    run.active_mutators = [...run.active_mutators, input.mutatorId];
+    run.pending_mutator_offer = [];
+
+    const result: Json = {
+      action_type: 'cc_pick_endless_mutator',
+      run_id: run.id,
+      mutator_id: input.mutatorId,
+      active_mutators: [...run.active_mutators],
       profile: this.snapshot(p),
       run: this.endlessRunView(run),
     };
