@@ -37,7 +37,9 @@ export const PixelfxCanvas: React.FC<{
 }> = ({ id, xPct, yPct, palette, seed, loop = false, playMs, scale = 1, zIndex = 25, onDone }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  });
   const paletteKey = palette.join(',');
   const mod = getPixelfxModule(id);
   const meta = mod?.meta as { size: [number, number]; origin: [number, number] } | undefined;

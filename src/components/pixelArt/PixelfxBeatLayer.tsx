@@ -47,11 +47,13 @@ interface Shot {
  *
  * Everything is presentation: beats derive from tick events the Chef
  * already settled (drops are awarded before any of this mounts),
- * instances are seeded from the event id, and a shared concurrency
- * budget caps live instances — when the budget is full the effect
- * simply doesn't mount and the in-house DOM kit (already running
- * underneath) carries the beat. Sample B timings and the LootMoment
- * ladder are untouched; this layer adds no timing of its own.
+ * instances are seeded from the event id, and a concurrency budget
+ * caps live one-shots — when the budget is full the effect simply
+ * doesn't mount and the in-house DOM kit (already running
+ * underneath) carries the beat. The status loop holds a reserved
+ * slot outside that budget (one engaged target at most, so the
+ * total stays bounded). Sample B timings and the LootMoment ladder
+ * are untouched; this layer adds no timing of its own.
  */
 export const PixelfxBeatLayer: React.FC<{
   enemyMass: FxPoint;
@@ -64,7 +66,6 @@ export const PixelfxBeatLayer: React.FC<{
   const targetMaxHp = useKillCycleStore((state) => state.currentTargetHpMax);
   const targetSpawnedAt = useKillCycleStore((state) => state.targetSpawnedAt);
   const [shots, setShots] = useState<Shot[]>([]);
-  const [statusLive, setStatusLive] = useState(false);
   const budgetRef = useRef(createPixelfxBudget());
   const lastEventRef = useRef<string | null>(null);
   const lastTargetRef = useRef<string | null>(null);
@@ -138,26 +139,16 @@ export const PixelfxBeatLayer: React.FC<{
   }, [targetId, targetSpawnedAt, reduced]);
 
   // ── Status loop while the target is engaged ──────────────────────
+  // Derived, not stateful: the loop mounts exactly while a target is
+  // engaged. It holds a RESERVED slot outside the one-shot budget —
+  // there is only ever one engaged target, so total live instances
+  // stay bounded by the one-shot cap + 1 by construction.
   const statusId = STATUS_BY_ELEMENT[element];
-  useEffect(() => {
-    if (reduced || !targetId) {
-      setStatusLive(false);
-      return;
-    }
-    if (!budgetRef.current.acquire()) {
-      setStatusLive(false);
-      return;
-    }
-    setStatusLive(true);
-    return () => {
-      budgetRef.current.release();
-    };
-  }, [targetId, element, reduced, statusId]);
 
   if (reduced) return null;
   return (
     <>
-      {statusLive && targetId && (
+      {targetId && (
         <PixelfxCanvas
           key={`status:${targetId}:${element}`}
           id={statusId}
