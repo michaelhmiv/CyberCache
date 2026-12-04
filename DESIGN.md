@@ -3803,3 +3803,52 @@ migration's loadout-sync change bundled with a new player-visible
 and its redefinition of the public `highest_boss_tier` stat as a
 defeated-boss count (public-stat semantics). PR #646 is closed as
 superseded by the extraction + adoptions PRs.
+
+### 2026-12-04 — pixelfx: a pinned code-drawn effects subset is adopted live (owner-ruled)
+
+The owner ruled (2026-12-04): "Adopt the live subset and adapt
+the loop into pxl-craft." A subset of **patch-gg/pixelfx** —
+code-drawn pixel effects, MIT — is vendored into
+`src/vendor/pixelfx`, pinned at commit
+**`5294518ce7c72e48b6100a744596e0acf57f2826`** (2026-11-12; the
+upstream repo has no tags or releases, so the pin is the commit
+SHA). It is a pinned copy, not a dependency: nothing auto-updates,
+and re-pinning is a new ruling. The pxl-craft skill carries the
+adapted authoring loop (draft → contact-sheet → check) as its
+animation annex.
+
+1. **First wave, exactly this set.** Runtime core (`math`,
+   `color`, `particles`, `shapes`, `sim`, `painter`, `fx`) plus
+   three modules the subset cannot load without — `font`
+   (statically imported by `painter`), `actor` (statically
+   imported by `fx`), `poses` (its `READY` constant is referenced
+   at module scope by two adopted effects) — and 23 effects:
+   pickups (collect-burst, coin-spin, crystal-shard, gem-spin,
+   key-glint), spawn (coin-drop, poof, disintegrate), all 13
+   status loops, impacts (crit-hit, hit-spark). The acted
+   character system (act/rig/scene) is NOT adopted — combat here
+   is server-simulated presentation over painted figures.
+2. **Game palettes only.** Every shipped surface passes
+   CyberCache hex ramps built from game colors (element dialects,
+   drop beam colors, the credits gold). Stock pixelfx ramps never
+   reach a shipped surface.
+3. **Presentation only, seeded from beat ids.** Effects mount
+   after the Chef has awarded the drop; they can never delay,
+   alter, or lose one. Sample B cache-reveal timings and the
+   LootMoment rarity ladder are untouched. A per-surface
+   concurrency cap applies; when it is full the effect does not
+   mount and the in-house DOM kit carries the beat. Effects
+   render on small canvases at their own native size — never
+   composited at stage size.
+4. **Wired at the mapped moments only** (Home turf diorama, DOM
+   scene): collect-burst and the pickup spinners at light-mode
+   drop points, coin-drop on kill→loot ticks, disintegrate on
+   kills, poof on target spawn, hit-spark on shots, crit-hit on
+   crits, and the loadout element's status loop while its target
+   is engaged.
+
+**OPEN — the light buffer.** pixelfx carries an additive light
+buffer; the adoption ships with `light: 0` on every surface —
+the buffer stays OFF until the owner makes a per-surface ruling
+on which surfaces, if any, may use it. No ruling is recorded
+here because none has been made.

@@ -18,6 +18,10 @@
           "title": "feat(analytics): add engagement funnel telemetry events (PR-06)"
         },
         {
+          "number": 663,
+          "title": "perf(boot): split entry import graph — de-inline raster assets, partition painted icons, skill-tree meta (PR-04)"
+        },
+        {
           "number": 665,
           "title": "feat(world-boss): Weekly World Boss server engine — 0107 appliers, Chef pricing, heartbeat settlement (#223 part 1)"
         }

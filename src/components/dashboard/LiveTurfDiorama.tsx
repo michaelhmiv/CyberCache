@@ -78,6 +78,7 @@ import { useVehicleStore } from '@/store/slices/vehicleSlice';
 
 
 import { LootMoment } from '@/components/pixelArt/LootMoment';
+import { PixelfxBeatLayer } from '@/components/pixelArt/PixelfxBeatLayer';
 import { detectWebGL } from '@/components/pixelArt/pixi/detectWebGL';
 import type { RoamPixiStageProps } from '@/components/pixelArt/pixi/RoamPixiStage';
 
@@ -92,7 +93,7 @@ import { getLiveTurfScene } from '@/constants/liveTurfVisuals';
 import { useKillCycleStore, useTickFeedStore, useBossStore, useInventoryStore, useWorkshopStore, useSalvageFeedStore, useExtractionFeedStore, useSkillStore } from '@/store';
 import { MONSTERS, getMonster } from '@/constants/monsters';
 import { REGION_1_BOSSES } from '@/constants/bosses';
-import { Rarity } from '@/types/game';
+import { Element, Rarity } from '@/types/game';
 /* MATERIAL_VISUALS / ESSENCE_VISUALS / RESOURCE_VISUALS moved with
  * dropAssetColor into '@/lib/pixel/dropColors'. */
 
@@ -1822,6 +1823,24 @@ const PixelSceneLayerDom: React.FC<{
           anchorXPct={enemyFeet.xPct}
           groundYPct={enemyFeet.yPct}
           testId="diorama-loot-moment"
+        />
+      )}
+
+      {/* pixelfx first wave (adoption brief, 2026-12-04): vendored
+          code-drawn effects at the mapped beat moments only —
+          collect-burst at light-mode drop points, coin-drop on
+          kill→loot ticks, poof/disintegrate on spawn/death, hit-spark
+          and crit-hit on shot/crit beats, the element's status loop
+          while its target is engaged. Presentation only, seeded from
+          beat ids, game palettes, light buffer OFF (DESIGN.md §12).
+          This is the DOM scene's layer; the Pixi stage carries its
+          own presentation. */}
+      {mode === 'roaming' && (
+        <PixelfxBeatLayer
+          enemyMass={enemyMass}
+          enemyFeet={enemyFeet}
+          element={weapon?.element ?? Element.Kinetic}
+          reduced={reduced}
         />
       )}
     </PixelStage>
