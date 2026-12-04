@@ -24,29 +24,36 @@ function arg(name: string): string {
   return resolve(process.argv[i + 1]);
 }
 
-const tree = arg('tree');
-const out = arg('out');
-mkdirSync(out, { recursive: true });
+async function main(): Promise<void> {
+  const tree = arg('tree');
+  const out = arg('out');
+  mkdirSync(out, { recursive: true });
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const fxlib: any = await import(pathToFileURL(join(tree, 'tools/lib/fxlib.mjs')).href);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const fxlib: any = await import(pathToFileURL(join(tree, 'tools/lib/fxlib.mjs')).href);
 
-const manifest: Record<string, { palette: string[]; light: 0; seed: number }> = {};
-for (const id of PIXELFX_ADOPTED_IDS) {
-  const palette = pixelfxContactPalette(id);
-  const fx = await fxlib.loadEffect(id);
-  const frames = fxlib.renderFrames(fx, {
-    seed: 7,
-    bg: 'none',
-    options: { palette, light: 0 },
-  });
-  const sheet = fxlib.contactSheet(fx, frames, {
-    title: `${id} — game palette, light: 0, seed 7`,
-  });
-  const file = `${id.replace('/', '__')}.png`;
-  fxlib.save(join(out, file), sheet);
-  manifest[id] = { palette, light: 0, seed: 7 };
-  console.log(`sheet ${file}`);
+  const manifest: Record<string, { palette: string[]; light: 0; seed: number }> = {};
+  for (const id of PIXELFX_ADOPTED_IDS) {
+    const palette = pixelfxContactPalette(id);
+    const fx = await fxlib.loadEffect(id);
+    const frames = fxlib.renderFrames(fx, {
+      seed: 7,
+      bg: 'none',
+      options: { palette, light: 0 },
+    });
+    const sheet = fxlib.contactSheet(fx, frames, {
+      title: `${id} — game palette, light: 0, seed 7`,
+    });
+    const file = `${id.replace('/', '__')}.png`;
+    fxlib.save(join(out, file), sheet);
+    manifest[id] = { palette, light: 0, seed: 7 };
+    console.log(`sheet ${file}`);
+  }
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  console.log(`${PIXELFX_ADOPTED_IDS.length} contact sheets in ${out}`);
 }
-writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
-console.log(`${PIXELFX_ADOPTED_IDS.length} contact sheets in ${out}`);
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
