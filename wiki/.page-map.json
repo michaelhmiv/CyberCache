@@ -194,8 +194,7 @@
         "wiki/Reference-Bosses.md"
       ],
       "sources": [
-        "src/constants/bosses.ts",
-        "src/constants/bossVisuals.ts"
+        "src/constants/bosses.ts"
       ]
     },
     {

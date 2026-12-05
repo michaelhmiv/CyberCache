@@ -35,9 +35,9 @@ If a boss lists several weaknesses, the first matching one gives the full counte
 
 Your maximum HP comes from one formula, used everywhere:
 
-**Max HP = 700 + 60 × your level + your shield's HP**
+**Max HP = round((700 + 60 × your level) × (1 + your Cache Rank Thick Skin bonus)) + your shield's HP**
 
-At level 1 with no shield that is 760 HP; the shield you equip adds its capacity directly on top. Your shield's **mitigation** then reduces the damage that gets through, capped at 80% — mitigation is why two hunters with the same HP pool can have very different survival in practice.
+At level 1 with no shield and no Thick Skin ranks that is 760 HP; the shield you equip adds its capacity directly on top. Your shield's **mitigation** then reduces the damage that gets through, capped at 80% — mitigation is why two hunters with the same HP pool can have very different survival in practice.
 
 One stat on shield cards is worth understanding properly: **recharge rate is live.** Whenever a full tick (three seconds) passes without you taking any damage — shield or HP — your shield recharges at its printed rate, up to its full capacity. Take a hit and that tick's recharge is lost; there is no extra delay beyond the tick itself, so the first quiet tick starts the refill. Shield Cell and Nano Swarm consumables still restore instantly on top of this, but a dented shield no longer stays dented until you spend one — break off, catch a quiet few seconds, and it comes back on its own. Boss fights now have one exception to that pressure: every boss attacks in a pattern (see [[Bosses]]), and in the damage-free gaps of a wide rhythm the same quiet-tick rule runs inside the fight — a fast-recharging shield genuinely comes back between specials. A boss that hits every few seconds leaves no such gaps; there, count on capacity, not recharge.
 

@@ -2,9 +2,17 @@
 
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
+## 2026-12-05 — The wiki tells the truth
+
+- **Every mechanics page checked against the game** — a full audit of the wiki against the shipped code corrected the pages that had drifted: cache-forged Legendaries do roll legendary effects (from the 8-effect cache-eligible set), there is no free daily cache and no daily cap, the Max HP formula now includes the Cache Rank Thick Skin bonus, the Workshop catalog counts read 90 recipes with 31 consumable recipes and 12 vendor-excluded types, retired materials and names print correctly (Scrap, Tech Fragments, Harrow, the Dune Tyrant), and the [[World Boss]] page now says plainly that the server is live while its in-game screen has not shipped yet. No game mechanics changed — only the words about them.
+
 ## 2026-12-04 — Kills and pickups get their punctuation
 
 - **Drops land with a little ceremony now** — on the Home turf, ordinary pickups burst and spin at the fallen enemy's feet in the drop's own color: coins for credits, a turning gem for materials, a crystal for essences, a glinting key for fragments. Kills scatter coins where the enemy fell and dissolve the body; new targets arrive with a puff; shots spark, crits burst, and a hunter's element keeps its mark on the target while the fight runs — burning, frozen, poisoned, bleeding, stunned, or cursed, by the gun you're carrying. All of it is drawn from code at the moment it happens, in the game's own colors, and none of it touches what you earned: every drop is still awarded by the server before a single pixel plays.
+
+## 2026-12-02 — Under the hood, continued
+
+- **Cold start travels lighter still** — the icon paintings and small sprites used to be packed inside the game's code files themselves, so the phone parsed over a megabyte of pictures before the first screen, whether or not they ever appeared. They ship as picture files now and load only when something actually shows them; the code the game boots with shed about 1.2 megabytes, and nothing on screen looks any different.
 
 ## 2026-12-01 — Under the hood: the fast get faster
 
@@ -14,10 +22,6 @@ Per-release notes for CyberCache, newest first. Entries are written by hand in t
 - **Same paintings, smaller pack** — a few hundred of the game's sprites (skill medallions, item and material art, camp pieces) were re-encoded into a tighter format that decodes to the exact same pixels — verified picture-by-picture against the originals, not eyeballed — and the app icon and touch icon were cut to the sizes their slots actually display. The game's download shed about two and a half megabytes; nothing on screen looks any different.
 - **The instruments are in** — the game now measures its own long frames during play, so the next round of speed work aims at measured stalls instead of guesses.
 - **A World Boss wakes up** — the server now runs a weekly communal damage race: one shared health pool on a monthly-rotating chassis with two seeded weekly modifiers, infinite Overkill tiers when the pool breaks, and an automatic 60/40 personal/communal payout when the week closes. The full rules live on the [[World Boss]] page; the fighting surface arrives in a follow-up.
-
-## 2026-12-02 — Under the hood, continued
-
-- **Cold start travels lighter still** — the icon paintings and small sprites used to be packed inside the game's code files themselves, so the phone parsed over a megabyte of pictures before the first screen, whether or not they ever appeared. They ship as picture files now and load only when something actually shows them; the code the game boots with shed about 1.2 megabytes, and nothing on screen looks any different.
 
 ## 2026-11-30 — The chrome minds its manners
 
@@ -487,7 +491,11 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 381 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 382 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+
+**2026-12-04** — 1 merge
+
+- #670 — feat(fx): pixelfx adoption — pinned live subset, first-wave beat effects
 
 **2026-12-02** — 5 merges
 
