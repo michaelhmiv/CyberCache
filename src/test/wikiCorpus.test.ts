@@ -52,9 +52,16 @@ describe('wikiCorpus manifest', () => {
   it('groups come from the sidebar, and unlisted pages land in More Pages', () => {
     const labels = WIKI_GROUPS.map((g) => g.label);
     expect(labels).toContain('Start Here');
-    expect(labels[labels.length - 1]).toBe('More Pages');
+    // Since the 2026-12-05 wiki truth pass every page is
+    // sidebar-listed (World-Boss under Systems, Activity-Log under
+    // Meta), so no trailing "More Pages" group is generated; if a
+    // page ever goes unlisted again, its group must reappear, last.
     const more = WIKI_GROUPS.find((g) => g.label === 'More Pages');
-    expect(more?.pages.map((p) => p.id)).toContain('Activity-Log');
+    if (more) expect(labels[labels.length - 1]).toBe('More Pages');
+    const systems = WIKI_GROUPS.find((g) => g.label === 'Systems');
+    expect(systems?.pages.map((p) => p.id)).toContain('World-Boss');
+    const meta = WIKI_GROUPS.find((g) => g.label === 'Meta');
+    expect(meta?.pages.map((p) => p.id)).toContain('Activity-Log');
   });
 
   it('name resolution accepts ids, spaced names, and titles', () => {

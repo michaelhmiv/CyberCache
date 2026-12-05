@@ -67,11 +67,16 @@ describe('Field Manual (HelpScreen)', () => {
     // ([[Bosses]], [[Collections]], [[Leaderboards and
     // Streaks|weekly leaderboards]]) plus inbound links from
     // the Changelog bullet and the Economy faucet list.
+    // The wiki truth pass (2026-12-05) moves the census
+    // 342 -> 343: +1 Changelog (the 2026-12-05 entry
+    // cross-references [[World Boss]]); the same pass's
+    // sidebar additions do not move the census (the sidebar
+    // is navigation, not a corpus page).
     // Bump the pin in
     // the same change as any wiki edit that moves the census.
     await waitFor(() => expect(wikiCorpusReady()).toBe(true));
-    expect(getWikiLinkCount()).toBe(342);
-    await waitFor(() => expect(screen.getByText('342')).toBeTruthy());
+    expect(getWikiLinkCount()).toBe(343);
+    await waitFor(() => expect(screen.getByText('343')).toBeTruthy());
   });
 
   it('converges the Links LCD to whatever count the corpus itself reports', async () => {
