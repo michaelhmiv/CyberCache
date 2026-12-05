@@ -50,7 +50,7 @@ The opening itself is a moment: the cache sits at the base of a pillar of light 
 
 ## What caches never do
 
-- Never sell or forge a legendary effect (above).
+- Never forge one of the 17 boss-exclusive legendary effects — a cache Legendary's effect always comes from the 8-effect cache-eligible set (above).
 - Never appear on the play screen — the ad option exists only here, on the cache surface.
 - Never block progress: everything a cache gives can be matched or beaten by gear earned in play.
 - Never expire your keys: keys are yours until spent.

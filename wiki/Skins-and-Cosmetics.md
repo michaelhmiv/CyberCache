@@ -154,7 +154,7 @@ Standard Issue silhouettes, repainted in bone plate and crimson trim with a red 
 
 ### Manufacturer Heads
 
-The six maker helmets live in one lane now: the Standing rank-3 head pick, earned at the Rep Desk. Crafted copies from the old pool are retired — no new crafts, no new listings — and copies already owned wear forever.
+The six maker helmets live in one lane now: the Standing rank-3 head pick, earned at the Rep Desk. Crafted copies from the old pool are retired — no new crafts, no new listings — and copies already owned remain yours as collection pieces.
 
 The heads are single parts, so each is shown worn on the standard frame — the second column is the first column on a hunter.
 

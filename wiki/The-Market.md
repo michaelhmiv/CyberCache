@@ -32,7 +32,7 @@ running contracts, and selling loot.
 
 ## What you can list
 
-Five kinds of things trade on the Market:
+Six kinds of things trade on the Market:
 
 - **Gear** — individual items: weapons, shields, relics, class mods,
   and ordnance. Each piece is listed on its own, with its own
@@ -69,6 +69,9 @@ Five kinds of things trade on the Market:
   its finish and tint.
   Listing a part you are wearing takes it off your hunter in the same
   motion; locked parts and parts mid-tint can't be listed.
+- **Whole skins** — the Buy lane already carries a **Skins** category
+  and whole-skin listings are wired up, but no whole skins exist in
+  the game yet, so there is nothing to list there today.
 
 ## The player-market rule
 

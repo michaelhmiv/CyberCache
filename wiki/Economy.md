@@ -52,7 +52,8 @@ entirely.
 - **Resurrection charges** — dying costs credits to undo; see [[Bosses]].
 - **[[Endless Mode]] entry fees** — destroyed at entry; see that page.
 - **Skill respecs** — re-training your skill trees costs **100 cr per
-  spent point** refunded.
+  point spent by your active hunter** — only that hunter's spent
+  points are priced and refunded.
 - **[[Actions and Occupations|Research]] enrollment fees** — destroyed
   the moment you enroll, never refunded: **310,000 cr across the full
   12-course catalog**, the game's largest structured sink.
@@ -106,7 +107,8 @@ it trades on the player market:
 - **Bench time** — not a currency you spend, but a bank you fill:
   watching a rewarded ad in the app banks one hour, up to a 24-hour
   bank. While the bank holds time, the Workshop bench runs wide —
-  3 jobs at once and 15 queued instead of 1 and 5 — and the bank
+  a base of 3 jobs at once and 15 queued instead of 1 and 5 (a Fixer
+  queue bonus can raise the queued numbers further) — and the bank
   drains only while those extra lanes are actually working. A lone
   job on the bench is always free. See [[Crafting]].
 

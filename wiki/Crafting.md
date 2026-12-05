@@ -71,7 +71,7 @@ The catalog sorts by **readiness**:
 
 - **Craftable now** — materials in hand, every gate met. The
   **Craftable now** chip at the top of the page carries the live
-  count and filters to just these recipes; **All 88** shows the
+  count and filters to just these recipes; **All 90** shows the
   whole catalog, and search covers recipe **names, jobs, and
   materials**.
 - **One gate away** — exactly one kind of blocker stands between you
@@ -142,11 +142,11 @@ both tabs can price them; Field and Master Patch Kits and
 Calibration Cores are never vendor stock, so their sheets price
 the Market only.
 
-## The catalog: 88 recipes
+## The catalog: 90 recipes
 
-The unified Workshop catalog holds **88 recipes**:
+The unified Workshop catalog holds **90 recipes**:
 
-- **29 consumable recipes** — med kits, shield cells, ammo, ordnance,
+- **31 consumable recipes** — med kits, shield cells, ammo, ordnance,
   stims, scanners, and utility goods.
 - **5 vehicle consumables** — Patch Kit, Field Patch Kit, Master Patch
   Kit, the crafted Fuel Cell, and the Calibration Core for
@@ -290,8 +290,8 @@ inventory and on the Market — so goods are learned by shape and
 color, and a refined input visibly reads as its base material,
 aligned:
 
-- **5 base materials** — Scrap Alloy, Ballistic Parts, Reactive
-  Components, Tech, and Void Dust — plus their **5 refined
+- **5 base materials** — Scrap, Ballistic Parts, Reactive
+  Components, Tech Fragments, and Void Dust — plus their **5 refined
   forms** (Refined Alloy, Tempered Parts, Stabilized Cells, Woven
   Circuits, Condensed Void) and **3 composites** (Composite
   Plating, Circuit Lattice, Voidweave), which refining produces and
@@ -335,10 +335,11 @@ This is the crafter's whole edge over the NPC [[Vendor]]:
   Shield Cell, Ammo Pack, Ordnance Charge, Boss Scanner, Insurance
   Token, Luck Booster, Generic Fuel Cell, Patch Kit — always at a flat
   **100% quality**.
-- **10 consumable types are vendor-excluded**: the vendor never stocks
+- **12 consumable types are vendor-excluded**: the vendor never stocks
   them at any quality. The Field and Master Patch Kits, the crafted
-  Fuel Cell, the Calibration Core, and all six standing exclusives
-  exist only because a crafter made them.
+  Fuel Cell, the Calibration Core, Elemental Coating, Overclock
+  Serum, and all six standing exclusives exist only because a crafter
+  made them.
 - Everything else the vendor doesn't stock is crafter-and-market
   supply too. If you want it above 100% — or in some cases at all —
   someone has to make it. That someone can be you.

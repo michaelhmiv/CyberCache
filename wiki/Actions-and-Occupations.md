@@ -72,7 +72,7 @@ The full system — the daily board, foot payout and strength rules, the courier
 
 Research is schooling: enroll in one course at a time and it progresses on **pure wall-clock time** — offline, while you roam, while you craft, even while you are dead. Nothing caps or pauses it, because it pays out nothing farmable. The catalog is **12 courses in 4 faculties**, totalling **888 hours and 310,000 credits** taken sequentially; completion grants no player XP, only scholarship mastery and the course's permanent unlock.
 
-Every course — duration, fee, prerequisites, and exactly what it unlocks — is catalogued on the [[Research]] page. No course gates on your hunter level: the prerequisite chain, the wall-clock duration, and the fee are the whole price (Fabrication's upper courses also ask for the workshop benches they teach on).
+Every course — duration, fee, prerequisites, and exactly what it unlocks — is catalogued on the [[Research]] page. No course gates on your hunter level: the prerequisite chain, the wall-clock duration, and the fee are the whole price.
 
 ## Contracts board
 

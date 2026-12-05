@@ -9,6 +9,7 @@
 - [[Combat]]
 - [[Bosses]]
 - [[Endless Mode]]
+- [[World Boss]]
 - [[Dispatch]]
 - [[Research]]
 - [[Contracts]]
@@ -33,6 +34,7 @@
 - [[Progression]]
 - [[Collections]]
 - [[Leaderboards and Streaks]]
+- [[Activity Log]]
 
 **Reference**
 - [[Reference]]

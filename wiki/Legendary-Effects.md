@@ -16,10 +16,12 @@ tier — the deeper the boss, the wider the pool:
 - **12 more** join the pool from boss tier 4.
 - **5 more** join from boss tier 7.
 
-Effects roll on Legendary weapons from **boss drops** — that is the
-only live source. Weapons forged from a [[Caches|cache]] never carry
-an effect, and neither do crafted ones (below). That exclusivity is
-deliberate: an effect is the mark of a legendary you fought for.
+Effects roll on Legendary weapons from two live sources. **Boss
+drops** can roll any of the 25. A Legendary forged from a
+[[Caches|cache]] rolls from the 8 effects marked cache-eligible —
+Stable Loop, Phase Shifter, Hot Swapper, Chain Lightning, Molten
+Core, Cryo Stasis, Void Bargain, and Jackpot; the other 17 are
+boss-only. Crafted weapons never carry an effect (below).
 
 Workshop-[[Crafting|crafted]] weapons never carry an effect: crafting is
 capped at Epic, and no crafting process adds one. [[Gear|Reforge]] never
@@ -88,7 +90,7 @@ effects:
   4x normal when recycled." A farming and cleanup tool: the multiplier
   applies to scrap when you recycle the weapon itself.
 - **Jackpot** (tier 7, fully live) — "Every 150th
-  enemy killed by this weapon drops a Cache Key fragment." Roaming with
+  enemy killed by this weapon drops a whole Cache Key." Roaming with
   a Jackpot primary slowly prints cache keys.
 
 Other effects bend victory credits, refund consumables on defeat, boost

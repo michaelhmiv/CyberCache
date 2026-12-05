@@ -87,7 +87,7 @@ floor on every roll.
 Each maker is one founder's outfit, and a weapon's card says whose:
 under the Maker row, the inspect sheet and the cache-reveal deck print
 the founder's name and the house slogan — Della Voss of Redline ("It
-only gets faster."), Amos Thorne of Ironwood, Hollis Brandt of
+only gets faster. And faster."), Amos Thorne of Ironwood, Hollis Brandt of
 BlastForge, Iris Calloway of Prismatek, Tobin Larkin of ThrowTech,
 Ada Kessler of HelixWorks (full table in [[Reference]]).
 
@@ -320,7 +320,7 @@ Crafting materials come back only one way: with the **King of Scrap**
 keystone, breaking down a **Common** item can pay one bonus material
 matched to the item's kind (weapons lean toward Ballistic Parts,
 shields and ordnance toward Reactive Components, class mods and
-relics toward Tech, everything else toward Scrap Alloy). Essences
+relics toward Tech Fragments, everything else toward Scrap). Essences
 never come from salvage — roam for those, or buy them.
 
 **Bulk salvage** clears space in one move. The salvage button on the
@@ -343,7 +343,7 @@ autopilot for fresh drops. Set a max rarity (up to **Epic** — never
 Legendary), a max roll quality, and a yield: **Scrap**, or
 **Materials**, which breaks each item down into +1 of its kind's
 crafting material instead (weapons → Ballistic Parts, shields and
-ordnance → Reactive Components, class mods and relics → Tech) and
+ordnance → Reactive Components, class mods and relics → Tech Fragments) and
 reports the scrap you traded away. Whenever a **roaming claim** or an
 **offline settlement** stores new drops, each drop at or under both
 caps is salvaged on the spot, for exactly what manual salvage would

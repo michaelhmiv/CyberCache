@@ -11,6 +11,13 @@ with "—" in the Gates column needs only the first bench and its
 materials. Gear-frame times are per rarity, since a frame's duration
 depends on the rarity you choose when you queue it.
 
+**A note on the cosmetic part recipes.** The 26 cosmetic skin-part
+recipes in the table below (the Bulwark and Dreadplate sets and the
+manufacturer helms) are retired: they are delisted, no new jobs can
+start on them, and only jobs already in flight when they were retired
+can settle. They remain in the table because they remain in the
+catalog data — read those rows as history, not as craftable work.
+
 ## Materials & essences
 
 <!-- GENERATED from src/constants/visualAssets.ts, src/lib/pixel/materialArt.ts, src/lib/pixel/smallItemCore.ts — do not edit by hand -->

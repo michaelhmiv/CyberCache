@@ -107,7 +107,7 @@ export const SKIN_SETS: SkinSetDef[] = [
     id: 'manufacturer',
     name: 'Manufacturer Heads',
     tier: 'palette',
-    blurb: 'The six maker helmets live in one lane now: the Standing rank-3 head pick, earned at the Rep Desk. Crafted copies from the old pool are retired — no new crafts, no new listings — and copies already owned wear forever.',
+    blurb: 'The six maker helmets live in one lane now: the Standing rank-3 head pick, earned at the Rep Desk. Crafted copies from the old pool are retired — no new crafts, no new listings — and copies already owned remain yours as collection pieces.',
   },
 ];
 

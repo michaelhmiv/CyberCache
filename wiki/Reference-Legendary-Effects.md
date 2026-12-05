@@ -15,11 +15,11 @@ approximation. *Partial* means part of the text is wired exactly and
 part has no counterpart yet.
 
 **A note on sources.** The effect definitions mark eight effects as
-eligible to roll on cache-forged weapons. In the shipped game, no
-forging path actually assigns an effect — cache-forged weapons never
-carry one, and boss drops are the only live source. The table prints
-the eligibility data as it stands in the definitions; this note
-prints the shipped behavior.
+eligible to roll on cache-forged weapons, and the shipped game honors
+that: a cache-forged Legendary rolls its effect from those eight,
+while boss drops can roll any of the 25 — the other 17 are boss-only.
+The table prints the eligibility data as it stands in the definitions,
+and that data is the shipped behavior.
 
 **A note on weapon types.** Every effect's bespoke art depicts one
 specific weapon type, and a legendary carrying the effect always
