@@ -3,6 +3,7 @@
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
 ## 2026-12-09 — Wasteland Loot live wiring: Slices 1–8 complete & Mock Retirement
+- **CrazyGames packaging (slice 1)** — the build can now produce a separate CrazyGames package (`VITE_BUILD_FLAVOUR=crazygames npm run build`): it writes `dist-crazygames/` plus `cybercache-crazygames.zip` with `index.html` at the archive root (38 files, 20,127,056 zip bytes measured), injects the CrazyGames SDK v3 script into that copy of `index.html` only, refuses a non-live (mock) backend, and warns when `VITE_CHEF_URL` is not set and the bundle would fall back to the production Chef default. Packaging only — no adapter or lifecycle wiring yet — and the normal `dist/` output is byte-for-byte unchanged.
 - **The compliance pages answer again** — the privacy policy, data deletion, and support pages (and the ads file at `/app-ads.txt`) stopped answering on the production service when the Wasteland Loot build replaced the old one: the new build never copied them into the shipped bundle, so the privacy URL the store listing points at 404'd and the open-testing release was rejected for it. The build now copies all four files from `public/` into `dist/`, byte for byte, so they answer at their usual addresses again. They are plain documents — the game page itself stays retired and the service is still app-only; nothing else about the web surface changed.
 - Docs: DESIGN.md §12 decision capture for the 2026-12-09 owner rulings — Guided Milestones backend built (PR #685, migration 0109); retired React client removed (PR #687); sound approved for Wasteland Loot (background music and sound effects stand).
 - **Retired React client removed from tree** — removed the pre-Wasteland React/Vite client (`src/App.tsx`, `src/main.tsx`, `src/screens/`, `src/components/`, `src/auth/`, `src/hooks/`, `src/store/`, `src/harness/`, `src/vendor/pixelfx/`, `src/assets/icons/`, root dev harnesses, `vite.config.ts`, old-client-only tests, retired client workflows, and unused React/Vite/Pixi/Tailwind/Zustand/Firebase dependencies). Chef server (`src/server/**`), Wasteland Loot (`wl/**`), shared gameplay content/constants, migrations, and wiki generation are untouched in behavior.
@@ -517,9 +518,9 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 400 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 401 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-09** — 15 merges
+**2026-12-09** — 16 merges
 
 - #674 — Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration
 - #675 — Fix account deletion: migration 0108 restores cc_delete_account
@@ -536,6 +537,7 @@ _Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merge
 - #686 — feat(wl): native Capacitor AdMob rewarded ad adapter
 - #687 — chore: remove retired React/Vite client
 - #688 — docs: capture 2026-12-09 owner rulings in DESIGN §12
+- #689 — fix(build): copy compliance pages + app-ads.txt into WL dist
 
 **2026-12-08** — 2 merges
 

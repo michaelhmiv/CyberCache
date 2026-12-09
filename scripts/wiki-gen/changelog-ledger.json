@@ -64,6 +64,10 @@
         {
           "number": 688,
           "title": "docs: capture 2026-12-09 owner rulings in DESIGN §12"
+        },
+        {
+          "number": 689,
+          "title": "fix(build): copy compliance pages + app-ads.txt into WL dist"
         }
       ]
     },
