@@ -1068,7 +1068,12 @@ function renderModeWorkspace(
   const activeJob = state.craft.jobs.find((j) => j.status === 'running');
   const isServiceActive = Boolean(isWorkshopRunning && activeJob && activeJob.kind !== 'craft');
   const isWide = state.craft.benchTimeBankSec > 0;
+  const runLim = state.craft.benchRunningLimit ?? (isWide ? 3 : 1);
+  const qLim = state.craft.benchQueueLimit ?? (isWide ? 15 : 5);
   const bankHrs = (state.craft.benchTimeBankSec / 3600).toFixed(1);
+  const bankCapHrs = Math.round((state.craft.benchBankCapSec ?? 24 * 3600) / 3600);
+  const scrapFor = (r: (typeof CRAFT_RECIPES)[number]) =>
+    typeof state.craft.recipeScrapCosts?.[r.id] === 'number' ? state.craft.recipeScrapCosts[r.id]! : r.scrapCost;
   const favIds = state.craft.favoriteRecipeIds ?? [];
   const lastCraft = state.craft.lastCrafted ? CRAFT_RECIPES.find((x) => x.id === state.craft.lastCrafted!.recipeId) : null;
 
@@ -1118,7 +1123,7 @@ function renderModeWorkspace(
       const matOk = !r.materialReq || getStackQty(r.materialReq.stackId) >= r.materialReq.qty * ui.craftQty;
       const okCost =
         state.account.level >= r.unlockLevel &&
-        state.wallet.scrap >= r.scrapCost * ui.craftQty &&
+        state.wallet.scrap >= scrapFor(r) * ui.craftQty &&
         state.wallet.credits >= r.crCost * ui.craftQty &&
         essOwned >= (r.essenceCost ?? 0) * ui.craftQty &&
         matOk;
@@ -1131,7 +1136,8 @@ function renderModeWorkspace(
     return bFav - aFav;
   });
 
-  const ocReady = state.craft.fixerOverclockPct >= 100 || state.activeHunterId === 'doc';
+  // Skill gating at the action instant: Overclock fires only when Chef reports full Fixer charge (100%).
+  const ocReady = state.craft.fixerOverclockPct >= 100;
   const readyCount = state.craft.jobs.filter((j) => j.status === 'ready').length;
 
   return `
@@ -1141,25 +1147,20 @@ function renderModeWorkspace(
           <div>
             <div class="section-title" style="display:flex;align-items:center;gap:5px">
               ${icon('wrench', 12, 'var(--amber)')} Workshop Bench
-              <span class="tag ${isWide ? 'cyan' : ''}" style="font-size:8.5px">${isWide ? 'Wide 3/15' : 'Std 1+5'}</span>
+              <span class="tag ${isWide ? 'cyan' : ''}" style="font-size:8.5px">${isWide ? `Wide ${runLim}+${qLim}` : `Std ${runLim}+${qLim}`}</span>
               <span class="tag ${headerStatus.cls}" style="font-size:8.5px">${headerStatus.label}</span>
             </div>
             <div style="font-size:10px;color:var(--text-dim);margin-top:2px">
-              XP: 0.775x Roam (~${meta.craftXpPerUnit} XP/u) · Banked: <strong style="color:var(--cyan)">${bankHrs}h / 24h</strong>
+              XP: 0.775x Roam (~${meta.craftXpPerUnit} XP/u) · Banked: <strong style="color:var(--cyan)">${bankHrs}h / ${bankCapHrs}h</strong>
             </div>
           </div>
           <div class="row" style="gap:3px">
-            <button class="btn btn-xs btn-cyan" data-bank-ad-bench="1" title="Optional rewarded ad: +1h Bench Bank (24h cap)">+1h Bank</button>
-            <button class="btn btn-xs ${ocReady ? 'btn-cyan' : ''}" data-trigger-overclock="1" ${ocReady ? '' : 'disabled'}>
-              ${state.run.overclockActiveSec > 0 ? `OC ${Math.ceil(state.run.overclockActiveSec)}s` : 'Overclock'}
+            <button class="btn btn-xs btn-cyan" data-bank-ad-bench="1" title="Optional rewarded ad: +1h Bench Bank (${bankCapHrs}h cap)">+1h Bank</button>
+            <button class="btn btn-xs ${ocReady ? 'btn-cyan' : ''}" data-trigger-overclock="1" ${ocReady ? '' : 'disabled'} title="Fixer Overclock (100% charge): instantly completes the in-progress unit on active benches">
+              ${ocReady ? 'Overclock' : `OC ${Math.floor(state.craft.fixerOverclockPct)}%`}
             </button>
           </div>
         </div>
-        ${
-          state.run.overclockActiveSec > 0
-            ? `<div class="stack" style="gap:2px"><div class="row-between" style="font-size:9.5px;color:var(--cyan)"><span>Fixer Overclock 2x Speed Active</span><span>${Math.ceil(state.run.overclockActiveSec)}s / 15s</span></div><div class="mini-bar" style="height:4px"><div class="mini-bar-fill" style="width:${Math.round((state.run.overclockActiveSec / 15) * 100)}%;background:var(--cyan)"></div></div></div>`
-            : ''
-        }
       </div>
 
       <div class="stack" style="gap:3px">
@@ -1297,7 +1298,7 @@ function renderModeWorkspace(
                 .map((r) => {
                   const qty = ui.craftQty;
                   const locked = state.account.level < r.unlockLevel;
-                  const scrapNeed = r.scrapCost * qty;
+                  const scrapNeed = scrapFor(r) * qty;
                   const crNeed = r.crCost * qty;
                   const essNeed = (r.essenceCost ?? 0) * qty;
                   const matNeed = r.materialReq ? r.materialReq.qty * qty : 0;
@@ -1317,12 +1318,12 @@ function renderModeWorkspace(
                         <div class="row wrap" style="gap:4px">
                           <span style="font-weight:700;font-size:11.5px">${escHtml(r.name)}</span>
                           <span class="tag" style="font-size:8px">${r.category}</span>
-                          <span style="font-size:9px;color:var(--text-muted)">${r.secPerUnit}s/u</span>
+                          <span style="font-size:9px;color:var(--text-muted)">${fmtTime(r.secPerUnit)}/u</span>
                           ${locked ? `<span class="tag red" style="font-size:8px">Lv.${r.unlockLevel}</span>` : ''}
                         </div>
                         <div class="row wrap" style="gap:3px;margin-top:3px">
-                          <span class="craft-cost-pill ${shortScrap ? 'short' : 'ok'}">${scrapNeed} Scrap</span>
-                          <span class="craft-cost-pill ${shortCr ? 'short' : 'ok'}">${fmtNum(crNeed)} Cr</span>
+                          ${scrapNeed > 0 ? `<span class="craft-cost-pill ${shortScrap ? 'short' : 'ok'}">${scrapNeed} Scrap</span>` : ''}
+                          ${crNeed > 0 ? `<span class="craft-cost-pill ${shortCr ? 'short' : 'ok'}">${fmtNum(crNeed)} Cr</span>` : ''}
                           ${
                             r.materialReq
                               ? `<span class="craft-cost-pill ${shortMat ? 'short' : 'ok'}">${matOwned}/${matNeed} ${escHtml(r.materialReq.name)}</span>`

@@ -820,59 +820,59 @@ export interface RecipeDef {
 
 // 90 recipes total (OD-10):
 // 31 Consumables, 5 Vehicle, 9 Refining, 5 Gear Frames, 4 Craft Relics, 3 Batch, 6 Standing, 26 Retired Cosmetic Parts, 1 Tint = 90!
-// Canonical recipe IDs from chef/server/writes/store.ts:610-640 where available.
-const CONSUMABLE_SPECS: Array<[string, string, string, number, number, string]> = [
-  ['recipe_ammo_pack', 'Ammo Pack', 'AmmoPack', 10, 80, '+10s uninterrupted fire (10m Roam Window)'],
-  ['recipe_medkit', 'Med Kit', 'MedKit', 15, 90, '+150 HP survival check (Auto <50% HP)'],
-  ['recipe_shieldcell', 'Shield Cell', 'ShieldCell', 20, 100, '+100 Shield HP + recharge (Auto <25% Shield)'],
-  ['recipe_overcharge', 'Overcharge Stim', 'OverchargeStim', 25, 120, '+12% DPS burst (Mid-Fight)'],
-  ['recipe_ap_ammo', 'Armor-Piercing Ammo', 'ArmorPiercingAmmo', 15, 95, '+10s fire, +25% armor break'],
-  ['recipe_fire_ammo', 'Incendiary Ammo', 'IncendiaryAmmo', 15, 105, '+10s fire, +8% DPS (burn DoT)'],
-  ['recipe_shock_ammo', 'Shock Ammo', 'ShockAmmo', 15, 105, '+10s fire, +30% shield break'],
-  ['recipe_corrosive_ammo', 'Corrosive Ammo', 'CorrosiveAmmo', 15, 105, '+10s fire, +25% armor break'],
-  ['recipe_cryo_ammo', 'Cryo Ammo', 'CryoAmmo', 15, 105, '+10s fire, +15% survival (slow)'],
-  ['recipe_void_ammo', 'Void Ammo', 'VoidAmmo', 20, 130, '+10s fire, +20% DPS, -5% self shield'],
-  ['recipe_ordnance', 'Ordnance Charge', 'OrdnanceCharge', 12, 140, '+1 grenade use (shield/armor break)'],
-  ['recipe_targetpainter', 'Target Painter', 'TargetPainter', 20, 145, '+15% DPS (+20% crit) Pre-Fight'],
-  ['recipe_medkit_refined', 'Refined Med Kit', 'MedKitRefined', 25, 160, '+300 HP survival check (Emergency)'],
-  ['recipe_luck', 'Luck Booster', 'LuckBooster', 15, 125, '+25% extra loot on boss win'],
-  ['recipe_scanner', 'Boss Scanner', 'BossScanner', 20, 150, 'Boss intel & mechanic support (Pre-Fight)'],
-  ['recipe_insurance', 'Insurance Token', 'InsuranceToken', 30, 180, '-50% boss death fee (Passive)'],
-  ['recipe_dataskimmer', 'Data Skimmer', 'DataSkimmer', 25, 180, '25% chance to duplicate one loot drop on win'],
-  ['recipe_jammer', 'Jammer', 'Jammer', 20, 160, 'Cancels boss enrage/phase mechanic'],
-  ['recipe_nanoswarm', 'Nano Swarm', 'NanoSwarm', 30, 190, 'Repairs 250 shield over 10s (Emergency)'],
-  ['recipe_adrenaline', 'Adrenaline Shot', 'AdrenalineShot', 40, 220, '1.25x survival multiplier (Emergency)'],
-  ['recipe_high_capacity_ammo_pack', 'High-Capacity Ammo Pack', 'HighCapacityAmmoPack', 18, 140, '20m roaming ammo coverage window'],
-  ['recipe_emp_charge', 'EMP Charge', 'EMPCharge', 18, 140, 'High-output Shock ordnance burst'],
-  ['recipe_corrosive_charge', 'Corrosive Charge', 'CorrosiveCharge', 18, 140, 'Armor-stripping Corrosive ordnance'],
-  ['recipe_phaseshift', 'Phase Shift Grenade', 'PhaseShiftGrenade', 30, 185, '+50% armor break (ignores armor 5s)'],
-  ['recipe_magnetized', 'Magnetized Payload', 'MagnetizedPayload', 15, 150, '+2 free ordnance uses (Pre-Fight)'],
-  ['recipe_signal_scrambler', 'Signal Scrambler', 'SignalScrambler', 15, 130, 'Disrupts enemy targeting telemetry'],
-  ['recipe_loot_beacon', 'Loot Beacon', 'LootBeacon', 20, 165, 'Boosts roaming loot signal density'],
-  ['recipe_salvage_contract', 'Salvage Contract', 'SalvageContract', 12, 110, 'Boosts roaming scrap yield'],
-  ['recipe_workshop_rush_ticket', 'Workshop Rush Ticket', 'WorkshopRushTicket', 18, 175, 'Accelerates active workshop bench job'],
-  ['recipe_elemental_coating', 'Elemental Coating', 'ElementalCoating', 22, 165, 'Vendor-excluded elemental boost'],
-  ['recipe_overclock_serum', 'Overclock Serum', 'OverclockSerum', 34, 280, 'Vendor-excluded high-output combat serum'],
+// Canonical recipe IDs, Scrap costs, and real crafting durations (seconds) from src/constants/craftingRecipes.ts & src/content/crafting.ts.
+const CONSUMABLE_SPECS: Array<[string, string, string, number, number, string, RecipeMaterialReq?]> = [
+  ['recipe_ammo_pack', 'Ammo Pack', 'AmmoPack', 25, 600, '+10s uninterrupted fire (10m Roam Window)', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 6 }],
+  ['recipe_medkit', 'Med Kit', 'MedKit', 40, 720, '+150 HP survival check (Auto <50% HP)', { stackId: 'ReactiveComponents', name: 'Reactive Components', qty: 8 }],
+  ['recipe_shieldcell', 'Shield Cell', 'ShieldCell', 100, 900, '+100 Shield HP + recharge (Auto <25% Shield)', { stackId: 'ReactiveComponents', name: 'Reactive Components', qty: 12 }],
+  ['recipe_overcharge', 'Overcharge Stim', 'OverchargeStim', 125, 1800, '+12% DPS burst (Mid-Fight)', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 15 }],
+  ['recipe_ap_ammo', 'Armor-Piercing Ammo', 'ArmorPiercingAmmo', 75, 900, '+10s fire, +25% armor break', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 10 }],
+  ['recipe_fire_ammo', 'Incendiary Ammo', 'IncendiaryAmmo', 75, 1080, '+10s fire, +8% DPS (burn DoT)', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 8 }],
+  ['recipe_shock_ammo', 'Shock Ammo', 'ShockAmmo', 75, 1080, '+10s fire, +30% shield break', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 8 }],
+  ['recipe_corrosive_ammo', 'Corrosive Ammo', 'CorrosiveAmmo', 75, 1080, '+10s fire, +25% armor break', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 8 }],
+  ['recipe_cryo_ammo', 'Cryo Ammo', 'CryoAmmo', 75, 1080, '+10s fire, +15% survival (slow)', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 8 }],
+  ['recipe_void_ammo', 'Void Ammo', 'VoidAmmo', 100, 1500, '+10s fire, +20% DPS, -5% self shield', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 10 }],
+  ['recipe_ordnance', 'Ordnance Charge', 'OrdnanceCharge', 60, 720, '+1 grenade use (shield/armor break)', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 10 }],
+  ['recipe_targetpainter', 'Target Painter', 'TargetPainter', 100, 1200, '+15% DPS (+20% crit) Pre-Fight', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 10 }],
+  ['recipe_medkit_refined', 'Refined Med Kit', 'MedKitRefined', 125, 1500, '+300 HP survival check (Emergency)', { stackId: 'ReactiveComponents', name: 'Reactive Components', qty: 15 }],
+  ['recipe_luck', 'Luck Booster', 'LuckBooster', 75, 900, '+25% extra loot on boss win', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 8 }],
+  ['recipe_scanner', 'Boss Scanner', 'BossScanner', 100, 1200, 'Boss intel & mechanic support (Pre-Fight)', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 12 }],
+  ['recipe_insurance', 'Insurance Token', 'InsuranceToken', 200, 2100, '-50% boss death fee (Passive)', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 15 }],
+  ['recipe_dataskimmer', 'Data Skimmer', 'DataSkimmer', 125, 2400, '25% chance to duplicate one loot drop on win', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 15 }],
+  ['recipe_jammer', 'Jammer', 'Jammer', 100, 1500, 'Cancels boss enrage/phase mechanic', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 10 }],
+  ['recipe_nanoswarm', 'Nano Swarm', 'NanoSwarm', 200, 2400, 'Repairs 250 shield over 10s (Emergency)', { stackId: 'ReactiveComponents', name: 'Reactive Components', qty: 20 }],
+  ['recipe_adrenaline', 'Adrenaline Shot', 'AdrenalineShot', 300, 3600, '1.25x survival multiplier (Emergency)', { stackId: 'ReactiveComponents', name: 'Reactive Components', qty: 25 }],
+  ['recipe_high_capacity_ammo_pack', 'High-Capacity Ammo Pack', 'HighCapacityAmmoPack', 90, 1080, '20m roaming ammo coverage window', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 12 }],
+  ['recipe_emp_charge', 'EMP Charge', 'EMPCharge', 90, 1320, 'High-output Shock ordnance burst', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 8 }],
+  ['recipe_corrosive_charge', 'Corrosive Charge', 'CorrosiveCharge', 90, 1320, 'Armor-stripping Corrosive ordnance', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 8 }],
+  ['recipe_phaseshift', 'Phase Shift Grenade', 'PhaseShiftGrenade', 250, 2100, '+50% armor break (ignores armor 5s)', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 15 }],
+  ['recipe_magnetized', 'Magnetized Payload', 'MagnetizedPayload', 75, 1320, '+2 free ordnance uses (Pre-Fight)', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 10 }],
+  ['recipe_signal_scrambler', 'Signal Scrambler', 'SignalScrambler', 75, 1200, 'Disrupts enemy targeting telemetry', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 10 }],
+  ['recipe_loot_beacon', 'Loot Beacon', 'LootBeacon', 100, 1800, 'Boosts roaming loot signal density', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 14 }],
+  ['recipe_salvage_contract', 'Salvage Contract', 'SalvageContract', 60, 960, 'Boosts roaming scrap yield', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 8 }],
+  ['recipe_workshop_rush_ticket', 'Workshop Rush Ticket', 'WorkshopRushTicket', 90, 1440, 'Accelerates active workshop bench job', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 12 }],
+  ['recipe_elemental_coating', 'Elemental Coating', 'ElementalCoating', 75, 1200, 'Vendor-excluded elemental boost', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 8 }],
+  ['recipe_overclock_serum', 'Overclock Serum', 'OverclockSerum', 30, 1200, 'Vendor-excluded high-output combat serum', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 2 }],
 ];
 
 const VEHICLE_RECIPE_SPECS: Array<[string, string, string, number, number, number, string, RecipeMaterialReq?]> = [
-  ['recipe_fuel_cell', 'Fuel Cell', 'FuelCell', 14, 90, 900, 'Loads 100 x quality units into profile vehicle fuel tank'],
-  ['recipe_patch_kit', 'Patch Kit', 'PatchKit', 22, 140, 720, 'Restores 30 vehicle condition (timed repair bench job)'],
-  ['recipe_field_patch_kit', 'Field Patch Kit', 'FieldPatchKit', 28, 210, 1500, 'Restores 45 vehicle condition (timed repair bench job)', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 1 }],
-  ['recipe_master_patch_kit', 'Master Patch Kit', 'MasterPatchKit', 32, 240, 2700, 'Restores 80 vehicle condition (timed repair bench job)', { stackId: 'ReactiveComponents', name: 'Reactive Components', qty: 1 }],
-  ['recipe_calibration_core', 'Calibration Core', 'CalibrationCore', 36, 290, 2400, '2,500 Shield Tech points at 100% quality (timed bench job)', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 1 }],
+  ['recipe_fuel_cell', 'Fuel Cell', 'FuelCell', 15, 0, 900, 'Loads 100 x quality units into profile vehicle fuel tank', { stackId: 'ReactiveComponents', name: 'Reactive Components', qty: 4 }],
+  ['recipe_patch_kit', 'Patch Kit', 'PatchKit', 15, 0, 720, 'Restores 30 vehicle condition (timed repair bench job)', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 4 }],
+  ['recipe_field_patch_kit', 'Field Patch Kit', 'FieldPatchKit', 30, 0, 1500, 'Restores 45 vehicle condition (timed repair bench job)', { stackId: 'RefinedAlloy', name: 'Refined Alloy', qty: 2 }],
+  ['recipe_master_patch_kit', 'Master Patch Kit', 'MasterPatchKit', 50, 0, 2700, 'Restores 80 vehicle condition (timed repair bench job)', { stackId: 'CompositePlating', name: 'Composite Plating', qty: 1 }],
+  ['recipe_calibration_core', 'Calibration Core', 'CalibrationCore', 40, 0, 2400, '2,500 Shield Tech points at 100% quality (timed bench job)', { stackId: 'WovenCircuits', name: 'Woven Circuits', qty: 2 }],
 ];
 
-const REFINING_SPECS: Array<[string, string, string, number, number, number, string]> = [
-  ['refine_refined_alloy', 'Refined Alloy', 'RefinedAlloy', 16, 60, 1200, 'Refined alloy from base Scrap'],
-  ['refine_tempered_parts', 'Tempered Parts', 'TemperedParts', 18, 75, 1200, 'Refined Ballistic Parts for frames'],
-  ['refine_stabilized_cells', 'Stabilized Cells', 'StabilizedCells', 20, 90, 1200, 'Refined Reactive Components for ordnance & shields'],
-  ['refine_woven_circuits', 'Woven Circuits', 'WovenCircuits', 20, 90, 1200, 'Refined Tech Fragments for precision rigs'],
-  ['refine_condensed_void', 'Condensed Void', 'CondensedVoid', 28, 140, 1500, 'Refined Void Dust for endgame frames'],
-  ['refine_composite_plating', 'Composite Plating', 'CompositePlating', 26, 120, 2700, 'Composite hull plating for heavy frames'],
-  ['refine_circuit_lattice', 'Circuit Lattice', 'CircuitLattice', 26, 130, 2700, 'Composite circuit matrix for high-tier gear'],
-  ['refine_voidweave', 'Voidweave', 'Voidweave', 30, 180, 2700, 'Composite void-aligned weave'],
-  ['refine_chromaweave', 'Chromaweave', 'Chromaweave', 30, 260, 1800, 'Refined Chromaweave thread for Wardrobe tint palettes'],
+const REFINING_SPECS: Array<[string, string, string, number, number, number, string, RecipeMaterialReq?]> = [
+  ['refine_refined_alloy', 'Refined Alloy', 'RefinedAlloy', 10, 0, 1200, 'Refined alloy from base Scrap (10 Scrap → ~8 Alloy)'],
+  ['refine_tempered_parts', 'Tempered Parts', 'TemperedParts', 0, 0, 1200, 'Refined Ballistic Parts for frames', { stackId: 'BallisticParts', name: 'Ballistic Parts', qty: 10 }],
+  ['refine_stabilized_cells', 'Stabilized Cells', 'StabilizedCells', 0, 0, 1200, 'Refined Reactive Components for ordnance & shields', { stackId: 'ReactiveComponents', name: 'Reactive Components', qty: 10 }],
+  ['refine_woven_circuits', 'Woven Circuits', 'WovenCircuits', 0, 0, 1200, 'Refined Tech Fragments for precision rigs', { stackId: 'TechFragments', name: 'Tech Fragments', qty: 10 }],
+  ['refine_condensed_void', 'Condensed Void', 'CondensedVoid', 0, 0, 1500, 'Refined Void Dust for endgame frames', { stackId: 'VoidDust', name: 'Void Dust', qty: 10 }],
+  ['refine_composite_plating', 'Composite Plating', 'CompositePlating', 0, 0, 2700, 'Composite hull plating for heavy frames', { stackId: 'RefinedAlloy', name: 'Refined Alloy', qty: 4 }],
+  ['refine_circuit_lattice', 'Circuit Lattice', 'CircuitLattice', 0, 0, 2700, 'Composite circuit matrix for high-tier gear', { stackId: 'WovenCircuits', name: 'Woven Circuits', qty: 4 }],
+  ['refine_voidweave', 'Voidweave', 'Voidweave', 0, 0, 2700, 'Composite void-aligned weave', { stackId: 'CondensedVoid', name: 'Condensed Void', qty: 2 }],
+  ['refine_chromaweave', 'Chromaweave', 'Chromaweave', 0, 0, 1800, 'Refined Chromaweave thread for Wardrobe tint palettes', { stackId: 'MycoSteelFiber', name: 'Myco-Steel Fiber', qty: 2 }],
 ];
 
 /** Chef Gear Frame durations: Common/Uncommon 90m (5400s), Rare 150m (9000s), Epic 240m (14400s) (OD-10, content/crafting.ts). */
@@ -918,23 +918,24 @@ const RETIRED_COSMETIC_NAMES = [
 ];
 
 export const CRAFT_RECIPES: RecipeDef[] = [
-  // 31 Consumables
-  ...CONSUMABLE_SPECS.map(([id, name, stackId, scrapCost, crCost, desc], idx) => ({
+  // 31 Consumables (real Chef durations & costs per OD-10)
+  ...CONSUMABLE_SPECS.map(([id, name, stackId, scrapCost, secPerUnit, desc, materialReq]) => ({
     id,
     name,
     category: 'Consumables' as const,
     scrapCost,
-    crCost,
-    secPerUnit: 60 + (idx % 3) * 30,
+    crCost: 0,
+    materialReq,
+    secPerUnit,
     baseQuality: 100,
-    unlockLevel: 1 + Math.floor(idx / 6) * 2,
+    unlockLevel: 1,
     resultKind: 'stack' as const,
     resultStackId: stackId,
     materialSources: ['Any scrap source', 'Marla Quill Vendor'],
     desc,
   })),
   // 5 Vehicle
-  ...VEHICLE_RECIPE_SPECS.map(([id, name, stackId, scrapCost, crCost, secPerUnit, desc, materialReq], idx) => ({
+  ...VEHICLE_RECIPE_SPECS.map(([id, name, stackId, scrapCost, crCost, secPerUnit, desc, materialReq]) => ({
     id,
     name,
     category: 'Vehicle' as const,
@@ -943,22 +944,23 @@ export const CRAFT_RECIPES: RecipeDef[] = [
     materialReq,
     secPerUnit,
     baseQuality: 100,
-    unlockLevel: 1 + idx,
+    unlockLevel: 1,
     resultKind: 'stack' as const,
     resultStackId: stackId,
     materialSources: ['Scrap yard salvage', 'Refining Bench'],
     desc,
   })),
   // 9 Refining
-  ...REFINING_SPECS.map(([id, name, stackId, scrapCost, crCost, secPerUnit, desc], idx) => ({
+  ...REFINING_SPECS.map(([id, name, stackId, scrapCost, crCost, secPerUnit, desc, materialReq]) => ({
     id,
     name,
     category: 'Refining' as const,
     scrapCost,
     crCost,
+    materialReq,
     secPerUnit,
     baseQuality: 100,
-    unlockLevel: 1 + Math.floor(idx / 3) * 3,
+    unlockLevel: 1,
     resultKind: 'stack' as const,
     resultStackId: stackId,
     materialSources: ['Extraction Passes', 'Roaming Salvage'],

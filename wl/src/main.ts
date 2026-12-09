@@ -2426,7 +2426,7 @@ class CyberCacheApp {
         const equippedIds = new Set<string>();
         Object.values(st.hunters).forEach((h) => Object.values(h.loadout).forEach((id) => id && equippedIds.add(id)));
         const bestGear = st.inventory
-          .filter((i) => !equippedIds.has(i.id) && !i.junk)
+          .filter((i) => !equippedIds.has(i.id) && !i.junk && !i.inService)
           .sort((a, b) => b.stats.power - a.stats.power)
           .slice(0, 3)
           .map((g) => g.id);

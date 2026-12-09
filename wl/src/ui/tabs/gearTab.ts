@@ -418,7 +418,7 @@ function renderCompareBlock(a: GearItem, b: GearItem): string {
 function renderInventorySection(state: GameState, ui: GearUiState): string {
   const h = state.hunters[state.activeHunterId];
   const equippedIds = new Set(Object.values(h.loadout).filter(Boolean) as string[]);
-  const junkCount = state.inventory.filter((i) => i.junk && !i.locked && !equippedIds.has(i.id)).length;
+  const junkCount = state.inventory.filter((i) => i.junk && !i.locked && !i.inService && !equippedIds.has(i.id)).length;
   const capPct = Math.min(100, Math.round((state.inventory.length / 2000) * 100));
 
   const items = state.inventory

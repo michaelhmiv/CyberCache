@@ -861,22 +861,29 @@ export function renderModal(
       const spareVehs = state.vehicles.filter((v) => v.id !== state.equippedVehicleId && !v.assignedToDispatch);
       const equippedIds = new Set<string>();
       Object.values(state.hunters).forEach((h) => Object.values(h.loadout).forEach((id) => id && equippedIds.add(id)));
-      const spareGear = state.inventory.filter((i) => !equippedIds.has(i.id) && !i.junk).slice(0, 8);
+      const spareGear = state.inventory.filter((i) => !equippedIds.has(i.id) && !i.junk && !i.inService).slice(0, 8);
       const pickedVehId = modal.pickedVehId ?? spareVehs[0]?.id ?? '';
       const pickedVeh = state.vehicles.find((v) => v.id === pickedVehId);
-      const pickedGear = modal.pickedGearIds ?? [];
+      const pickedGear = (modal.pickedGearIds ?? []).filter((id) => spareGear.some((g) => g.id === id));
       const activeSlots = state.dispatch.filter((d) => d.status === 'active').length;
-      const ladder = [0, 250, 500, 1000, 2000, 4000];
+      const maxSlots = state.dispatchRedealToday.slots ?? 2;
+      const ladder = [250, 500, 1000, 2000, 4000];
       const redealCount = state.dispatchRedealToday.count;
-      const redealCost = ladder[Math.min(ladder.length - 1, redealCount)];
+      const rerollsLeft = state.dispatchRedealToday.rerollsRemaining ?? Math.max(0, 5 - redealCount);
+      const redealCost =
+        state.dispatchRedealToday.rerollPrice !== undefined
+          ? state.dispatchRedealToday.rerollPrice
+          : rerollsLeft > 0
+            ? ladder[Math.min(ladder.length - 1, redealCount)]
+            : null;
 
       return {
-        title: `Parallel Dispatch (${activeSlots}/2 Active · 1 Queue)`,
+        title: `Parallel Dispatch (${activeSlots}/${maxSlots} Active)`,
         body: `
           <div class="row-between">
-            <span style="font-size:10.5px;color:var(--text-dim)">6 offers (4 Foot, 2 Courier) · Ladder: Free→250→4k</span>
-            <button class="btn btn-xs btn-cyan" data-redeal-dispatch="1" ${redealCount >= 6 ? 'disabled' : ''}>
-              ${redealCount >= 6 ? 'Re-deal 6/6' : redealCost === 0 ? 'Free Re-deal (1/6)' : `Re-deal (${redealCost} Cr)`}
+            <span style="font-size:10.5px;color:var(--text-dim)">Board offers · Re-deal ladder: 250→4k Cr (${rerollsLeft} left today)</span>
+            <button class="btn btn-xs btn-cyan" data-redeal-dispatch="1" ${rerollsLeft <= 0 || redealCost === null ? 'disabled' : ''}>
+              ${rerollsLeft <= 0 || redealCost === null ? 'Re-deal 5/5' : `Re-deal (${redealCost} Cr)`}
             </button>
           </div>
           <div class="panel-hi stack" style="gap:4px">
@@ -930,7 +937,7 @@ export function renderModal(
                         ? `<button class="btn btn-green btn-xs" data-claim-dispatch="${m.id}">Claim</button>`
                         : m.status === 'active'
                           ? `<div class="row"><span class="tag cyan">${fmtTime(m.durationSec - m.elapsedSec)}</span><button class="btn btn-xs ${recArmed ? 'btn-confirm' : 'btn-danger'}" data-cancel-dispatch="${m.id}">${recArmed ? 'Confirm?' : 'Recall'}</button></div>`
-                          : `<button class="btn btn-primary btn-xs" data-start-dispatch="${m.id}" ${activeSlots >= 2 ? 'disabled' : ''}>Send</button>`
+                          : `<button class="btn btn-primary btn-xs" data-start-dispatch="${m.id}" ${activeSlots >= maxSlots ? 'disabled' : ''}>Send</button>`
                     }
                   </div>
                   ${m.status === 'active' ? `<div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%;background:var(--cyan)"></div></div>` : ''}
@@ -2229,16 +2236,18 @@ function renderItemInspect(
       </div>
     `;
   } else {
-    const canReforge = Boolean(pickedAffix);
+    const canReforge = Boolean(pickedAffix) && !item.inService;
+    const inSvc = Boolean(item.inService);
     foot = `
       <div class="row wrap" style="width:100%">
-        <button class="btn btn-primary btn-xs" data-equip-item="${item.id}">Equip</button>
-        <button class="btn btn-xs" data-lock-item="${item.id}">${item.locked ? 'Unlock' : 'Lock'}</button>
+        ${inSvc ? `<span class="tag amber">ON CONTRACT</span>` : ''}
+        <button class="btn btn-primary btn-xs" data-equip-item="${item.id}" ${inSvc ? 'disabled title="Committed to a Dispatch contract"' : ''}>Equip</button>
+        <button class="btn btn-xs" data-lock-item="${item.id}" ${inSvc ? 'disabled title="Committed to a Dispatch contract"' : ''}>${item.locked ? 'Unlock' : 'Lock'}</button>
         <button class="btn btn-xs ${reforgeArmed ? 'btn-confirm' : 'btn-cyan'}" ${highRollLeg ? `data-confirm-reforge="${item.id}"` : `data-reforge-item="${item.id}"`} ${pickedAffix ? `data-affix-id="${escHtml(pickedAffix.id)}"` : ''} ${canReforge ? '' : 'disabled'}>
           ${reforgeArmed ? 'High-Roll! Confirm?' : `Reforge (${reforgeScrap}Sc${reforgeCores > 0 ? `+${reforgeCores}C` : ''})`}
         </button>
-        ${item.slot === 'shield' ? `<button class="btn btn-xs btn-cyan" data-go-market-sub="shield">Shield Tech →</button>` : ''}
-        <button class="btn btn-xs ${salvArmed ? 'btn-confirm' : 'btn-danger'}" data-salvage-item="${item.id}" style="margin-left:auto">
+        ${item.slot === 'shield' ? `<button class="btn btn-xs btn-cyan" data-go-market-sub="shield" ${inSvc ? 'disabled' : ''}>Shield Tech →</button>` : ''}
+        <button class="btn btn-xs ${salvArmed ? 'btn-confirm' : 'btn-danger'}" data-salvage-item="${item.id}" style="margin-left:auto" ${inSvc ? 'disabled title="Committed to a Dispatch contract"' : ''}>
           ${salvArmed ? 'Confirm Salvage?' : `Salvage (+${item.salvageScrap})`}
         </button>
       </div>
