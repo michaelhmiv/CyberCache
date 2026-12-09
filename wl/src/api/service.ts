@@ -162,7 +162,7 @@ export interface IGameService {
   workServiceJob(jobId: string): AsyncActionResult;
   workBenchInstead(): AsyncActionResult;
   triggerFixerOverclock(): AsyncActionResult;
-  bankAdBenchTime(): AsyncActionResult;
+  bankAdBenchTime(adUnitId?: string): AsyncActionResult;
   claimReadyCraftJobs(): AsyncActionResult;
 
   // Market, Vendor, Boards, Rep

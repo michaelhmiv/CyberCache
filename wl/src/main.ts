@@ -25,6 +25,7 @@ import {
   type SkillTemplateId,
 } from './data/catalog';
 import { getPlatformAdapter, loadSavedJson, registerAutoSave, saveJson } from './platform';
+import { installNativePlatformAdapterIfAvailable } from './platform.native';
 import { audio } from './audio';
 import { icon } from './ui/icons';
 import { confirmGate, escHtml, rarityClass, showActionToast, showToast } from './ui/components';
@@ -231,6 +232,7 @@ class CyberCacheApp {
   }
 
   public async boot(): Promise<void> {
+    installNativePlatformAdapterIfAvailable();
     this.api = createGameService();
     const topEl = document.getElementById('top-bar');
     if (topEl) topEl.innerHTML = renderTopBar(this.api.getState(), this.api.getComputedStats(), this.activeTab, true);
@@ -1555,7 +1557,7 @@ class CyberCacheApp {
           .showRewardedAd('bench_time_bank_1h')
           .then((adRes) => {
             if (adRes.rewarded) {
-              this.handleResult(this.api.bankAdBenchTime());
+              this.handleResult(this.api.bankAdBenchTime(adRes.adUnitId));
             } else {
               showToast(adRes.reason ?? 'Rewarded ad skipped.', 'amber');
             }
@@ -2428,7 +2430,7 @@ class CyberCacheApp {
                 showToast(adRes.reason ?? 'Rewarded ad skipped.', 'amber');
                 return;
               }
-              const res = await this.api.crackCache(true);
+              const res = await this.api.crackCache(true, adRes.adUnitId);
               if (res.ok && res.data) {
                 launchCrackReveal(res.data);
               } else {

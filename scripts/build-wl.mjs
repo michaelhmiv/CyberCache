@@ -48,6 +48,13 @@ async function main() {
       __WL_CHEF_URL__: JSON.stringify(process.env.VITE_CHEF_URL ?? ''),
       __WL_BACKEND_MODE__: JSON.stringify(backendMode),
       __WL_GOOGLE_WEB_CLIENT_ID__: JSON.stringify(process.env.VITE_GOOGLE_WEB_CLIENT_ID ?? ''),
+      __WL_ADMOB_REWARDED_CACHE_KEY_AD_UNIT_ID__: JSON.stringify(
+        process.env.VITE_ADMOB_REWARDED_CACHE_KEY_AD_UNIT_ID ?? '',
+      ),
+      __WL_ADMOB_REWARDED_BENCH_TIME_AD_UNIT_ID__: JSON.stringify(
+        process.env.VITE_ADMOB_REWARDED_BENCH_TIME_AD_UNIT_ID ?? '',
+      ),
+      __WL_ADMOB_TEST_ADS__: JSON.stringify(process.env.VITE_ADMOB_TEST_ADS ?? ''),
     },
     outfile: bundlePath,
   });

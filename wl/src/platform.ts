@@ -8,6 +8,7 @@ export type PlatformKind = 'web' | 'ios' | 'android' | 'crazygames' | 'pillowfor
 export interface RewardedAdResult {
   rewarded: boolean;
   provider: string;
+  adUnitId?: string;
   reason?: string;
 }
 
@@ -104,7 +105,7 @@ function buildSaveShards(data: unknown): Record<string, unknown> {
 }
 
 export class WebLocalPlatformAdapter implements PlatformAdapter {
-  public readonly name = 'WebLocalPlatformAdapter';
+  public readonly name: string = 'WebLocalPlatformAdapter';
 
   public getPlatform(): PlatformKind {
     if (typeof window !== 'undefined') {

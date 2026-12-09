@@ -7405,13 +7405,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
     },
 
-    async bankAdBenchTime(): Promise<ActionResult> {
+    async bankAdBenchTime(adUnitId?: string): Promise<ActionResult> {
       try {
         const res = await http.request<ChefOpResponse>('/ops/bank-bench-time', {
           method: 'POST',
           body: {
             nonce: makeNonce('bench-time'),
-            ad_unit_id: null,
+            ad_unit_id: adUnitId ?? null,
           },
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
