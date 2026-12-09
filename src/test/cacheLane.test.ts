@@ -360,43 +360,11 @@ describe('cache lane — authority pins', () => {
   const migration = readSource('db/migrations/0082_cache_lane_rebuild.sql');
   const migration0037 = readSource('db/migrations/0037_cache_lane.sql');
 
-  it('the ad offer lives ONLY on the cache surface', () => {
-    const chest = readSource('src/screens/ChestScreen.tsx');
-    expect(chest).toContain('showRewardedCacheAd');
-    expect(chest).toContain('fetchCacheLane');
-    const bar = readSource('src/components/layout/ResourceBar.tsx');
-    expect(bar).not.toContain('rewardedCacheAd');
-    expect(bar).not.toContain('Watch Ad');
-    expect(bar).not.toContain('claimRewardedCacheKey');
-    for (const p of [
-      'src/screens/HomeScreen.tsx',
-      'src/components/dashboard/DashboardDeck.tsx',
-      'src/screens/ActionScreenContextual.tsx',
-      'src/screens/MarketScreen.tsx',
-      'src/screens/InventoryScreen.tsx',
-      'src/screens/ProfileScreen.tsx',
-    ]) {
-      expect(readSource(p), p).not.toContain('ads/rewardedCacheAd');
-    }
-  });
-
   it('the retired rewarded-key claim stays gone from every live path', () => {
-    expect(readSource('src/lib/api/verifiedOps.ts')).not.toContain('claimRewardedCacheKey');
-    expect(readSource('src/lib/api/verifiedOps.ts')).not.toContain('claim-rewarded-cache-key');
     expect(readSource('src/server/writes/routes.ts')).not.toContain("op('/api/ops/claim-rewarded-cache-key'");
     expect(readSource('src/server/writes/store.ts')).not.toContain('cc_claim_rewarded_cache_key');
     expect(readSource('src/server/writes/memory.ts')).not.toContain('cc_claim_rewarded_cache_key');
     expect(migration0037).toContain('drop function if exists public.cc_claim_rewarded_cache_key(uuid, text, text, text)');
-  });
-
-  it('no daily language survives on the cache screen', () => {
-    const chest = readSource('src/screens/ChestScreen.tsx');
-    expect(chest).not.toContain('Cache Boxes Today');
-    expect(chest).not.toContain('openedToday');
-    expect(chest).not.toContain('resetsAt');
-    expect(chest).not.toContain('CACHE_BOX_FREE_PER_DAY');
-    expect(chest).toContain('OPEN WITH KEY');
-    expect(chest).toContain('CACHE_LANE_RULE');
   });
 
   it('the draw is untouched: same odds call, same quality inputs, no odds reseeding in 0082', () => {

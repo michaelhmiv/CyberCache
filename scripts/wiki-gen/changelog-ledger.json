@@ -52,6 +52,10 @@
         {
           "number": 685,
           "title": "feat(milestones): Guided Milestones backend & live claim (migration 0109)"
+        },
+        {
+          "number": 686,
+          "title": "feat(wl): native Capacitor AdMob rewarded ad adapter"
         }
       ]
     },

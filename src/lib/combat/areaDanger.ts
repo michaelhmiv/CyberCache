@@ -46,8 +46,6 @@ import {
   computeMonsterDamageVsHunter,
   computePlayerDamageVsMonster,
 } from './damageContract';
-import { loadoutEffectiveDps, loadoutSurvivalStats } from './loadoutSurvival';
-import { useLoadoutStore } from '@/store/slices/loadoutSlice';
 
 export type AreaDangerTier = 'none' | 'caution' | 'lethal';
 
@@ -241,23 +239,4 @@ export function assessAreaDanger(
     return { tier: 'caution', baseline: baselineDuel, extremeKillTime: true };
   }
   return { tier: 'none', baseline: baselineDuel, extremeKillTime: false };
-}
-
-/**
- * The current hunter's danger stats from the live stores, at full
- * fighting strength (full HP, shield at capacity): the warning is
- * about the build vs the area, not about momentary wounds. Client
- * only — server callers derive stats from server records and call
- * assessAreaDanger directly.
- */
-export function currentHunterDangerStats(): AreaDangerStats {
-  const survival = loadoutSurvivalStats();
-  const shieldCapacity = useLoadoutStore.getState().getShield()?.hp ?? 0;
-  return {
-    effectiveDps: loadoutEffectiveDps(),
-    maxHp: survival.maxHp,
-    shieldCapacity,
-    mitigation: survival.mitigation ?? 0,
-    dodgeChance: survival.dodgeChance ?? 0,
-  };
 }

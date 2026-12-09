@@ -1,7 +1,21 @@
-import type { ShowcaseItemPayload } from '@/lib/api/verifiedOps';
 import { RARITIES } from '@/constants/rarities';
 import { Element, Manufacturer, Rarity, WeaponType } from '@/types/game';
 import type { PixelWeaponInput } from '@/lib/pixel/weaponCompositor';
+
+/** One item_instances row as served inside the profile showcase (0034). */
+export interface ShowcaseItemPayload {
+  id: string;
+  item_level: number | null;
+  rarity: string | null;
+  is_locked: boolean;
+  runtime_state: string;
+  equipped_slot: string | null;
+  payload: Record<string, unknown>;
+  kind?: string | null;
+  condition_current?: number | null;
+  condition_max?: number | null;
+  created_at: string;
+}
 
 /**
  * Showcase payload mapping (0034 shelf; shared since 0058) — a

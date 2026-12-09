@@ -3,6 +3,7 @@
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
 ## 2026-12-09 — Wasteland Loot live wiring: Slices 1–8 complete & Mock Retirement
+- **Retired React client removed from tree** — removed the pre-Wasteland React/Vite client (`src/App.tsx`, `src/main.tsx`, `src/screens/`, `src/components/`, `src/auth/`, `src/hooks/`, `src/store/`, `src/harness/`, `src/vendor/pixelfx/`, `src/assets/icons/`, root dev harnesses, `vite.config.ts`, old-client-only tests, retired client workflows, and unused React/Vite/Pixi/Tailwind/Zustand/Firebase dependencies). Chef server (`src/server/**`), Wasteland Loot (`wl/**`), shared gameplay content/constants, migrations, and wiki generation are untouched in behavior.
 - **Native AdMob rewarded adapter for Wasteland Loot** — added `CapacitorNativePlatformAdapter` (`wl/src/platform.native.ts`) wired into `wl/` boot via `setPlatformAdapter(...)` when Capacitor native is detected, while web/Pillowfort retains `WebLocalPlatformAdapter` unchanged. Plays real `@capacitor-community/admob` rewarded ads on both user-initiated placements (`ad_cache_crack` and `bench_time_bank_1h`, with zero ads on the play screen), initializes AdMob once with best-effort UMP consent and iOS ATT fail-closed handling, grants rewards only on genuine plugin completion (settling dismiss/fail-to-show/load-failure/timeout/plugin-absence with player-safe reasons), wires `VITE_ADMOB_REWARDED_CACHE_KEY_AD_UNIT_ID`, `VITE_ADMOB_REWARDED_BENCH_TIME_AD_UNIT_ID`, and `VITE_ADMOB_TEST_ADS` through `scripts/build-wl.mjs` with Google's test unit fallback, and passes the exact shown `ad_unit_id` to both `/ops/make-item` and `/ops/bank-bench-time`.
 - **Guided Milestones backend & live claim** — added server-authoritative Guided Milestones (`GET /api/milestones/me`, `POST /api/milestones/claim`, migration `0109_guided_milestones.sql`, `src/content/guidedMilestones.ts`). All 9 milestones evaluate purely from stored server state and grant their exact catalogued rewards (credits, unified Scrap, Cache Keys, Cache Rank tokens, and Generic Fuel Cells) atomically and once per player; `wl/` now renders server-evaluated progress and shows the Claim button only where the server reports a milestone complete and unclaimed.
 - Docs: DESIGN.md §12 decision capture for the Wasteland Loot wire-up (OD-1..OD-11, boss-ladder pacing, milestones treatment, production migration lesson); MECHANICS.md skill-point total corrected 303 → 406.
@@ -514,9 +515,9 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 397 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 398 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-09** — 12 merges
+**2026-12-09** — 13 merges
 
 - #674 — Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration
 - #675 — Fix account deletion: migration 0108 restores cc_delete_account
@@ -530,6 +531,7 @@ _Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merge
 - #683 — wl(slice-8): wire streak, contracts, collections, standings, profile, cosmetics, push & retire mock
 - #684 — Docs: Wasteland Loot wire-up decision capture (DESIGN §12)
 - #685 — feat(milestones): Guided Milestones backend & live claim (migration 0109)
+- #686 — feat(wl): native Capacitor AdMob rewarded ad adapter
 
 **2026-12-08** — 2 merges
 

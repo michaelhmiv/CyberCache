@@ -4,7 +4,7 @@
     "lib": ["ES2023", "DOM"],
     "module": "esnext",
     "moduleResolution": "bundler",
-    "types": ["node", "vite/client"],
+    "types": ["node"],
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
