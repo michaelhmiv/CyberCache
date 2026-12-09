@@ -12,6 +12,10 @@
         {
           "number": 675,
           "title": "Fix account deletion: migration 0108 restores cc_delete_account"
+        },
+        {
+          "number": 676,
+          "title": "Wasteland Loot Wire-Up Slice 2: Gear, Loadout, Salvage, Reforge, Presets, Vehicles & Caches"
         }
       ]
     },

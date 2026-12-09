@@ -267,10 +267,10 @@ export function renderHomeTab(
     stageOverlay = `
       <div class="stage-overlay-card" style="border-color:var(--red)">
         <div style="color:var(--red);font-weight:700;font-size:13px">${icon('skull', 14, 'var(--red)')} HUNTER DOWN — RECONSTRUCTING</div>
-        <div style="font-size:10.5px;color:var(--text-dim)">Free beacon in ${fmtTime(state.run.deathOverlaySec)} · Or recover instantly:</div>
+        <div style="font-size:10.5px;color:var(--text-dim)">${meta.resurrectFee === 0 ? 'Free beacon ready — tap to recover:' : `Free beacon in ${fmtTime(state.run.deathOverlaySec)} · Or recover instantly:`}</div>
         ${latestDf ? `<div style="font-size:9.5px;color:var(--cyan);background:rgba(63,214,232,0.08);border:1px solid rgba(63,214,232,0.3);border-radius:3px;padding:2px 5px"><strong>How to Fix:</strong> ${escHtml(latestDf.advice)}</div>` : ''}
         <button class="btn btn-primary btn-xs" data-resurrect-now="1" ${state.wallet.credits < meta.resurrectFee ? 'disabled' : ''}>
-          Recover Now (-${fmtNum(meta.resurrectFee)} Cr)
+          ${meta.resurrectFee === 0 ? 'Recover Free' : `Recover Now (-${fmtNum(meta.resurrectFee)} Cr)`}
         </button>
       </div>
     `;
