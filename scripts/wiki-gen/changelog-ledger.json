@@ -48,6 +48,10 @@
         {
           "number": 684,
           "title": "Docs: Wasteland Loot wire-up decision capture (DESIGN §12)"
+        },
+        {
+          "number": 685,
+          "title": "feat(milestones): Guided Milestones backend & live claim (migration 0109)"
         }
       ]
     },

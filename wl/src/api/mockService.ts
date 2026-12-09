@@ -5374,7 +5374,7 @@ export class MockGameService implements IGameService {
     return { ok: true, message: `Fixer Overclock completed ${completedUnits} active bench unit(s) instantly!` };
   }
 
-  public bankAdBenchTime(): ActionResult {
+  public bankAdBenchTime(_adUnitId?: string): ActionResult {
     if (this.state.craft.benchTimeBankSec >= 86400) {
       return { ok: false, message: 'Bench Bank at 24h cap.' };
     }
