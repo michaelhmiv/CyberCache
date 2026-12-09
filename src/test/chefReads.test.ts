@@ -366,6 +366,8 @@ describe('read routes (HTTP)', () => {
       user_id: A, username: 'alpha_hunter', display_name: 'Alpha', account_type: 'verified',
       has_username: true, username_updated_at: '2026-10-20T00:00:00.000Z',
       can_rename_at: '2026-10-27T00:00:00.000Z',
+      // Provider surfacing (migration 0110): seeded rows carry no identity.
+      auth_provider: null, provider_display_name: null, provider_avatar_url: null,
     });
     const stats = await get('/api/stats/me', tokenA);
     expect(stats.json.user_id).toBe(A);
