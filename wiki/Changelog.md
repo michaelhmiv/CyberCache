@@ -2,7 +2,9 @@
 
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
-## 2026-12-09 — Wasteland Loot live wiring: Auth (Slice 1), Gear & Caches (Slice 2), Roaming Loop (Slice 3), Hunters/Skills/Research (Slice 4), Bosses/Endless/World Boss (Slice 5) & Workshop/Extraction/Dispatch (Slice 6)
+## 2026-12-09 — Wasteland Loot live wiring: Auth (Slice 1), Gear & Caches (Slice 2), Roaming Loop (Slice 3), Hunters/Skills/Research (Slice 4), Bosses/Endless/World Boss (Slice 5), Workshop/Extraction/Dispatch (Slice 6) & Market/Vendor/Boards/Standing (Slice 7)
+
+- **Player Market, Marla Quill Vendor, Service Boards & Manufacturer Standing wired to Chef (Slice 7)** — shared market hydration (`GET /api/market/listings`, `GET /api/market/price-stats`, `GET /api/repair/board`, `GET /api/shieldtech/board`, and `GET /api/standing/me`, preserving full Guest Visibility with real server data and surfacing 403 refusals as the Account Link prompt), the pure Player Market (`POST /api/ops/market-accept`, `market-create`, `market-create-consumable`, `market-create-material` including `Scrap`, `market-create-essence`, `market-create-core`, `market-cancel` with 25-Scrap deposit burn, and one-tap relist), Marla Quill Vendor (`POST /api/ops/vendor-buy` with real UTC-date-seeded −25% Item of the Day and daily rotation, `POST /api/ops/vendor-sell` for gear, stacks, and junk at the server-derived buyback rate — open to guests), Repair and Shield Tech Service Boards (`POST /api/ops/repair-post|accept|finish|cancel|reclaim` and `shieldtech-post|accept|finish|cancel|reclaim`, updated to Chef's 2-step accept → `workshop_service` → finish flow), and Manufacturer Standing (`POST /api/standing/turn-in`, `rank-up`, `buy` for Rank-1 Rep Shelf and Rank-4 Parts Crates, and `order` for Rank-5 weekly Signature Orders) now run live against Chef. Login streak, contracts, collections, weekly leaderboards, and public profiles remain on the hybrid mock until Slice 8 wires them.
 
 - **Crafting Workshop, Extraction & Dispatch wired to Chef (Slice 6)** — the Workshop bench (`POST /api/activity/set` for `crafting` and `workshop_service`, `POST /api/ops/craft-enqueue`, `POST /api/ops/craft-cancel`, `GET /api/workshop/me` auto-settle with real Chef durations and server-resolved Scrap costs, `POST /api/ops/bank-bench-time`, `POST /api/action-skill/fire-workshop` gated strictly by server Fixer charge, and timed self-service `POST /api/ops/repair-enqueue` and `POST /api/ops/shieldtech-enqueue` replacing instant prototype ops), Extraction (`GET /api/extraction/state` + `POST /api/activity/set` / `clear`, reflecting server-authoritative 10-minute passes and account verification gates), and Parallel Dispatch (`GET /api/dispatch/me` auto-settle, `POST /api/dispatch/start`, `POST /api/dispatch/recall`, `POST /api/dispatch/reroll`, and server `in_service` item locking across Gear and Dispatch pickers) now run live against Chef. Player market, Marla Quill vendor, service boards, manufacturer standing, contracts, login streaks, and leaderboards remain on the hybrid mock until Slices 7–8 wire them.
 
@@ -507,9 +509,9 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 392 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 393 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-09** — 7 merges
+**2026-12-09** — 8 merges
 
 - #674 — Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration
 - #675 — Fix account deletion: migration 0108 restores cc_delete_account
@@ -518,6 +520,7 @@ _Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merge
 - #678 — Ops: migration probe/apply runner (production 0106+0107 gap found and closed)
 - #679 — Wasteland Loot Wire-Up Slice 4: Hunters, Skill Trees, Action Skills, Cache Rank & Research
 - #680 — wl(slice-5): wire bosses, endless mode, weekly world boss & action skill arming
+- #681 — wl(slice-6): wire crafting workshop, extraction & dispatch
 
 **2026-12-08** — 2 merges
 

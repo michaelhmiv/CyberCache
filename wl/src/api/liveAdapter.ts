@@ -1,4 +1,4 @@
-// Chef Live Adapter — Slices 1–6: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline + Hunters/Skills/Action Skills/Cache Rank/Research + Bosses/Endless/World Boss + Crafting Workshop/Extraction/Dispatch
+// Chef Live Adapter — Slices 1–7: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline + Hunters/Skills/Action Skills/Cache Rank/Research + Bosses/Endless/World Boss + Crafting Workshop/Extraction/Dispatch + Player Market/Vendor/Service Boards/Manufacturer Standing
 //
 // Slice 1 (Wired):
 //   - restoreSession, startSession, linkAccount, setUsername, signOutToGuest,
@@ -49,9 +49,14 @@
 //     repairVehicleSelf (timed repair-enqueue), queueShieldRecalBench, recalibrateShield (timed shieldtech-enqueue)
 //   - Extraction: startMode('extract'), setExtractConfig, resumeExtract, abandonExtract (GET /api/extraction/state + activity/set|clear)
 //   - Dispatch: startDispatchMission, cancelDispatchMission, claimDispatchMission (GET /api/dispatch/me auto-settle), redealDispatchOffers
+// Slice 7 (Wired):
+//   - syncSharedBackend('market') (GET /api/market/listings, GET /api/market/price-stats, GET /api/repair/board, GET /api/shieldtech/board, GET /api/standing/me)
+//   - Market: buyMarketListing, listItemOnMarket, listStackOnMarket, listScrapOnMarket, listCoreOnMarket, listSkinOnMarket, cancelMyListing, relistLastCanceled
+//   - Vendor: buyVendorStaple, buyVendorToCap, buyVendorDaily, buyVendorRotating, vendorBuybackItem, vendorSellStack, vendorSellAllStacks, sellAllJunk
+//   - Service boards: postServiceTicket, postServiceTicketWithTip, cancelServiceTicket, reclaimExpiredTicket, acceptAndDeliverTicket (2-step accept -> workshop_service -> finish)
+//   - Standing: turnInRepGear, rankUpManufacturer, buyRepShelfItem, openRank4Crate, claimWeeklySignatureOrder
 //
-// Deliberately left mock (Slices 7-8): market, vendor, service boards, manufacturer standing,
-// contracts, login streak, leaderboards.
+// Deliberately left mock (Slice 8): login streak, contracts, collections, weekly leaderboards, public profiles.
 // Those methods delegate to the internal MockGameService instance (hybrid pattern)
 // and are tagged with the slice that will wire them in SLICE_MAP.
 
@@ -74,9 +79,11 @@ import type {
   HunterId,
   LoadoutPreset,
   ManufacturerId,
+  MarketListing,
   MarketTickerEntry,
   Rarity,
   RiskSetting,
+  ServiceTicket,
   SharedBackendSnapshot,
   ShieldBehavior,
   SyncTickBatch,
@@ -92,12 +99,17 @@ import {
   ALL_LEGENDARY_EFFECTS,
   BOSSES,
   CACHE_RANK_TRACKS,
+  CHEF_VENDOR_MATERIALS,
   CRAFT_RECIPES,
   EXTRACT_SITES,
   HUNTER_IDS,
   HUNTER_SKILL_TREES,
+  RARITY_ORDER,
+  REP_SHELF_ITEMS,
   RESEARCH_COURSES,
   ROAM_AREAS,
+  VENDOR_STAPLES,
+  getChefVendorDailyStock,
   WEEKLY_RACES,
   WORLD_BOSS_CHASSIS,
   WORLD_BOSS_MODIFIERS,
@@ -638,10 +650,44 @@ export function mapErrorToPlayerMessage(
     if (raw.includes('item state invalid')) {
       return 'This item cannot be modified right now (unequip or unlock it first).';
     }
+    if (raw.includes('insufficient scrap for the listing deposit')) {
+      return 'You need 25 Scrap for the listing deposit.';
+    }
     if (raw.includes('insufficient scrap')) return 'Not enough Scrap for that action.';
-    if (raw.includes('insufficient legendary cores')) return 'Not enough Legendary Cores to reforge this item.';
-    if (raw.includes('insufficient consumable')) {
-      return 'You do not have any of that consumable left in stock.';
+    if (raw.includes('insufficient credits')) return 'Not enough Credits for that action.';
+    if (raw.includes('insufficient material')) return 'Not enough of that material in stock.';
+    if (raw.includes('insufficient essence')) return 'Not enough of that essence in stock.';
+    if (raw.includes('insufficient legendary cores') || raw.includes('insufficient cores')) {
+      return 'Not enough Legendary Cores for that action.';
+    }
+    if (raw.includes('insufficient consumable') || raw.includes('insufficient batch')) {
+      return 'You do not have enough of that consumable in stock.';
+    }
+    if (raw.includes('cannot buy own listing') || raw.includes('cannot accept own')) {
+      return 'You cannot buy or accept your own listing.';
+    }
+    if (raw.includes('listing not active') || raw.includes('listing not found')) {
+      return 'That listing is no longer available.';
+    }
+    if (raw.includes('job not open') || raw.includes('job is not open')) {
+      return 'That service ticket is no longer open.';
+    }
+    if (raw.includes('not reclaimable') || raw.includes('abandon window')) {
+      return 'This ticket cannot be reclaimed until 48 hours pass with no progress.';
+    }
+    if (raw.includes('legendary') && raw.includes('standard')) {
+      return 'Legendary shields cannot be recalibrated to Standard behavior.';
+    }
+    if (raw.includes('already at maximum rank')) return 'Already at maximum Manufacturer Standing rank (Rank 5).';
+    if (raw.includes('requires a tribute item')) return 'A matching manufacturer tribute item of the required rarity is needed to rank up.';
+    if (raw.includes('already claimed this week') || raw.includes('already placed this week')) {
+      return 'Already claimed for this manufacturer this week.';
+    }
+    if (raw.includes('requires rank')) return 'Reach a higher Manufacturer Standing rank to unlock this.';
+    if (raw.includes('unequip')) return 'Unequip the item first before doing that.';
+    if (raw.includes('vehicles cannot')) return 'Vehicles cannot be turned in for Manufacturer Standing.';
+    if (raw.includes('not on sale') || raw.includes('unknown vendor') || raw.includes('not stocked')) {
+      return 'That item is not in Marla Quill’s stock today.';
     }
     if (raw.includes('does not match loadout slot')) return 'That item does not fit in this loadout slot.';
     if (raw.includes('bound to another hunter')) return 'That Class Mod is bound to a different Hunter.';
@@ -1059,6 +1105,8 @@ interface ChefProfileRow {
   materials?: Record<string, number> | null;
   essences?: Record<string, number> | null;
   consumables?: Record<string, number> | null;
+  consumable_batches?: ChefConsumableBatch[] | null;
+  vendor_buyback_rate?: number | null;
   death_state?: Record<string, unknown> | null;
   roaming_survival_state?: Record<string, unknown> | null;
   roaming_consumable_state?: Record<string, unknown> | null;
@@ -1570,10 +1618,193 @@ interface ChefAutoSalvageResponse {
   };
 }
 
+interface ChefConsumableBatch {
+  id: string;
+  consumable_type: string;
+  quality_percent?: number;
+  quantity: number;
+  origin?: string;
+}
+
+interface ChefMarketListingRow {
+  id: string;
+  price_credits: number;
+  listed_at: string;
+  seller_user_id: string;
+  seller_name?: string | null;
+  seller_type?: 'player' | 'npc';
+  listing_kind?: string | null;
+  quantity?: number | null;
+  quality_percent?: number | null;
+  consumable_type?: string | null;
+  material_id?: string | null;
+  essence_id?: string | null;
+  identity_key?: string | null;
+  category?: string | null;
+  display_name?: string | null;
+  weapon_type?: string | null;
+  element?: string | null;
+  rarity?: string | null;
+  item_level?: number | null;
+  item_instances?: ChefItemRow | null;
+}
+
+interface ChefMarketListingsResponse {
+  listings?: ChefMarketListingRow[];
+  total?: number;
+}
+
+interface ChefPriceStatsEntry {
+  sampleSize?: number;
+  medianPrice?: number | null;
+  medianUnitPrice?: number | null;
+  minPrice?: number | null;
+  maxPrice?: number | null;
+}
+
+interface ChefMarketPriceStatsResponse {
+  stats?: Record<string, ChefPriceStatsEntry>;
+}
+
+interface ChefRepairJobView {
+  id: string;
+  ownerUserId: string;
+  ownerName?: string | null;
+  providerUserId?: string | null;
+  providerName?: string | null;
+  status: string;
+  outcome?: string | null;
+  vehicle?: {
+    itemId: string;
+    classId?: string | null;
+    className?: string | null;
+    rarity?: string | null;
+    conditionCurrent?: number;
+    conditionMax?: number;
+  } | null;
+  targetPoints: number;
+  pointsRestored: number;
+  progress?: number;
+  priceCredits: number;
+  createdAtMs?: number;
+  expiresAtMs?: number | null;
+  reclaimable?: boolean;
+  requirements?: {
+    estimatedSupplies?: number;
+    supplyUnitLabel?: string;
+  } | null;
+}
+
+interface ChefRepairBoardView {
+  open?: ChefRepairJobView[];
+  openTotal?: number;
+  mine?: ChefRepairJobView[];
+  work?: ChefRepairJobView[];
+}
+
+interface ChefShieldTechJobView {
+  id: string;
+  ownerUserId: string;
+  ownerName?: string | null;
+  providerUserId?: string | null;
+  providerName?: string | null;
+  status: string;
+  outcome?: string | null;
+  shield?: {
+    itemId: string;
+    rarity?: string | null;
+    capacity?: number | null;
+    behavior?: string;
+    behaviorName?: string;
+  } | null;
+  fromBehavior?: string | null;
+  fromBehaviorName?: string | null;
+  toBehavior?: string | null;
+  toBehaviorName?: string | null;
+  targetPoints: number;
+  pointsCalibrated: number;
+  progress?: number;
+  priceCredits: number;
+  estimatedCoresForReader?: number | null;
+  createdAtMs?: number;
+  expiresAtMs?: number | null;
+  reclaimable?: boolean;
+  requirements?: {
+    estimatedSupplies?: number;
+  } | null;
+}
+
+interface ChefShieldTechBoardView {
+  open?: ChefShieldTechJobView[];
+  openTotal?: number;
+  mine?: ChefShieldTechJobView[];
+  work?: ChefShieldTechJobView[];
+}
+
+interface ChefStandingManufacturerView {
+  manufacturer: string;
+  name?: string;
+  standing: number;
+  rank: number;
+  earnedRank?: number;
+  nextRank?: {
+    rank: number;
+    threshold: number;
+    tributeCredits: number;
+    tributeMinRarity?: string | null;
+  } | null;
+  shelf?: { offerKey: string; consumableType: string; priceCredits: number; available: boolean };
+  crate?: { offerKey: string; priceCredits: number; boughtThisWeek: boolean; available: boolean };
+  order?: { priceCredits: number; enabled: boolean; orderedThisWeek: boolean; available: boolean };
+}
+
+interface ChefStandingStateView {
+  canUsePlayerEconomy?: boolean;
+  isGuest?: boolean;
+  playerLevel?: number;
+  credits?: number;
+  manufacturers?: ChefStandingManufacturerView[];
+  totalStanding?: number;
+  totalRanks?: number;
+}
+
+interface ChefStandingResponse {
+  verified?: boolean;
+  standing?: ChefStandingStateView | null;
+  profile?: ChefProfileRow | null;
+  item?: ChefItemRow | null;
+  turnedIn?: {
+    itemId?: string;
+    manufacturer?: string | null;
+    standingAwarded?: number;
+    newBalance?: number;
+    rank?: number;
+  };
+  rankedUp?: {
+    manufacturer?: string;
+    newRank?: number;
+    tributeCredits?: number;
+  };
+  bought?: {
+    offerKey?: string;
+    manufacturer?: string | null;
+    kind?: string | null;
+    quantity?: number;
+    consumableType?: string | null;
+    totalPrice?: number;
+  };
+  ordered?: {
+    manufacturer?: string;
+    totalPrice?: number;
+    item?: ChefItemRow | null;
+  };
+}
+
 interface ChefSnapshotPayload {
   wlPrefs?: Partial<GameState['settings']>;
   wlPresets?: Partial<Record<HunterId, LoadoutPreset[]>>;
   wlJunkIds?: string[];
+  wlConsumableBatches?: ChefConsumableBatch[];
   [key: string]: unknown;
 }
 
@@ -2005,8 +2236,8 @@ export const SLICE_MAP: Record<string, string> = {
   refuelVehicle: 'Slice 2 (Wired)',
   crackCache: 'Slice 2 (Wired)',
   crackCacheBatch: 'Slice 2 (Wired)',
-  // Slice 7 vendor sell-all-junk stays mock until Slice 7
-  sellAllJunk: 'Slice 7 (Market, Vendor, Boards & Standing)',
+  // Slice 7 vendor sell-all-junk (WIRED)
+  sellAllJunk: 'Slice 7 (Wired)',
   // Slice 3: Roaming Loop, 3s Tick Claims, Death/Resurrect & Offline Hold-and-Claim (WIRED)
   advanceTime: 'Slice 3 (Wired)',
   getServerTickIntervalSec: 'Slice 3 (Wired)',
@@ -2060,31 +2291,32 @@ export const SLICE_MAP: Record<string, string> = {
   redealDispatchOffers: 'Slice 6 (Wired)',
   getCraftQueueEtaSec: 'Slice 6 (Wired)',
   getBenchQueueLimits: 'Slice 6 (Wired)',
-  // Slice 7: Player Market, Marla Quill Vendor, Service Boards & Manufacturer Standing (MOCK)
-  buyMarketListing: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  listItemOnMarket: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  listStackOnMarket: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  listScrapOnMarket: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  listCoreOnMarket: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  listSkinOnMarket: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  cancelMyListing: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  relistLastCanceled: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  buyVendorStaple: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  buyVendorToCap: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  buyVendorDaily: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  buyVendorRotating: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  vendorBuybackItem: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  vendorSellStack: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  vendorSellAllStacks: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  postServiceTicket: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  cancelServiceTicket: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  reclaimExpiredTicket: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  acceptAndDeliverTicket: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  turnInRepGear: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  rankUpManufacturer: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  buyRepShelfItem: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  openRank4Crate: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  claimWeeklySignatureOrder: 'Slice 7 (Market, Vendor, Boards & Standing)',
+  // Slice 7: Player Market, Marla Quill Vendor, Service Boards & Manufacturer Standing (WIRED)
+  buyMarketListing: 'Slice 7 (Wired)',
+  listItemOnMarket: 'Slice 7 (Wired)',
+  listStackOnMarket: 'Slice 7 (Wired)',
+  listScrapOnMarket: 'Slice 7 (Wired)',
+  listCoreOnMarket: 'Slice 7 (Wired)',
+  listSkinOnMarket: 'Slice 7 (Wired)',
+  cancelMyListing: 'Slice 7 (Wired)',
+  relistLastCanceled: 'Slice 7 (Wired)',
+  buyVendorStaple: 'Slice 7 (Wired)',
+  buyVendorToCap: 'Slice 7 (Wired)',
+  buyVendorDaily: 'Slice 7 (Wired)',
+  buyVendorRotating: 'Slice 7 (Wired)',
+  vendorBuybackItem: 'Slice 7 (Wired)',
+  vendorSellStack: 'Slice 7 (Wired)',
+  vendorSellAllStacks: 'Slice 7 (Wired)',
+  postServiceTicket: 'Slice 7 (Wired)',
+  postServiceTicketWithTip: 'Slice 7 (Wired)',
+  cancelServiceTicket: 'Slice 7 (Wired)',
+  reclaimExpiredTicket: 'Slice 7 (Wired)',
+  acceptAndDeliverTicket: 'Slice 7 (Wired)',
+  turnInRepGear: 'Slice 7 (Wired)',
+  rankUpManufacturer: 'Slice 7 (Wired)',
+  buyRepShelfItem: 'Slice 7 (Wired)',
+  openRank4Crate: 'Slice 7 (Wired)',
+  claimWeeklySignatureOrder: 'Slice 7 (Wired)',
   // Slice 8: Login Streak, Contracts, Collections, Standings, Profile Stats & Mock Retirement (MOCK)
   claimDailyStreak: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
   claimContract: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
@@ -2092,7 +2324,7 @@ export const SLICE_MAP: Record<string, string> = {
   rerollContractSet: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
   claimWeeklyEarnings: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
   togglePinnedProof: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
-  syncSharedBackend: 'Slice 5 (Wired — worldBoss; market/standings remain mock until Slices 7–8)',
+  syncSharedBackend: 'Slice 7 (Wired — worldBoss, market; standings remain mock until Slice 8)',
 };
 
 export interface LiveGameServiceConfig {
@@ -2224,6 +2456,328 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     serverExtractionAccruedMs = 0;
     serverExtractionPassMs = 600_000;
     serverExtractionSyncAtMs = 0;
+  }
+
+  // Slice 7 server-authority state (market, vendor, service boards, standing)
+  let consumableBatches: ChefConsumableBatch[] = [];
+  let lastStandingView: ChefStandingStateView | null = null;
+  let lastMarketSyncedAtMs = 0;
+  const serviceTicketMetaById = new Map<
+    string,
+    {
+      board: 'repair' | 'shield';
+      status: string;
+      isMine: boolean;
+      isProvider: boolean;
+      reclaimable: boolean;
+      progress: number;
+      pointsRestored: number;
+      targetPoints: number;
+    }
+  >();
+  let lastCanceledMarketMeta: {
+    kind: 'gear' | 'stack' | 'scrap' | 'core' | 'skin';
+    itemName: string;
+    priceCr: number;
+    qty: number;
+    itemId?: string;
+    stackId?: string;
+    skinId?: string;
+  } | null = null;
+  const listingTotalPriceById = new Map<string, number>();
+  const listingMetaById = new Map<
+    string,
+    {
+      kind: 'gear' | 'stack' | 'scrap' | 'core' | 'skin';
+      itemName: string;
+      qty: number;
+      unitPriceCr: number;
+      itemId?: string;
+      stackId?: string;
+      skinId?: string;
+    }
+  >();
+
+  function resetSlice7State(): void {
+    consumableBatches = [];
+    lastStandingView = null;
+    lastMarketSyncedAtMs = 0;
+    serviceTicketMetaById.clear();
+    lastCanceledMarketMeta = null;
+    listingTotalPriceById.clear();
+    listingMetaById.clear();
+  }
+
+  function mapChefBehaviorToUi(raw: string | null | undefined): ShieldBehavior {
+    const lower = (raw ?? 'standard').toLowerCase();
+    if (lower === 'nova') return 'Nova';
+    if (lower === 'absorb') return 'Absorb';
+    if (lower === 'amp') return 'Amp';
+    if (lower === 'turtle') return 'Turtle';
+    return 'Standard';
+  }
+
+  function mapChefListingCategory(row: ChefMarketListingRow): MarketListing['category'] {
+    const kind = (row.listing_kind ?? row.category ?? '').toLowerCase();
+    if (kind === 'consumable') return 'consumables';
+    if (kind === 'essence') return 'essences';
+    if (kind === 'core') return 'cores';
+    if (kind === 'cosmetic' || kind === 'skin') return 'skins';
+    if (kind === 'material') {
+      return row.material_id === 'Scrap' ? 'scrap' : 'materials';
+    }
+    return 'gear';
+  }
+
+  function applyMarketListingsView(
+    rows: ChefMarketListingRow[],
+    priceStatsMap?: Record<string, ChefPriceStatsEntry>,
+  ): void {
+    const state = mock.getState();
+    const myId = session.getSessionSync()?.account.id ?? state.account.id;
+    listingTotalPriceById.clear();
+    listingMetaById.clear();
+
+    const mapped: MarketListing[] = rows.map((row) => {
+      const qty = Math.max(1, Math.trunc(toFiniteNum(row.quantity) ?? 1));
+      const totalPrice = Math.max(1, Math.trunc(toFiniteNum(row.price_credits) ?? 1));
+      const unitPriceCr = Math.max(1, Math.round(totalPrice / qty));
+      const category = mapChefListingCategory(row);
+      const gearData = row.item_instances ? mapServerRowToGear(row.item_instances, junkItemIds) ?? undefined : undefined;
+      const isMine = Boolean(myId && row.seller_user_id === myId);
+      const seller =
+        row.seller_name && row.seller_name.trim().length > 0
+          ? row.seller_name.trim()
+          : row.seller_type === 'npc'
+            ? 'Relay Vendor'
+            : `Hunter_${row.seller_user_id.slice(0, 6)}`;
+      const itemName =
+        row.display_name && row.display_name.trim().length > 0
+          ? row.display_name.trim()
+          : gearData?.name ?? row.consumable_type ?? row.material_id ?? row.essence_id ?? 'Market Lot';
+      const rarity: Rarity = row.rarity ? fromChefRarity(row.rarity) : gearData?.rarity ?? 'common';
+      const element = row.element ? fromChefElement(row.element) : gearData?.element;
+      const stackId = row.consumable_type ?? row.material_id ?? row.essence_id ?? undefined;
+
+      listingTotalPriceById.set(row.id, totalPrice);
+      const metaKind: 'gear' | 'stack' | 'scrap' | 'core' | 'skin' =
+        category === 'scrap'
+          ? 'scrap'
+          : category === 'cores'
+            ? 'core'
+            : category === 'skins'
+              ? 'skin'
+              : category === 'gear'
+                ? 'gear'
+                : 'stack';
+      listingMetaById.set(row.id, {
+        kind: metaKind,
+        itemName,
+        qty,
+        unitPriceCr,
+        itemId: row.item_instances?.id,
+        stackId,
+      });
+
+      return {
+        id: row.id,
+        seller,
+        category,
+        itemName,
+        rarity,
+        element,
+        manufacturer: gearData?.manufacturer,
+        qty,
+        unitPriceCr,
+        gearData,
+        stackId,
+        isMine,
+        depositScrap: 25,
+        createdAt: Date.parse(row.listed_at) || Date.now(),
+        listingKind: 'fixed',
+        identityKey: row.identity_key ?? undefined,
+      };
+    });
+
+    state.market.listings = mapped;
+    if (priceStatsMap) {
+      const normalized: Record<string, { median: number; sampleSize: number }> = {
+        ...(state.market.priceStats ?? {}),
+      };
+      for (const [k, v] of Object.entries(priceStatsMap)) {
+        const med = toFiniteNum(v.medianUnitPrice ?? v.medianPrice);
+        const n = toFiniteNum(v.sampleSize) ?? 0;
+        if (med !== null && med > 0) {
+          normalized[k] = { median: Math.round(med), sampleSize: Math.max(0, Math.trunc(n)) };
+        }
+      }
+      state.market.priceStats = normalized;
+    }
+  }
+
+  function applyRepairBoardView(board: ChefRepairBoardView | null | undefined): void {
+    if (!board) return;
+    const state = mock.getState();
+    const myId = session.getSessionSync()?.account.id ?? state.account.id;
+    const combined = [...(board.mine ?? []), ...(board.work ?? []), ...(board.open ?? [])];
+    const seen = new Set<string>();
+    const tickets: ServiceTicket[] = [];
+    for (const j of combined) {
+      if (!j || !j.id || seen.has(j.id)) continue;
+      seen.add(j.id);
+      const isMine = Boolean(myId && j.ownerUserId === myId);
+      const isProvider = Boolean(myId && j.providerUserId === myId);
+      const status: ServiceTicket['status'] =
+        j.status === 'completed' ? 'completed' : j.status === 'active' ? 'accepted' : 'open';
+      const remainingPts = Math.max(0, (j.targetPoints ?? 0) - (j.pointsRestored ?? 0));
+      const kitsNeeded =
+        toFiniteNum(j.requirements?.estimatedSupplies) ?? Math.max(1, Math.ceil(remainingPts / 30));
+      const poster =
+        j.ownerName && j.ownerName.trim().length > 0
+          ? j.ownerName.trim()
+          : `Hunter_${j.ownerUserId.slice(0, 6)}`;
+      serviceTicketMetaById.set(j.id, {
+        board: 'repair',
+        status: j.status,
+        isMine,
+        isProvider,
+        reclaimable: Boolean(j.reclaimable),
+        progress: toFiniteNum(j.progress) ?? 0,
+        pointsRestored: j.pointsRestored ?? 0,
+        targetPoints: j.targetPoints ?? 0,
+      });
+      tickets.push({
+        id: j.id,
+        board: 'repair',
+        poster,
+        targetName: j.vehicle?.className ?? 'Vehicle',
+        targetId: j.vehicle?.itemId,
+        rarity: j.vehicle?.rarity ? fromChefRarity(j.vehicle.rarity) : 'common',
+        kitsNeeded: Math.max(1, Math.trunc(kitsNeeded)),
+        rewardCr: Math.max(0, Math.trunc(j.priceCredits ?? 0)),
+        isMine,
+        isProvider,
+        reclaimable: Boolean(j.reclaimable),
+        progress: toFiniteNum(j.progress) ?? 0,
+        createdAt: j.createdAtMs ?? Date.now(),
+        expiresAt: j.expiresAtMs ?? undefined,
+        status,
+      });
+    }
+    state.market.repairBoard = tickets;
+  }
+
+  function applyShieldTechBoardView(board: ChefShieldTechBoardView | null | undefined): void {
+    if (!board) return;
+    const state = mock.getState();
+    const myId = session.getSessionSync()?.account.id ?? state.account.id;
+    const combined = [...(board.mine ?? []), ...(board.work ?? []), ...(board.open ?? [])];
+    const seen = new Set<string>();
+    const tickets: ServiceTicket[] = [];
+    for (const j of combined) {
+      if (!j || !j.id || seen.has(j.id)) continue;
+      seen.add(j.id);
+      const isMine = Boolean(myId && j.ownerUserId === myId);
+      const isProvider = Boolean(myId && j.providerUserId === myId);
+      const status: ServiceTicket['status'] =
+        j.status === 'completed' ? 'completed' : j.status === 'active' ? 'accepted' : 'open';
+      const kitsNeeded =
+        toFiniteNum(j.estimatedCoresForReader) ?? toFiniteNum(j.requirements?.estimatedSupplies) ?? 1;
+      const poster =
+        j.ownerName && j.ownerName.trim().length > 0
+          ? j.ownerName.trim()
+          : `Hunter_${j.ownerUserId.slice(0, 6)}`;
+      serviceTicketMetaById.set(j.id, {
+        board: 'shield',
+        status: j.status,
+        isMine,
+        isProvider,
+        reclaimable: Boolean(j.reclaimable),
+        progress: toFiniteNum(j.progress) ?? 0,
+        pointsRestored: j.pointsCalibrated ?? 0,
+        targetPoints: j.targetPoints ?? 0,
+      });
+      tickets.push({
+        id: j.id,
+        board: 'shield',
+        poster,
+        targetName: j.shield?.behaviorName ? `${j.shield.behaviorName} Shield` : 'Shield',
+        targetId: j.shield?.itemId,
+        fromBehavior: mapChefBehaviorToUi(j.fromBehavior ?? j.shield?.behavior),
+        toBehavior: mapChefBehaviorToUi(j.toBehavior),
+        rarity: j.shield?.rarity ? fromChefRarity(j.shield.rarity) : 'common',
+        kitsNeeded: Math.max(1, Math.trunc(kitsNeeded)),
+        rewardCr: Math.max(0, Math.trunc(j.priceCredits ?? 0)),
+        isMine,
+        isProvider,
+        reclaimable: Boolean(j.reclaimable),
+        progress: toFiniteNum(j.progress) ?? 0,
+        createdAt: j.createdAtMs ?? Date.now(),
+        expiresAt: j.expiresAtMs ?? undefined,
+        status,
+      });
+    }
+    state.market.shieldBoard = tickets;
+  }
+
+  function applyStandingView(view: ChefStandingStateView | null | undefined): void {
+    if (!view) return;
+    lastStandingView = view;
+    const state = mock.getState();
+    let anySigAvailable = false;
+    for (const m of view.manufacturers ?? []) {
+      const id = fromChefManufacturer(m.manufacturer);
+      state.market.repStanding[id] = Math.max(0, Math.trunc(toFiniteNum(m.standing) ?? 0));
+      state.market.repRanks[id] = Math.max(0, Math.min(5, Math.trunc(toFiniteNum(m.rank) ?? 0)));
+      if (m.order?.available) anySigAvailable = true;
+    }
+    state.market.weeklySignatureReady = anySigAvailable;
+  }
+
+  async function refreshMarketAndBoardsFromServer(): Promise<boolean> {
+    if (!session.getAccessTokenSync()) return false;
+    try {
+      const [listingsRes, repairBoardRes, shieldBoardRes, standingRes] = await Promise.all([
+        http.request<ChefMarketListingsResponse>('/market/listings?limit=100'),
+        http.request<ChefRepairBoardView>('/repair/board').catch(() => null),
+        http.request<ChefShieldTechBoardView>('/shieldtech/board').catch(() => null),
+        http.request<ChefStandingResponse>('/standing/me').catch(() => null),
+      ]);
+      const rows = Array.isArray(listingsRes?.listings) ? listingsRes.listings : [];
+      const identityKeys = [
+        ...new Set(
+          rows
+            .map((r) => r.identity_key)
+            .filter((k): k is string => typeof k === 'string' && k.trim().length > 0),
+        ),
+      ].slice(0, 100);
+      let priceStatsMap: Record<string, ChefPriceStatsEntry> | undefined;
+      if (identityKeys.length > 0) {
+        const psRes = await http
+          .request<ChefMarketPriceStatsResponse>(
+            `/market/price-stats?keys=${encodeURIComponent(identityKeys.join(','))}`,
+          )
+          .catch(() => null);
+        if (psRes?.stats) priceStatsMap = psRes.stats;
+      }
+      applyMarketListingsView(rows, priceStatsMap);
+      if (repairBoardRes) applyRepairBoardView(repairBoardRes);
+      if (shieldBoardRes) applyShieldTechBoardView(shieldBoardRes);
+      if (standingRes?.standing) applyStandingView(standingRes.standing);
+      lastMarketSyncedAtMs = Date.now();
+      mock.notifyExternalHydration();
+      return true;
+    } catch {
+      // Never swallow a market outage into an empty listing list.
+      return false;
+    }
+  }
+
+  function findConsumableBatchFor(consumableType: string, minQty: number): ChefConsumableBatch | null {
+    const candidates = consumableBatches
+      .filter((b) => b.consumable_type === consumableType && b.quantity >= minQty)
+      .sort((a, b) => (b.quality_percent ?? 100) - (a.quality_percent ?? 100) || b.quantity - a.quantity);
+    return candidates[0] ?? null;
   }
 
   function mapWorkshopJobToClient(j: ChefWorkshopJobView): CraftJob {
@@ -3166,6 +3720,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         wlPrefs: pickDisplayPrefs(st.settings),
         wlPresets: pickSavedPresets(st),
         wlJunkIds: [...junkItemIds],
+        ...(consumableBatches.length > 0 ? { wlConsumableBatches: consumableBatches } : {}),
       };
       lastSnapshotObject = nextSnapshot;
       void http
@@ -3240,6 +3795,16 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         const serverQty = toFiniteNum(profile.consumables[stk.id]);
         stk.qty = serverQty !== null ? Math.max(0, serverQty) : 0;
       }
+    }
+    if (Array.isArray(profile.consumable_batches)) {
+      consumableBatches = profile.consumable_batches
+        .filter((b): b is ChefConsumableBatch => Boolean(b && typeof b.id === 'string' && typeof b.consumable_type === 'string' && (b.quantity ?? 0) > 0))
+        .map((b) => ({ ...b }));
+      scheduleSnapshotSave();
+    }
+    const buybackRate = toFiniteNum(profile.vendor_buyback_rate);
+    if (buybackRate !== null && buybackRate > 0 && buybackRate <= 0.95) {
+      state.market.vendorBuybackRate = buybackRate;
     }
     if (profile.materials && typeof profile.materials === 'object') {
       for (const stk of state.stacks) {
@@ -3524,6 +4089,11 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           if (typeof id === 'string' && id) junkItemIds.add(id);
         }
       }
+      if (consumableBatches.length === 0 && Array.isArray(snapshot.wlConsumableBatches)) {
+        consumableBatches = snapshot.wlConsumableBatches
+          .filter((b): b is ChefConsumableBatch => Boolean(b && typeof b.id === 'string' && typeof b.consumable_type === 'string' && (b.quantity ?? 0) > 0))
+          .map((b) => ({ ...b }));
+      }
       if (snapshot.wlPresets && typeof snapshot.wlPresets === 'object') {
         for (const hid of HUNTER_IDS) {
           const list = snapshot.wlPresets[hid];
@@ -3541,7 +4111,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     // 5. Hydrate Vehicles & Gear Inventory (canonical from /api/runtime/items)
     applyItemsList(Array.isArray(items) ? items : []);
 
-    // 5b. Hydrate Slice 4, 5 & 6 views: Action Skill, Cache Rank, Research, Endless, World Boss, Workshop, Extraction, Dispatch
+    // 5b. Hydrate Slice 4, 5, 6 & 7 views: Action Skill, Cache Rank, Research, Endless, World Boss, Workshop, Extraction, Dispatch, Market, Boards, Standing
     if (actionSkillRes?.actionSkill) applyActionSkillView(actionSkillRes.actionSkill);
     if (cacheRankRes?.cacheRank) applyCacheRankView(cacheRankRes.cacheRank);
     if (researchRes?.research) applyResearchView(researchRes.research);
@@ -3550,6 +4120,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     if (workshopRes) applyWorkshopView(workshopRes);
     if (extractionRes) applyExtractionView(extractionRes);
     if (dispatchRes?.dispatch) applyDispatchView(dispatchRes.dispatch);
+    // Hydrate real Chef market listings, price stats, service boards, and manufacturer standing
+    // so guests and verified players always see real server data (never mock listings).
+    await refreshMarketAndBoardsFromServer().catch(() => false);
 
     // 6. Hydrate Active Activity (from /api/activity/me)
     if (activity && activity.active_action) {
@@ -4121,6 +4694,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       resetSlice4State();
       resetSlice5State();
       resetSlice6State();
+      resetSlice7State();
       mock.resetForFreshSession(true);
 
       try {
@@ -4152,6 +4726,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         resetSlice4State();
       resetSlice5State();
       resetSlice6State();
+      resetSlice7State();
         mock.resetForFreshSession(false);
         return { ok: true, message: 'Account data permanently deleted.' };
       } catch (err) {
@@ -5756,6 +6331,20 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
     },
 
+    getSharedSnapshot(): SharedBackendSnapshot {
+      const snap = mock.getSharedSnapshot();
+      return {
+        ...snap,
+        mode: 'remote-http',
+        regionLabel: 'Chef Live',
+        lastSyncedAt: lastMarketSyncedAtMs || snap.lastSyncedAt,
+        market: {
+          ...snap.market,
+          listingsCount: mock.getState().market.listings.length,
+        },
+      };
+    },
+
     async syncSharedBackend(
       scope: 'market' | 'worldBoss' | 'standings',
     ): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http' }> {
@@ -5763,7 +6352,11 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         const ok = await refreshWorldBossFromServer();
         return { ok, syncedAt: Date.now(), source: 'remote-http' };
       }
-      // Market and standings remain mock until Slices 7–8.
+      if (scope === 'market') {
+        const ok = await refreshMarketAndBoardsFromServer();
+        return { ok, syncedAt: Date.now(), source: 'remote-http' };
+      }
+      // Standings remain mock until Slice 8.
       return mock.syncSharedBackend(scope);
     },
 
@@ -6318,6 +6911,990 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         };
       } catch (err) {
         return actionErrorResult(err, 'Could not re-deal dispatch offers right now.');
+      }
+    },
+
+    // =========================================================================
+    // Slice 7: Player Market, Marla Quill Vendor, Service Boards & Standing
+    // =========================================================================
+
+    async buyMarketListing(listingId: string): Promise<ActionResult> {
+      if (!listingId) return { ok: false, message: 'Listing not found.' };
+      const state = mock.getState();
+      const target = state.market.listings.find((l) => l.id === listingId);
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/market-accept', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('mkt-buy'),
+            listing_id: listingId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        const totalPaid =
+          listingTotalPriceById.get(listingId) ?? (target ? target.unitPriceCr * target.qty : 0);
+        if (target) {
+          state.market.history.unshift({
+            id: `tr_${Date.now().toString(36)}`,
+            ts: Date.now(),
+            side: 'buy',
+            itemName: target.itemName,
+            priceCr: totalPaid,
+            counterparty: target.seller,
+          });
+          if (state.market.history.length > 40) state.market.history.length = 40;
+        }
+        state.market.listings = state.market.listings.filter((l) => l.id !== listingId);
+        await Promise.all([
+          refreshMarketAndBoardsFromServer().catch(() => false),
+          refreshItemsFromServer().catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: target
+            ? `Bought ${target.itemName} for ${totalPaid.toLocaleString()} Cr`
+            : 'Purchase complete',
+        };
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          void refreshMarketAndBoardsFromServer();
+        }
+        return actionErrorResult(err, 'Could not complete market purchase right now.');
+      }
+    },
+
+    async listItemOnMarket(itemId: string, priceCr: number): Promise<ActionResult> {
+      if (!itemId) return { ok: false, message: 'Select an unlocked item to list.' };
+      const price = Math.max(1, Math.round(priceCr));
+      const state = mock.getState();
+      const item = state.inventory.find((i) => i.id === itemId);
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/market-create', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('mkt-list-item'),
+            item_id: itemId,
+            price_credits: price,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        await Promise.all([
+          refreshMarketAndBoardsFromServer().catch(() => false),
+          refreshItemsFromServer().catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: `Listed ${item?.name ?? 'item'} for ${price.toLocaleString()} Cr (25 Scrap deposit)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not list item on the Player Market.');
+      }
+    },
+
+    async listStackOnMarket(stackId: string, qty: number, priceCr: number): Promise<ActionResult> {
+      const state = mock.getState();
+      const stk = state.stacks.find((s) => s.id === stackId);
+      const q = Math.max(1, Math.trunc(qty));
+      const totalPrice = Math.max(1, Math.round(priceCr * q));
+      if (!stk) return { ok: false, message: 'Stack item not found.' };
+
+      try {
+        let res: ChefOpResponse;
+        if (stk.category === 'consumable') {
+          const batch = findConsumableBatchFor(stk.id, q);
+          if (!batch) {
+            // If guest, still let the server's 403 surface via requiresAuth if appropriate
+            if (state.account.isGuest) {
+              return { ok: false, requiresAuth: true, message: 'Sign in with an account to use the Player Market.' };
+            }
+            return {
+              ok: false,
+              message: `No single ${stk.name} batch of x${q} is synced yet. Buy or craft a fresh stack, or try a smaller quantity.`,
+            };
+          }
+          res = await http.request<ChefOpResponse>('/ops/market-create-consumable', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('mkt-list-cons'),
+              batch_id: batch.id,
+              quantity: q,
+              price_credits: totalPrice,
+            },
+          });
+        } else if (stk.category === 'essence') {
+          res = await http.request<ChefOpResponse>('/ops/market-create-essence', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('mkt-list-ess'),
+              essence_id: stk.id,
+              quantity: q,
+              price_credits: totalPrice,
+            },
+          });
+        } else {
+          res = await http.request<ChefOpResponse>('/ops/market-create-material', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('mkt-list-mat'),
+              material_id: stk.id,
+              quantity: q,
+              price_credits: totalPrice,
+            },
+          });
+        }
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        await refreshMarketAndBoardsFromServer().catch(() => false);
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: `Listed ${q}x ${stk.name} for ${totalPrice.toLocaleString()} Cr (25 Scrap deposit)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not list stack on the Player Market.');
+      }
+    },
+
+    async listScrapOnMarket(qty: number, priceCr: number): Promise<ActionResult> {
+      const q = Math.max(1, Math.trunc(qty));
+      const totalPrice = Math.max(1, Math.round(priceCr * q));
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/market-create-material', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('mkt-list-scrap'),
+            material_id: 'Scrap',
+            quantity: q,
+            price_credits: totalPrice,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        await refreshMarketAndBoardsFromServer().catch(() => false);
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: `Listed ${q.toLocaleString()} Scrap for ${totalPrice.toLocaleString()} Cr (25 Scrap deposit)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not list Scrap on the Player Market.');
+      }
+    },
+
+    async listCoreOnMarket(qty: number, priceCr: number): Promise<ActionResult> {
+      const q = Math.max(1, Math.trunc(qty));
+      const totalPrice = Math.max(1, Math.round(priceCr * q));
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/market-create-core', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('mkt-list-core'),
+            quantity: q,
+            price_credits: totalPrice,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        await refreshMarketAndBoardsFromServer().catch(() => false);
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: `Listed ${q}x Legendary Core for ${totalPrice.toLocaleString()} Cr (25 Scrap deposit)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not list Legendary Cores on the Player Market.');
+      }
+    },
+
+    async listSkinOnMarket(skinId: string, priceCr: number): Promise<ActionResult> {
+      const state = mock.getState();
+      if (state.account.isGuest) {
+        return { ok: false, requiresAuth: true, message: 'Sign in with an account to use the Player Market.' };
+      }
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(skinId);
+      if (!isUuid) {
+        return {
+          ok: false,
+          message: 'Account-bound skins cannot be listed on the Player Market.',
+        };
+      }
+      const price = Math.max(1, Math.round(priceCr));
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/market-create', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('mkt-list-skin'),
+            item_id: skinId,
+            price_credits: price,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        await refreshMarketAndBoardsFromServer().catch(() => false);
+        mock.notifyExternalHydration();
+        return { ok: true, message: `Listed cosmetic for ${price.toLocaleString()} Cr (25 Scrap deposit)` };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not list cosmetic on the Player Market.');
+      }
+    },
+
+    async cancelMyListing(listingId: string): Promise<ActionResult> {
+      if (!listingId) return { ok: false, message: 'Listing not found.' };
+      const state = mock.getState();
+      const meta = listingMetaById.get(listingId);
+      const existing = state.market.listings.find((l) => l.id === listingId);
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/market-cancel', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('mkt-cancel'),
+            listing_id: listingId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        const returnedItemId = res?.item?.id ?? meta?.itemId;
+        if (meta || existing) {
+          const kind = meta?.kind ?? 'gear';
+          const itemName = meta?.itemName ?? existing?.itemName ?? 'Listing';
+          const qty = meta?.qty ?? existing?.qty ?? 1;
+          const unitPrice = meta?.unitPriceCr ?? existing?.unitPriceCr ?? 500;
+          lastCanceledMarketMeta = {
+            kind,
+            itemName,
+            priceCr: unitPrice,
+            qty,
+            itemId: returnedItemId,
+            stackId: meta?.stackId ?? existing?.stackId,
+            skinId: meta?.skinId ?? existing?.skinId,
+          };
+          state.market.lastCanceledListing = { ...lastCanceledMarketMeta };
+        }
+        state.market.listings = state.market.listings.filter((l) => l.id !== listingId);
+        await Promise.all([
+          refreshMarketAndBoardsFromServer().catch(() => false),
+          refreshItemsFromServer().catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: `Canceled ${meta?.itemName ?? existing?.itemName ?? 'listing'} · 25 Scrap deposit burned`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not cancel listing right now.');
+      }
+    },
+
+    async relistLastCanceled(): Promise<ActionResult> {
+      const last = lastCanceledMarketMeta ?? mock.getState().market.lastCanceledListing;
+      if (!last) return { ok: false, message: 'No recently canceled listing to relist.' };
+      let res: ActionResult;
+      if (last.kind === 'gear' && last.itemId) {
+        res = await (slice1Overrides.listItemOnMarket as (id: string, p: number) => Promise<ActionResult>)(
+          last.itemId,
+          last.priceCr,
+        );
+      } else if (last.kind === 'stack' && last.stackId) {
+        res = await (slice1Overrides.listStackOnMarket as (id: string, q: number, p: number) => Promise<ActionResult>)(
+          last.stackId,
+          last.qty,
+          last.priceCr,
+        );
+      } else if (last.kind === 'scrap') {
+        res = await (slice1Overrides.listScrapOnMarket as (q: number, p: number) => Promise<ActionResult>)(
+          last.qty,
+          last.priceCr,
+        );
+      } else if (last.kind === 'core') {
+        res = await (slice1Overrides.listCoreOnMarket as (q: number, p: number) => Promise<ActionResult>)(
+          last.qty,
+          last.priceCr,
+        );
+      } else if (last.kind === 'skin' && (last.itemId || last.skinId)) {
+        res = await (slice1Overrides.listSkinOnMarket as (id: string, p: number) => Promise<ActionResult>)(
+          last.itemId ?? last.skinId!,
+          last.priceCr,
+        );
+      } else {
+        return { ok: false, message: 'Item is no longer available to relist.' };
+      }
+      if (res.ok) {
+        lastCanceledMarketMeta = null;
+        mock.getState().market.lastCanceledListing = null;
+        mock.notifyExternalHydration();
+      }
+      return res;
+    },
+
+    async buyVendorStaple(stackId: string, qty: number): Promise<ActionResult> {
+      const q = Math.max(1, Math.trunc(qty || 1));
+      const staple = VENDOR_STAPLES.find((s) => s.stackId === stackId);
+      try {
+        const res = await http.request<ChefOpResponse & { total_price?: number; item_key?: string }>('/ops/vendor-buy', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('vend-buy'),
+            item_key: stackId,
+            quantity: q,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        mock.notifyExternalHydration();
+        const paid = toFiniteNum(res?.total_price);
+        return {
+          ok: true,
+          message:
+            paid !== null
+              ? `Bought ${q}x ${staple?.name ?? stackId} (-${paid.toLocaleString()} Cr)`
+              : `Bought ${q}x ${staple?.name ?? stackId}`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not complete vendor purchase right now.');
+      }
+    },
+
+    async buyVendorToCap(stackId: string): Promise<ActionResult> {
+      const state = mock.getState();
+      const owned = state.stacks.find((s) => s.id === stackId)?.qty ?? 0;
+      const cap = state.market.vendorBuyCaps[stackId] ?? 10;
+      const needed = Math.max(0, cap - owned);
+      if (needed <= 0) return { ok: false, message: 'Already at or above buy cap.' };
+      return (slice1Overrides.buyVendorStaple as (id: string, q: number) => Promise<ActionResult>)(stackId, needed);
+    },
+
+    async buyVendorDaily(): Promise<ActionResult> {
+      const daily = getChefVendorDailyStock().itemOfTheDay;
+      try {
+        const res = await http.request<ChefOpResponse & { total_price?: number }>('/ops/vendor-buy', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('vend-daily'),
+            item_key: daily.itemKey,
+            quantity: 1,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        mock.notifyExternalHydration();
+        const paid = toFiniteNum(res?.total_price) ?? daily.discountedPriceCr;
+        return {
+          ok: true,
+          message: `Bought Item of the Day: ${daily.name} (-${paid.toLocaleString()} Cr)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not buy today’s featured deal right now.');
+      }
+    },
+
+    async buyVendorRotating(rotatingId: string): Promise<ActionResult> {
+      const dailyStock = getChefVendorDailyStock();
+      // Support both canonical Chef item_key ('CorrosiveAmmo', 'IgnitionFluid') and legacy 'rot_1..3' index
+      let itemKey = rotatingId;
+      let label = rotatingId;
+      const direct = dailyStock.rotating.find((r) => r.id === rotatingId || r.itemKey === rotatingId);
+      if (direct) {
+        itemKey = direct.itemKey;
+        label = direct.name;
+      } else if (rotatingId.startsWith('rot_')) {
+        const idx = Math.max(0, Number.parseInt(rotatingId.slice(4), 10) - 1);
+        const slot = dailyStock.rotating[idx];
+        if (slot) {
+          itemKey = slot.itemKey;
+          label = slot.name;
+        }
+      }
+      try {
+        const res = await http.request<ChefOpResponse & { total_price?: number }>('/ops/vendor-buy', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('vend-rot'),
+            item_key: itemKey,
+            quantity: 1,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        mock.notifyExternalHydration();
+        const paid = toFiniteNum(res?.total_price);
+        return {
+          ok: true,
+          message: paid !== null ? `Bought ${label} (-${paid.toLocaleString()} Cr)` : `Bought ${label}`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not buy rotating stock right now.');
+      }
+    },
+
+    async vendorBuybackItem(itemId: string): Promise<ActionResult> {
+      if (!itemId) return { ok: false, message: 'Select an item to sell.' };
+      const state = mock.getState();
+      const item = state.inventory.find((i) => i.id === itemId);
+      try {
+        const res = await http.request<ChefOpResponse & { total_payout?: number }>('/ops/vendor-sell', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('vend-sell-gear'),
+            kind: 'gear',
+            item_id: itemId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        else {
+          state.inventory = state.inventory.filter((i) => i.id !== itemId);
+          junkItemIds.delete(itemId);
+        }
+        mock.notifyExternalHydration();
+        const payout = toFiniteNum(res?.total_payout) ?? 0;
+        return {
+          ok: true,
+          message: `Sold ${item?.name ?? 'gear'} to Marla Quill (+${payout.toLocaleString()} Cr)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not sell item to Marla Quill right now.');
+      }
+    },
+
+    async vendorSellStack(stackId: string, qty: number): Promise<ActionResult> {
+      const state = mock.getState();
+      const stk = state.stacks.find((s) => s.id === stackId);
+      const q = Math.max(1, Math.trunc(qty || 1));
+      if (!stk || stk.qty < q) return { ok: false, message: 'Not enough quantity to sell.' };
+      try {
+        let res: ChefOpResponse & { total_payout?: number };
+        if (stk.category === 'consumable') {
+          const batch = findConsumableBatchFor(stk.id, q);
+          if (!batch) {
+            return {
+              ok: false,
+              message: `No synced ${stk.name} batch is available to sell right now. Buy or craft a unit first to sync batch IDs.`,
+            };
+          }
+          res = await http.request<ChefOpResponse & { total_payout?: number }>('/ops/vendor-sell', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('vend-sell-cons'),
+              kind: 'consumable',
+              batch_id: batch.id,
+              quantity: q,
+            },
+          });
+        } else {
+          const vendorMat = CHEF_VENDOR_MATERIALS.find((m) => m.id === stk.id);
+          if (!vendorMat) {
+            return { ok: false, message: `Marla Quill does not buy ${stk.name}.` };
+          }
+          res = await http.request<ChefOpResponse & { total_payout?: number }>('/ops/vendor-sell', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('vend-sell-mat'),
+              kind: 'material',
+              material_id: stk.id,
+              quantity: q,
+            },
+          });
+        }
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        mock.notifyExternalHydration();
+        const payout = toFiniteNum(res?.total_payout) ?? 0;
+        return {
+          ok: true,
+          message: `Sold ${q}x ${stk.name} (+${payout.toLocaleString()} Cr)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not sell stack to Marla Quill right now.');
+      }
+    },
+
+    async vendorSellAllStacks(): Promise<ActionResult<{ count: number; credits: number }>> {
+      const state = mock.getState();
+      const vendorMatIds = new Set(CHEF_VENDOR_MATERIALS.map((m) => m.id));
+      let totalCount = 0;
+      let totalCredits = 0;
+
+      // 1. Sell synced consumable batches
+      const batchesSnapshot = [...consumableBatches].filter((b) => b.quantity > 0);
+      for (const batch of batchesSnapshot) {
+        try {
+          const res = await http.request<ChefOpResponse & { total_payout?: number }>('/ops/vendor-sell', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('vend-sell-all-c'),
+              kind: 'consumable',
+              batch_id: batch.id,
+              quantity: batch.quantity,
+            },
+          });
+          if (res?.profile) applyProfileSnapshot(res.profile);
+          totalCount += batch.quantity;
+          totalCredits += toFiniteNum(res?.total_payout) ?? 0;
+        } catch {
+          // Skip unsellable or already-consumed batches and continue
+        }
+      }
+
+      // 2. Sell vendor-accepted materials and essences (never Scrap)
+      const matStacks = state.stacks.filter(
+        (s) => (s.category === 'material' || s.category === 'essence') && s.qty > 0 && vendorMatIds.has(s.id),
+      );
+      for (const stk of matStacks) {
+        try {
+          const res = await http.request<ChefOpResponse & { total_payout?: number }>('/ops/vendor-sell', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('vend-sell-all-m'),
+              kind: 'material',
+              material_id: stk.id,
+              quantity: stk.qty,
+            },
+          });
+          if (res?.profile) applyProfileSnapshot(res.profile);
+          totalCount += stk.qty;
+          totalCredits += toFiniteNum(res?.total_payout) ?? 0;
+        } catch {
+          // Skip and continue
+        }
+      }
+
+      mock.notifyExternalHydration();
+      if (totalCount === 0) {
+        return { ok: false, message: 'No vendor-sellable stacks in stock.' };
+      }
+      return {
+        ok: true,
+        message: `Sold ${totalCount}x stacks to Marla Quill (+${totalCredits.toLocaleString()} Cr)`,
+        data: { count: totalCount, credits: totalCredits },
+      };
+    },
+
+    async sellAllJunk(): Promise<ActionResult<{ count: number; credits: number }>> {
+      const state = mock.getState();
+      const junkItems = state.inventory.filter((i) => !i.locked && i.junk);
+      if (junkItems.length === 0) {
+        return { ok: false, message: 'No unlocked junk gear to sell.' };
+      }
+      let soldCount = 0;
+      let totalCredits = 0;
+      for (const item of junkItems) {
+        try {
+          const res = await http.request<ChefOpResponse & { total_payout?: number }>('/ops/vendor-sell', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('vend-sell-junk'),
+              kind: 'gear',
+              item_id: item.id,
+            },
+          });
+          if (res?.profile) applyProfileSnapshot(res.profile);
+          if (res?.item) applyItemRow(res.item);
+          else {
+            state.inventory = state.inventory.filter((i) => i.id !== item.id);
+            junkItemIds.delete(item.id);
+          }
+          soldCount += 1;
+          totalCredits += toFiniteNum(res?.total_payout) ?? 0;
+        } catch {
+          // Continue selling remaining junk items
+        }
+      }
+      scheduleSnapshotSave();
+      mock.notifyExternalHydration();
+      if (soldCount === 0) {
+        return { ok: false, message: 'Could not sell junk items right now.' };
+      }
+      return {
+        ok: true,
+        message: `Sold ${soldCount} junk item${soldCount === 1 ? '' : 's'} to Marla Quill (+${totalCredits.toLocaleString()} Cr)`,
+        data: { count: soldCount, credits: totalCredits },
+      };
+    },
+
+    async postServiceTicket(
+      board: 'repair' | 'shield',
+      targetId: string,
+      rewardCr: number,
+      toBehavior?: ShieldBehavior,
+    ): Promise<ActionResult> {
+      if (!targetId) {
+        return { ok: false, message: board === 'repair' ? 'Select a vehicle to repair.' : 'Select a shield to recalibrate.' };
+      }
+      const price = Math.max(1, Math.round(rewardCr));
+      try {
+        let res: ChefOpResponse;
+        if (board === 'repair') {
+          res = await http.request<ChefOpResponse>('/ops/repair-post', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('repair-post'),
+              item_id: targetId,
+              price_credits: price,
+            },
+          });
+        } else {
+          const chefBehavior = (toBehavior ?? 'Nova').toLowerCase();
+          res = await http.request<ChefOpResponse>('/ops/shieldtech-post', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('shield-post'),
+              item_id: targetId,
+              to_behavior: chefBehavior,
+              price_credits: price,
+            },
+          });
+        }
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        await Promise.all([
+          refreshMarketAndBoardsFromServer().catch(() => false),
+          refreshItemsFromServer().catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: `Posted ${board === 'repair' ? 'Repair' : 'Shield Tech'} ticket (${price.toLocaleString()} Cr escrowed)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not post service ticket right now.');
+      }
+    },
+
+    async postServiceTicketWithTip(
+      board: 'repair' | 'shield',
+      targetId: string,
+      rewardCr: number,
+      tipCr: number,
+      toBehavior?: ShieldBehavior,
+    ): Promise<ActionResult> {
+      // Chef has a single price_credits escrow field; fold reward + tip into price_credits.
+      const totalPrice = Math.max(1, Math.round(rewardCr + Math.max(0, tipCr || 0)));
+      return (
+        slice1Overrides.postServiceTicket as (
+          b: 'repair' | 'shield',
+          t: string,
+          r: number,
+          tb?: ShieldBehavior,
+        ) => Promise<ActionResult>
+      )(board, targetId, totalPrice, toBehavior);
+    },
+
+    async cancelServiceTicket(ticketId: string): Promise<ActionResult> {
+      if (!ticketId) return { ok: false, message: 'Service ticket not found.' };
+      const state = mock.getState();
+      const meta = serviceTicketMetaById.get(ticketId);
+      const board: 'repair' | 'shield' =
+        meta?.board ??
+        (state.market.shieldBoard.some((t) => t.id === ticketId) ? 'shield' : 'repair');
+      try {
+        const endpoint = board === 'repair' ? '/ops/repair-cancel' : '/ops/shieldtech-cancel';
+        const res = await http.request<ChefOpResponse>(endpoint, {
+          method: 'POST',
+          body: {
+            nonce: makeNonce(`${board}-cancel`),
+            job_id: ticketId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        await Promise.all([
+          refreshMarketAndBoardsFromServer().catch(() => false),
+          refreshItemsFromServer().catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return { ok: true, message: 'Service ticket canceled and item returned.' };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not cancel service ticket right now.');
+      }
+    },
+
+    async reclaimExpiredTicket(ticketId: string): Promise<ActionResult> {
+      if (!ticketId) return { ok: false, message: 'Service ticket not found.' };
+      const state = mock.getState();
+      const meta = serviceTicketMetaById.get(ticketId);
+      const board: 'repair' | 'shield' =
+        meta?.board ??
+        (state.market.shieldBoard.some((t) => t.id === ticketId) ? 'shield' : 'repair');
+      try {
+        const endpoint = board === 'repair' ? '/ops/repair-reclaim' : '/ops/shieldtech-reclaim';
+        const res = await http.request<ChefOpResponse>(endpoint, {
+          method: 'POST',
+          body: {
+            nonce: makeNonce(`${board}-reclaim`),
+            job_id: ticketId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        await Promise.all([
+          refreshMarketAndBoardsFromServer().catch(() => false),
+          refreshItemsFromServer().catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return { ok: true, message: 'Reclaimed stalled service ticket.' };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not reclaim service ticket right now.');
+      }
+    },
+
+    async acceptAndDeliverTicket(ticketId: string): Promise<ActionResult> {
+      if (!ticketId) return { ok: false, message: 'Service ticket not found.' };
+      const state = mock.getState();
+      const meta = serviceTicketMetaById.get(ticketId);
+      const board: 'repair' | 'shield' =
+        meta?.board ??
+        (state.market.shieldBoard.some((t) => t.id === ticketId) ? 'shield' : 'repair');
+      const isAlreadyAcceptedByMe = Boolean(meta?.isProvider && meta.status === 'active');
+
+      try {
+        if (isAlreadyAcceptedByMe) {
+          // Step 2: Finish an accepted job (pays pro-rata minus 5% fee)
+          const finishEndpoint = board === 'repair' ? '/ops/repair-finish' : '/ops/shieldtech-finish';
+          const res = await http.request<ChefOpResponse & { paid_credits?: number }>(finishEndpoint, {
+            method: 'POST',
+            body: {
+              nonce: makeNonce(`${board}-finish`),
+              job_id: ticketId,
+            },
+          });
+          if (res?.profile) applyProfileSnapshot(res.profile);
+          await Promise.all([
+            refreshMarketAndBoardsFromServer().catch(() => false),
+            refreshWorkshopFromServer(false).catch(() => {}),
+          ]);
+          mock.notifyExternalHydration();
+          const paid = toFiniteNum(res?.paid_credits);
+          return {
+            ok: true,
+            message:
+              paid !== null
+                ? `Finished service job (+${paid.toLocaleString()} Cr after 5% fee)`
+                : 'Finished service job',
+          };
+        }
+
+        // Step 1: Accept the open ticket (escrows kits/cores), then switch active action to workshop_service
+        const acceptEndpoint = board === 'repair' ? '/ops/repair-accept' : '/ops/shieldtech-accept';
+        const acceptBody: Record<string, unknown> = {
+          nonce: makeNonce(`${board}-accept`),
+          job_id: ticketId,
+        };
+        if (board === 'repair') {
+          const kitOrder = ['PatchKit', 'ReinforcedPatchKit', 'NanoRepairKit'];
+          acceptBody.item_key =
+            kitOrder.find((k) => (state.stacks.find((s) => s.id === k)?.qty ?? 0) > 0) ?? 'PatchKit';
+        }
+        const acceptRes = await http.request<ChefOpResponse>(acceptEndpoint, {
+          method: 'POST',
+          body: acceptBody,
+        });
+        if (acceptRes?.profile) applyProfileSnapshot(acceptRes.profile);
+
+        // Immediately start workshop_service targeting this job so work accrues
+        await http
+          .request('/activity/set', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('act-svc'),
+              activity_kind: 'workshop_service',
+              target_type: board === 'repair' ? 'repair_job' : 'shieldtech_job',
+              target_id: ticketId,
+              target_label: board === 'repair' ? 'Repair Contract' : 'Shield Tech Contract',
+              scene_key: 'workshop',
+            },
+          })
+          .catch(() => {});
+        state.run.activeMode = 'craft';
+        state.run.running = true;
+
+        await Promise.all([
+          refreshMarketAndBoardsFromServer().catch(() => false),
+          refreshWorkshopFromServer(false).catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: 'Accepted contract & started workshop service — tap Finish once progress accrues.',
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not process service ticket right now.');
+      }
+    },
+
+    async turnInRepGear(_maker: ManufacturerId, itemId: string): Promise<ActionResult> {
+      if (!itemId) return { ok: false, message: 'Select an unlocked item to turn in.' };
+      try {
+        const res = await http.request<ChefStandingResponse>('/standing/turn-in', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('rep-turnin'),
+            itemId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        else {
+          const state = mock.getState();
+          state.inventory = state.inventory.filter((i) => i.id !== itemId);
+          junkItemIds.delete(itemId);
+        }
+        if (res?.standing) applyStandingView(res.standing);
+        mock.notifyExternalHydration();
+        const awarded = toFiniteNum(res?.turnedIn?.standingAwarded) ?? 0;
+        const mfr = res?.turnedIn?.manufacturer ?? '';
+        return {
+          ok: true,
+          message:
+            awarded > 0
+              ? `Turned in gear: +${awarded.toLocaleString()} ${mfr} Standing`
+              : 'Gear turned in for Manufacturer Standing',
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not turn in gear for standing right now.');
+      }
+    },
+
+    async rankUpManufacturer(maker: ManufacturerId): Promise<ActionResult> {
+      const chefMaker = toChefManufacturer(maker);
+      const state = mock.getState();
+      // Check if next rank requires a tribute item (ranks 3-5: Rare / Epic / Epic of that manufacturer)
+      const mView = lastStandingView?.manufacturers?.find(
+        (m) => fromChefManufacturer(m.manufacturer) === maker,
+      );
+      const minRarityStr = mView?.nextRank?.tributeMinRarity ?? null;
+      let tributeItemId: string | null = null;
+      if (minRarityStr) {
+        const minIdx = RARITY_ORDER.indexOf(fromChefRarity(minRarityStr));
+        const equippedIds = new Set(
+          Object.values(state.hunters[state.activeHunterId]?.loadout ?? {}).filter(Boolean),
+        );
+        const candidates = state.inventory
+          .filter(
+            (i) =>
+              !i.locked &&
+              !equippedIds.has(i.id) &&
+              i.manufacturer === maker &&
+              RARITY_ORDER.indexOf(i.rarity) >= minIdx,
+          )
+          .sort(
+            (a, b) =>
+              RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity) ||
+              a.stats.power - b.stats.power,
+          );
+        tributeItemId = candidates[0]?.id ?? null;
+      }
+
+      try {
+        const res = await http.request<ChefStandingResponse>('/standing/rank-up', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('rep-rankup'),
+            manufacturer: chefMaker,
+            ...(tributeItemId ? { tributeItemId } : {}),
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.item) applyItemRow(res.item);
+        if (res?.standing) applyStandingView(res.standing);
+        mock.notifyExternalHydration();
+        const newRank = toFiniteNum(res?.rankedUp?.newRank) ?? state.market.repRanks[maker];
+        const tributeCr = toFiniteNum(res?.rankedUp?.tributeCredits) ?? 0;
+        return {
+          ok: true,
+          message: `${chefMaker} Rank ${newRank} unlocked (-${tributeCr.toLocaleString()} Cr tribute)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not rank up Manufacturer Standing right now.');
+      }
+    },
+
+    async buyRepShelfItem(shelfId: string): Promise<ActionResult> {
+      // Map either canonical 'shelf:Maker' or legacy 'shelf_1..4' to Chef offerKey
+      const offerKey = shelfId.startsWith('shelf:')
+        ? shelfId
+        : (() => {
+            const found = REP_SHELF_ITEMS.find((s) => s.id === shelfId);
+            return found ? `shelf:${toChefManufacturer(found.maker)}` : shelfId;
+          })();
+      try {
+        const res = await http.request<ChefStandingResponse>('/standing/buy', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('rep-shelf'),
+            offerKey,
+            quantity: 1,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.standing) applyStandingView(res.standing);
+        mock.notifyExternalHydration();
+        const paid = toFiniteNum(res?.bought?.totalPrice) ?? 0;
+        const itemLabel = res?.bought?.consumableType ?? 'Rep Shelf item';
+        return {
+          ok: true,
+          message: `Bought ${itemLabel} from Rep Shelf (-${paid.toLocaleString()} Cr)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not purchase Rep Shelf item right now.');
+      }
+    },
+
+    async openRank4Crate(maker: ManufacturerId): Promise<ActionResult> {
+      const chefMaker = toChefManufacturer(maker);
+      try {
+        const res = await http.request<ChefStandingResponse>('/standing/buy', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('rep-crate'),
+            offerKey: `crate:${chefMaker}`,
+            quantity: 1,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.standing) applyStandingView(res.standing);
+        mock.notifyExternalHydration();
+        const paid = toFiniteNum(res?.bought?.totalPrice) ?? 0;
+        return {
+          ok: true,
+          message: `Opened ${chefMaker} Rank-4 Parts Crate (-${paid.toLocaleString()} Cr)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not buy Rank-4 Parts Crate right now.');
+      }
+    },
+
+    async claimWeeklySignatureOrder(maker?: ManufacturerId): Promise<ActionResult> {
+      const state = mock.getState();
+      let targetMaker: ManufacturerId | null = maker ?? null;
+      if (!targetMaker && lastStandingView?.manufacturers) {
+        const ready = lastStandingView.manufacturers.find((m) => m.order?.available);
+        if (ready) targetMaker = fromChefManufacturer(ready.manufacturer);
+      }
+      if (!targetMaker) {
+        const rank5 = (Object.entries(state.market.repRanks) as Array<[ManufacturerId, number]>).find(
+          ([, r]) => r >= 5,
+        );
+        targetMaker = rank5?.[0] ?? 'redline';
+      }
+      const chefMaker = toChefManufacturer(targetMaker);
+      try {
+        const res = await http.request<ChefStandingResponse>('/standing/order', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('rep-order'),
+            manufacturer: chefMaker,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        const orderedItem = res?.item ?? res?.ordered?.item ?? null;
+        if (orderedItem) applyItemRow(orderedItem);
+        if (res?.standing) applyStandingView(res.standing);
+        await refreshItemsFromServer().catch(() => {});
+        mock.notifyExternalHydration();
+        const paid = toFiniteNum(res?.ordered?.totalPrice) ?? 0;
+        return {
+          ok: true,
+          message: `Commissioned ${chefMaker} Signature Order (-${paid.toLocaleString()} Cr)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not place weekly Signature Order right now.');
       }
     },
   };

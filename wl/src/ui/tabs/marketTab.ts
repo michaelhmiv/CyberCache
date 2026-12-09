@@ -10,8 +10,8 @@ import {
   REP_SHELF_ITEMS,
   SHIELD_BEHAVIOR_DESCS,
   SHIELD_BEHAVIORS,
-  VENDOR_ROTATING_STOCK,
   VENDOR_STAPLES,
+  getChefVendorDailyStock,
 } from '../../data/catalog';
 import {
   confirmGate,
@@ -317,7 +317,8 @@ function renderBuyLane(state: GameState, ui: MarketUiState): string {
             : shown
                 .map((l) => {
                   const total = l.unitPriceCr * l.qty;
-                  const medianRef = l.gearData ? l.gearData.valueCr : Math.round(l.unitPriceCr * 1.24);
+                  const serverMedian = l.identityKey ? state.market.priceStats?.[l.identityKey]?.median : undefined;
+                  const medianRef = serverMedian ?? (l.gearData ? l.gearData.valueCr : Math.round(l.unitPriceCr * 1.24));
                   const discountPct = medianRef > 0 ? Math.round(((medianRef - l.unitPriceCr) / medianRef) * 100) : 0;
                   const isDeal = discountPct >= 18;
                   const spark = renderPriceSparkline(l.itemName, medianRef);
@@ -509,7 +510,7 @@ function renderSellLane(state: GameState, ui: MarketUiState): string {
         </div>
         <div class="stack">${listBody}</div>
         <div class="panel-hi" style="border-color:var(--amber);font-size:10px;color:var(--amber)">
-          ${icon('alert', 11, 'var(--amber)')} ${ui.sellKind === 'scrap' ? '5% Credit listing fee · Zero Scrap deposit on Scrap lots' : '5% fee · <strong>25 Scrap burned</strong> if canceled'}
+          ${icon('alert', 11, 'var(--amber)')} 5% fee · <strong>25 Scrap deposit burned</strong> if canceled
         </div>
       `
           : ui.sellSub === 'mine'
@@ -567,47 +568,53 @@ function renderSellLane(state: GameState, ui: MarketUiState): string {
 function renderVendorLane(state: GameState, ui: MarketUiState): string {
   const unlocked = state.inventory.filter((i) => !i.locked);
   const junkCount = unlocked.filter((i) => i.junk).length;
+  const buybackRate = state.market.vendorBuybackRate ?? 0.4;
+  const buybackPct = Math.round(buybackRate * 100);
   const sellableStacks = state.stacks.filter((s) => s.qty > 0);
-  const stackTotalCr = sellableStacks.reduce((sum, s) => sum + Math.max(5, Math.round(s.valueCr * 0.4)) * s.qty, 0);
+  const stackTotalCr = sellableStacks.reduce((sum, s) => sum + Math.floor(s.valueCr * buybackRate) * s.qty, 0);
   const sellAllArmed = confirmGate.isArmed('vendor_sell_all');
   const sellJunkArmed = confirmGate.isArmed('sell_all_junk');
   const utcLeft = getUtcResetCountdown();
+  const dailyStock = getChefVendorDailyStock();
+  const iotd = dailyStock.itemOfTheDay;
 
   return `
     <div class="panel stack">
       <div class="section-head">
         <span class="section-title">Marla Quill</span>
         <div class="row" style="gap:3px">
-          <span class="ico-pill cyan" title="Daily Rotation Resets 08:00 UTC">${icon('clock', 10, 'var(--cyan)')}${utcLeft}</span>
-          <span class="ico-pill green" title="40% Value Buyback">40%</span>
+          <span class="ico-pill cyan" title="Daily Rotation Resets 00:00 UTC">${icon('clock', 10, 'var(--cyan)')}${utcLeft}</span>
+          <span class="ico-pill green" title="${buybackPct}% Value Buyback">${buybackPct}%</span>
         </div>
       </div>
 
       <div class="panel-hi row-between">
         <div>
-          <div style="font-size:10px;color:var(--amber);font-weight:700">DAILY DEAL (-25%)</div>
-          <div class="r-epic" style="font-weight:700;font-size:12.5px">Foundry Daily Rivet Sweeper</div>
-          <div style="font-size:10px;color:var(--text-dim)">Epic Ironwood Shotgun · Lv.${state.account.level + 1}</div>
+          <div style="font-size:10px;color:var(--amber);font-weight:700">ITEM OF THE DAY (-25%)</div>
+          <div class="${rarityClass(iotd.rarity)}" style="font-weight:700;font-size:12.5px">${escHtml(iotd.name)}</div>
+          <div style="font-size:10px;color:var(--text-dim)">${escHtml(iotd.desc)} · <span style="text-decoration:line-through;opacity:0.7">${fmtNum(iotd.basePriceCr)}</span></div>
         </div>
-        <button class="btn btn-primary btn-sm" data-buy-daily="1">1,800 Cr</button>
+        <button class="btn btn-primary btn-sm" data-buy-daily="1">${fmtNum(iotd.discountedPriceCr)} Cr</button>
       </div>
 
       <div class="row-between">
         <span class="section-title">Daily Rotation</span>
-        <span style="font-size:9.5px;color:var(--text-muted)">08:00 UTC</span>
+        <span style="font-size:9.5px;color:var(--text-muted)">UTC ${escHtml(dailyStock.dateKey)}</span>
       </div>
       <div class="stack" style="gap:3px">
-        ${VENDOR_ROTATING_STOCK.map(
-          (r) => `
+        ${dailyStock.rotating
+          .map(
+            (r) => `
           <div class="row-between" style="background:var(--panel-lo);border:1px solid var(--border);padding:4px 6px;border-radius:3px">
             <div>
-              <div class="${rarityClass(r.rarity)}" style="font-weight:700;font-size:11.5px">${escHtml(r.name)}</div>
+              <div class="${rarityClass(r.rarity)}" style="font-weight:700;font-size:11.5px">${escHtml(r.name)}${r.isItemOfTheDay ? ' <span class="tag amber">-25%</span>' : ''}</div>
               <div style="font-size:9.5px;color:var(--text-dim)">${escHtml(r.desc)}</div>
             </div>
-            <button class="btn btn-xs btn-primary" data-buy-rotating="${r.id}">${fmtNum(r.priceCr)} Cr</button>
+            <button class="btn btn-xs btn-primary" data-buy-rotating="${escHtml(r.itemKey)}">${fmtNum(r.priceCr)} Cr</button>
           </div>
         `,
-        ).join('')}
+          )
+          .join('')}
       </div>
 
       <div class="section-head" style="margin-top:3px">
@@ -640,7 +647,7 @@ function renderVendorLane(state: GameState, ui: MarketUiState): string {
       </div>
 
       <div class="section-head" style="margin-top:3px">
-        <span class="section-title">Gear Buyback (${unlocked.length} · 40% Value)</span>
+        <span class="section-title">Gear Buyback (${unlocked.length} · ${buybackPct}% Value)</span>
         <button class="btn btn-xs ${sellJunkArmed ? 'btn-confirm' : 'btn-danger'}" data-sell-junk="1" ${junkCount === 0 ? 'disabled' : ''}>
           ${sellJunkArmed ? 'Confirm?' : `Sell All Junk (${junkCount})`}
         </button>
@@ -651,7 +658,7 @@ function renderVendorLane(state: GameState, ui: MarketUiState): string {
             ? '<div style="font-size:11px;color:var(--text-muted)">No unlocked gear to sell.</div>'
             : unlocked
                 .map((i) => {
-                  const pay = Math.max(10, Math.round(i.valueCr * 0.4));
+                  const pay = Math.max(1, Math.floor(i.valueCr * buybackRate));
                   const k = `vend_sell_${i.id}`;
                   const armed = confirmGate.isArmed(k);
                   return `
@@ -674,7 +681,7 @@ function renderVendorLane(state: GameState, ui: MarketUiState): string {
       <div class="stack" style="gap:3px">
         ${sellableStacks
           .map((s) => {
-            const unitPay = Math.max(5, Math.round(s.valueCr * 0.4));
+            const unitPay = Math.max(1, Math.floor(s.valueCr * buybackRate));
             return `
               <div class="row-between" style="background:var(--panel-lo);border:1px solid var(--border);padding:4px 6px;border-radius:3px">
                 <span style="font-size:11px">${escHtml(s.name)} <span style="color:var(--text-muted)">x${s.qty}</span></span>
@@ -836,7 +843,9 @@ function renderServiceBoard(
                           ? `<span class="tag green">Delivered</span>`
                           : t.isMine
                             ? `<div class="row" style="gap:3px"><button class="btn btn-xs" data-reclaim-ticket="${t.id}" title="48h reclaim">Reclaim</button><button class="btn btn-xs ${armed ? 'btn-confirm' : 'btn-danger'}" data-cancel-ticket="${t.id}">${armed ? 'Refund?' : 'Cancel'}</button></div>`
-                            : `<button class="btn btn-xs ${isRepair ? 'btn-primary' : 'btn-cyan'}" data-deliver-ticket="${t.id}">+${fmtNum(t.rewardCr + (t.tipCr ?? 0))}</button>`
+                            : t.isProvider && t.status === 'accepted'
+                              ? `<button class="btn btn-xs btn-green" data-deliver-ticket="${t.id}">Finish (${Math.round((t.progress ?? 0) * 100)}%)</button>`
+                              : `<button class="btn btn-xs ${isRepair ? 'btn-primary' : 'btn-cyan'}" data-deliver-ticket="${t.id}">Accept +${fmtNum(t.rewardCr + (t.tipCr ?? 0))}</button>`
                       }
                     </div>
                   `;
@@ -929,7 +938,7 @@ function renderRepDesk(state: GameState, ui: MarketUiState, sharedSnapshot: Shar
         <button class="btn btn-sm ${rank >= 4 ? 'btn-primary' : ''}" data-open-rank4-crate="${active.id}" ${rank >= 4 ? '' : 'disabled'}>
           Rk.4 Crate (${fmtNum(active.rank4CrateCr)})
         </button>
-        <button class="btn btn-sm ${state.market.weeklySignatureReady && rank >= 5 ? 'btn-primary' : ''}" data-claim-rep-sig="1" ${state.market.weeklySignatureReady && rank >= 5 ? '' : 'disabled'}>
+        <button class="btn btn-sm ${state.market.weeklySignatureReady && rank >= 5 ? 'btn-primary' : ''}" data-claim-rep-sig="${active.id}" ${state.market.weeklySignatureReady && rank >= 5 ? '' : 'disabled'}>
           Rk.5 Sig (150K)
         </button>
       </div>
