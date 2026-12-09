@@ -1,4 +1,4 @@
-// Chef Live Adapter — Slices 1–2: Auth/Hydration + Gear, Loadout, Salvage, Reforge, Presets, Vehicles & Caches
+// Chef Live Adapter — Slices 1–3: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline
 //
 // Slice 1 (Wired):
 //   - restoreSession, startSession, linkAccount, setUsername, signOutToGuest,
@@ -18,9 +18,21 @@
 //   - refuelVehicle (POST /api/ops/refuel-vehicle)
 //   - crackCache (POST /api/ops/make-item, payment: 'ad' | 'key')
 //   - crackCacheBatch (sequential POST /api/ops/make-item, payment: 'key')
+// Slice 3 (Wired):
+//   - startMode('roam') (POST /api/activity/set, activity_kind: 'roaming_loot')
+//   - stopActiveMode (POST /api/activity/clear when stopping roam)
+//   - resumeLastAction (re-enters startMode('roam') when resuming roam)
+//   - selectRoamArea (POST /api/activity/set when roaming)
+//   - advanceTime (3s Chef claim scheduler, 1-20 tick batching, 409 watermark recovery; 1s visual beat only)
+//   - getServerTickIntervalSec (returns 3 — Chef authoritative tick cadence, OD-3)
+//   - getResurrectFee (derived from server death record areaId, matching resurrectionCostForArea)
+//   - resurrectNow (POST /api/resurrect, 'free' | 'paid', server death state authority)
+//   - claimOfflineRecap (POST /api/settle-offline on boot + POST /api/claim-offline hold-and-claim)
+//   - useBeltSlot / useStackItem (POST /api/ops/consume-consumable)
+//   - GET /api/activity-log/me + real-time claim feedEvents feeding state.activityLog
 //
-// Deliberately left mock (Slices 3-8): roaming ticks, combat, crafting, market,
-// vendor, boards, standing, skills, research, bosses, endless, world boss, dispatch.
+// Deliberately left mock (Slices 4-8): bosses, endless, world boss, crafting,
+// extraction, market, vendor, boards, standing, skills, research, dispatch, contracts.
 // Those methods delegate to the internal MockGameService instance (hybrid pattern)
 // and are tagged with the slice that will wire them in SLICE_MAP.
 
@@ -29,6 +41,8 @@ import { Preferences } from '@capacitor/preferences';
 import { SocialLogin } from '@capgo/capacitor-social-login';
 import type { AppleProviderResponse, GoogleLoginResponseOnline } from '@capgo/capacitor-social-login';
 import type {
+  ActivityLogEntry,
+  ActivityLogTag,
   ActivityMode,
   AffixRoll,
   AffixTier,
@@ -54,6 +68,7 @@ import { MockGameService } from './mockService';
 import {
   ALL_LEGENDARY_EFFECTS,
   HUNTER_IDS,
+  ROAM_AREAS,
   WEEKLY_RACES,
   WORLD_BOSS_CHASSIS,
   WORLD_BOSS_MODIFIERS,
@@ -488,12 +503,14 @@ export class ChefSessionStore {
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly body?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, body?: Record<string, unknown>) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.body = body;
   }
 }
 
@@ -522,8 +539,26 @@ export function mapErrorToPlayerMessage(
     if (error.code === 'ad_rate_limited') {
       return 'Ad cooldown active — wait 25 seconds before claiming another ad cache.';
     }
+    if (error.code === 'claim_rate_limited') {
+      return 'Syncing too fast — pacing claims to the server clock.';
+    }
     if (error.code === 'rate_limited' || error.status === 429) {
       return 'Too many requests right now. Wait a moment and try again.';
+    }
+    if (error.code === 'not_roaming') {
+      return 'Start roaming first before claiming rewards.';
+    }
+    if (error.code === 'area_mismatch') {
+      return 'Your active roaming area changed — syncing now.';
+    }
+    if (error.code === 'No death recorded' || error.body?.reason === 'no_death_recorded') {
+      return 'Your hunter is already recovered.';
+    }
+    if (error.code === 'Free recovery is not ready yet' || error.body?.reason === 'free_not_ready') {
+      return 'Free beacon recovery is not ready yet.';
+    }
+    if (error.code === 'Insufficient credits' || error.body?.reason === 'insufficient_credits') {
+      return 'Not enough Credits for instant beacon recovery.';
     }
     if (error.code === 'email_taken') return 'That email is already linked to another account.';
     if (error.code === 'identity_link_conflict') {
@@ -553,7 +588,7 @@ export function mapErrorToPlayerMessage(
     if (raw.includes('insufficient scrap')) return 'Not enough Scrap for that action.';
     if (raw.includes('insufficient legendary cores')) return 'Not enough Legendary Cores to reforge this item.';
     if (raw.includes('insufficient consumable')) {
-      return 'No Fuel Cells in stock — buy Generic Fuel Cells from the Vendor first.';
+      return 'You do not have any of that consumable left in stock.';
     }
     if (raw.includes('does not match loadout slot')) return 'That item does not fit in this loadout slot.';
     if (raw.includes('bound to another hunter')) return 'That Class Mod is bound to a different Hunter.';
@@ -668,11 +703,14 @@ export class ChefHttpClient {
 
       const parsed: unknown = text ? safeJson(text) : null;
       if (!response.ok) {
-        const envelope = (parsed ?? {}) as { error?: string; message?: string };
+        const envelope = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? parsed
+          : {}) as Record<string, unknown>;
         throw new ApiError(
           response.status,
-          envelope.error ?? 'http_error',
-          envelope.message ?? `Request failed (${response.status}).`,
+          typeof envelope.error === 'string' ? envelope.error : 'http_error',
+          typeof envelope.message === 'string' ? envelope.message : `Request failed (${response.status}).`,
+          envelope,
         );
       }
       return parsed as T;
@@ -777,6 +815,177 @@ async function acquireNativeOAuthIdToken(provider: 'google' | 'apple'): Promise<
 // 6. Chef Response Shapes & Server -> GameState Hydration Helpers
 // ============================================================================
 
+interface ChefOfflineHold {
+  credits?: number;
+  scrap?: number;
+  xp?: number;
+  cache_keys?: number;
+  kills?: number;
+  ticks?: number;
+  materials?: Record<string, number>;
+  essences?: Record<string, number>;
+  item_count?: number;
+  elapsed_ms?: number;
+  area_id?: string | null;
+  cap_reached?: boolean;
+  cap_hours?: number;
+}
+
+interface ChefDeathRecord {
+  monsterId: string;
+  monsterName: string;
+  areaId: string;
+  diedAtMs: number;
+  freeReadyAtMs: number;
+}
+
+interface ChefKillCycle {
+  currentTargetId: string | null;
+  currentTargetHp: number;
+  currentTargetHpMax: number;
+  monstersKilledCount: number;
+  totalKills: number;
+  lastKilledMonsterId: string | null;
+}
+
+interface ChefClaimResponse {
+  profile?: ChefProfileRow | null;
+  rewards?: {
+    ticks?: number;
+    creditsAwarded?: number;
+    scrapAwarded?: number;
+    xpAwarded?: number;
+    cacheKeysAwarded?: number;
+    materials?: Record<string, number>;
+    essences?: Record<string, number>;
+    killsRecorded?: number;
+  };
+  items?: Array<Record<string, unknown>>;
+  feedEvents?: Array<Record<string, unknown>>;
+  killCycle?: ChefKillCycle;
+  survival?: {
+    currentHp?: number;
+    shieldHp?: number;
+    isDead?: boolean;
+    killedBy?: { monsterId: string; monsterName: string; areaId: string } | null;
+    diedAt?: number | null;
+    shieldNovaArmed?: boolean;
+    trickleArmed?: boolean;
+  };
+  death?: {
+    monsterId?: string;
+    monsterName?: string;
+    areaId?: string;
+    at?: number;
+    diedAtMs?: number;
+    freeReadyAtMs?: number;
+  } | null;
+  vehicle?: {
+    equipped?: boolean;
+    fuelUnitsRemaining?: number;
+    conditionCurrent?: number;
+    conditionMax?: number;
+  } | null;
+  roamingConsumableState?: Record<string, unknown> | null;
+  activeBuffs?: Array<{
+    consumableId?: string;
+    slot?: string;
+    remainingMs?: number;
+    remainingTicks?: number;
+  }>;
+  consumedConsumables?: Record<string, number>;
+}
+
+interface ChefSettleOfflineResponse {
+  settled?: boolean;
+  reason?: string;
+  held?: boolean;
+  hold?: ChefOfflineHold | null;
+  areaId?: string;
+  areaName?: string;
+  elapsedMs?: number;
+  cappedMs?: number;
+  capReached?: boolean;
+  capHours?: number;
+  ticksSettled?: number;
+  startTick?: number;
+  endTick?: number;
+  profile?: ChefProfileRow | null;
+  rewards?: {
+    ticks?: number;
+    creditsAwarded?: number;
+    scrapAwarded?: number;
+    xpAwarded?: number;
+    cacheKeysAwarded?: number;
+    killsRecorded?: number;
+  };
+  items?: Array<Record<string, unknown>>;
+  crafting?: {
+    advancedMs?: number;
+    xpAwarded?: number;
+    jobsCompleted?: number;
+    capHours?: number;
+  };
+  extraction?: {
+    advancedMs?: number;
+    xpAwarded?: number;
+    passesCompleted?: number;
+    capHours?: number;
+  };
+}
+
+interface ChefClaimOfflineResponse {
+  claimed?: boolean;
+  reason?: string;
+  areaId?: string;
+  areaName?: string;
+  elapsedMs?: number;
+  ticksSettled?: number;
+  endTick?: number;
+  profile?: ChefProfileRow | null;
+  rewards?: {
+    ticks?: number;
+    creditsAwarded?: number;
+    scrapAwarded?: number;
+    xpAwarded?: number;
+    cacheKeysAwarded?: number;
+    killsRecorded?: number;
+  };
+  items?: Array<Record<string, unknown>>;
+  feedEvents?: Array<Record<string, unknown>>;
+}
+
+interface ChefResurrectResponse {
+  resurrected?: boolean;
+  verified?: boolean;
+  method?: 'free' | 'paid';
+  creditsCharged?: number;
+  death?: Record<string, unknown> | null;
+  profile?: ChefProfileRow | null;
+}
+
+interface ChefActivityLogRecord {
+  id?: string;
+  kind?: string;
+  at?: string;
+  away?: boolean;
+  label?: string;
+  item?: {
+    id?: string;
+    name?: string | null;
+    rarity?: string | null;
+  } | null;
+  receipt?: {
+    dropOdds?: { effectiveChance?: number } | null;
+  } | null;
+}
+
+interface ChefActivityLogPage {
+  records?: ChefActivityLogRecord[];
+  nextCursor?: string | null;
+  limit?: number;
+}
+
 interface ChefProfileRow {
   id: string;
   username?: string | null;
@@ -789,12 +998,18 @@ interface ChefProfileRow {
   legendary_cores?: number | null;
   vehicle_fuel?: number | null;
   offline_cap_hours?: number | null;
+  last_claimed_tick?: number | null;
   active_hunter_id?: string | null;
   account_type?: string | null;
   email?: string | null;
   boss_state?: Record<string, unknown> | null;
   materials?: Record<string, number> | null;
+  essences?: Record<string, number> | null;
   consumables?: Record<string, number> | null;
+  death_state?: Record<string, unknown> | null;
+  roaming_survival_state?: Record<string, unknown> | null;
+  roaming_consumable_state?: Record<string, unknown> | null;
+  offline_hold?: ChefOfflineHold | null;
 }
 
 interface ChefItemRow {
@@ -854,6 +1069,148 @@ interface ChefSnapshotPayload {
   wlPresets?: Partial<Record<HunterId, LoadoutPreset[]>>;
   wlJunkIds?: string[];
   [key: string]: unknown;
+}
+
+const CHEF_SERVER_TICK_SEC = 3;
+const CHEF_SERVER_TICK_MS = CHEF_SERVER_TICK_SEC * 1000;
+const CHEF_MAX_CLAIM_TICKS = 20;
+const RESURRECTION_FREE_TIMER_MS = 5 * 60 * 1000;
+
+/** Canonical Chef area unlock levels (mirrors src/constants/roamingAreas.ts for resurrectionCostForArea). */
+const CHEF_AREA_UNLOCK_LEVEL: Record<string, number> = {
+  dustwaste_frontier: 1,
+  redline_circuit: 4,
+  ironwood_bastion: 8,
+  blastforge_yards: 12,
+  prismatek_reactor: 16,
+  throwtech_dumpnet: 20,
+  helixworks_labyrinth: 25,
+};
+
+function resurrectionCostForChefArea(areaId: string | null | undefined): number {
+  const unlockLevel = (areaId && CHEF_AREA_UNLOCK_LEVEL[areaId]) || 1;
+  return Math.min(50_000, unlockLevel * 100);
+}
+
+function parseChefDeathState(raw: unknown): ChefDeathRecord | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const diedAtMs =
+    typeof obj.diedAtMs === 'number' && Number.isFinite(obj.diedAtMs)
+      ? obj.diedAtMs
+      : typeof obj.at === 'number' && Number.isFinite(obj.at)
+        ? obj.at
+        : null;
+  if (diedAtMs === null || diedAtMs <= 0) return null;
+  const freeReadyAtMs =
+    typeof obj.freeReadyAtMs === 'number' && Number.isFinite(obj.freeReadyAtMs)
+      ? obj.freeReadyAtMs
+      : diedAtMs + RESURRECTION_FREE_TIMER_MS;
+  return {
+    monsterId: typeof obj.monsterId === 'string' && obj.monsterId ? obj.monsterId : 'unknown',
+    monsterName: typeof obj.monsterName === 'string' && obj.monsterName ? obj.monsterName : 'Hostile',
+    areaId: typeof obj.areaId === 'string' && obj.areaId ? obj.areaId : 'dustwaste_frontier',
+    diedAtMs,
+    freeReadyAtMs,
+  };
+}
+
+function mapChefActivityKindToTag(kind: string | undefined, away?: boolean): ActivityLogTag {
+  switch (kind) {
+    case 'drop':
+      return 'Loot';
+    case 'kills':
+      return 'Kills';
+    case 'boss':
+      return 'Boss';
+    case 'cache':
+      return 'Caches';
+    case 'craft':
+      return 'Craft';
+    case 'market':
+      return 'Market';
+    case 'earnings':
+      return 'Earnings';
+    case 'settlement':
+      return 'Away';
+    case 'salvage':
+      return 'Salvage';
+    case 'dispatch':
+      return 'Dispatch';
+    case 'extraction':
+      return 'Extraction';
+    case 'service':
+      return 'Services';
+    case 'endless':
+      return 'Endless';
+    default:
+      return away ? 'Away' : 'System';
+  }
+}
+
+function mapChefFeedToneToTag(tone: string | undefined): ActivityLogTag {
+  switch (tone) {
+    case 'loot':
+    case 'drop':
+    case 'legendary':
+      return 'Loot';
+    case 'kill':
+    case 'combat':
+    case 'elite':
+      return 'Kills';
+    case 'auto_salvage':
+    case 'salvage':
+      return 'Salvage';
+    case 'credits':
+    case 'xp':
+    case 'scrap':
+    case 'material':
+    case 'essence':
+    case 'key':
+    case 'earnings':
+      return 'Earnings';
+    case 'away':
+    case 'offline':
+      return 'Away';
+    default:
+      return 'System';
+  }
+}
+
+function mapChefActivityRecord(rec: ChefActivityLogRecord, idx: number): ActivityLogEntry | null {
+  const text = typeof rec.label === 'string' ? rec.label.trim() : '';
+  if (!text) return null;
+  const ts = typeof rec.at === 'string' ? Date.parse(rec.at) || Date.now() : Date.now();
+  const rarity = rec.item?.rarity ? fromChefRarity(rec.item.rarity) : undefined;
+  const oddsVal = rec.receipt?.dropOdds?.effectiveChance;
+  const odds =
+    typeof oddsVal === 'number' && Number.isFinite(oddsVal) && oddsVal > 0
+      ? `${(oddsVal * 100).toFixed(oddsVal < 0.01 ? 2 : 1)}%`
+      : undefined;
+  return {
+    id: typeof rec.id === 'string' && rec.id ? rec.id : `srv_log_${ts}_${idx}`,
+    ts,
+    tag: mapChefActivityKindToTag(rec.kind, rec.away),
+    text,
+    ...(rarity ? { rarity } : {}),
+    ...(odds ? { odds } : {}),
+  };
+}
+
+function mapChefFeedEvent(ev: Record<string, unknown>, idx: number): ActivityLogEntry | null {
+  const label = typeof ev.label === 'string' ? ev.label.trim() : '';
+  const detail = typeof ev.detail === 'string' ? ev.detail.trim() : '';
+  const text = label || detail;
+  if (!text) return null;
+  const ts = typeof ev.at === 'number' && Number.isFinite(ev.at) ? ev.at : Date.now();
+  const rarity = typeof ev.rarity === 'string' && ev.rarity ? fromChefRarity(ev.rarity) : undefined;
+  return {
+    id: `feed_${ts}_${idx}_${text.slice(0, 12)}`,
+    ts,
+    tag: mapChefFeedToneToTag(typeof ev.tone === 'string' ? ev.tone : undefined),
+    text,
+    ...(rarity ? { rarity } : {}),
+  };
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1142,16 +1499,18 @@ export const SLICE_MAP: Record<string, string> = {
   crackCacheBatch: 'Slice 2 (Wired)',
   // Slice 7 vendor sell-all-junk stays mock until Slice 7
   sellAllJunk: 'Slice 7 (Market, Vendor, Boards & Standing)',
-  // Slice 3: Roaming Loop, 3s Tick Claims, Death/Resurrect & Offline Hold-and-Claim (MOCK)
-  advanceTime: 'Slice 3 (Roaming, 3s Claims & Offline Hold-and-Claim)',
-  startMode: 'Slice 3 (Roaming, 3s Claims & Offline Hold-and-Claim)',
-  stopActiveMode: 'Slice 3 (Roaming, 3s Claims & Offline Hold-and-Claim)',
-  resumeLastAction: 'Slice 3 (Roaming, 3s Claims & Offline Hold-and-Claim)',
-  selectRoamArea: 'Slice 3 (Roaming, 3s Claims & Offline Hold-and-Claim)',
-  resurrectNow: 'Slice 3 (Roaming, 3s Claims & Offline Hold-and-Claim)',
-  claimOfflineRecap: 'Slice 3 (Roaming, 3s Claims & Offline Hold-and-Claim)',
-  useBeltSlot: 'Slice 3 (Roaming, 3s Claims & Offline Hold-and-Claim)',
-  useStackItem: 'Slice 3 (Roaming, 3s Claims & Offline Hold-and-Claim)',
+  // Slice 3: Roaming Loop, 3s Tick Claims, Death/Resurrect & Offline Hold-and-Claim (WIRED)
+  advanceTime: 'Slice 3 (Wired)',
+  getServerTickIntervalSec: 'Slice 3 (Wired)',
+  getResurrectFee: 'Slice 3 (Wired)',
+  startMode: 'Slice 3 (Wired — roam; bosses/endless/craft/extract remain mock)',
+  stopActiveMode: 'Slice 3 (Wired)',
+  resumeLastAction: 'Slice 3 (Wired)',
+  selectRoamArea: 'Slice 3 (Wired)',
+  resurrectNow: 'Slice 3 (Wired)',
+  claimOfflineRecap: 'Slice 3 (Wired)',
+  useBeltSlot: 'Slice 3 (Wired)',
+  useStackItem: 'Slice 3 (Wired)',
   // Slice 4: Hunters, Skill Trees, Action Skills, Cache Rank & Research (MOCK)
   confirmStarterHunter: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
   switchHunter: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
@@ -1251,6 +1610,164 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   let snapshotSaveTimer: ReturnType<typeof setTimeout> | null = null;
   let lastSnapshotObject: ChefSnapshotPayload = {};
   const junkItemIds = new Set<string>();
+
+  // Slice 3 roaming/offline/death server-authority state
+  let lastClaimedTick = 0;
+  let pendingServerTicks = 0;
+  let lastTickWallMs = 0;
+  let claimInFlight = false;
+  let claimBackoffUntilMs = 0;
+  let consecutiveClaimFailures = 0;
+  let firstClaimDoneSinceStart = false;
+  let lastKillCycle: ChefKillCycle | null = null;
+  let lastRoamingConsumableState: Record<string, unknown> | null = null;
+  let serverDeathRecord: ChefDeathRecord | null = null;
+  let autoFreeResurrectAttemptedForDiedAt: number | null = null;
+  let offlineHoldIsRoam = false;
+  let lastActivityLogRefreshMs = 0;
+  let roamingActivityConfirmed = false;
+
+  function resetSlice3State(): void {
+    lastClaimedTick = 0;
+    pendingServerTicks = 0;
+    lastTickWallMs = 0;
+    claimInFlight = false;
+    claimBackoffUntilMs = 0;
+    consecutiveClaimFailures = 0;
+    firstClaimDoneSinceStart = false;
+    lastKillCycle = null;
+    lastRoamingConsumableState = null;
+    serverDeathRecord = null;
+    autoFreeResurrectAttemptedForDiedAt = null;
+    offlineHoldIsRoam = false;
+    lastActivityLogRefreshMs = 0;
+    roamingActivityConfirmed = false;
+  }
+
+  function applyDeathRecord(record: ChefDeathRecord | null): void {
+    const state = mock.getState();
+    serverDeathRecord = record;
+    if (!record) {
+      state.run.deathOverlaySec = 0;
+      autoFreeResurrectAttemptedForDiedAt = null;
+      return;
+    }
+    const remainingSec = Math.max(0.01, (record.freeReadyAtMs - Date.now()) / 1000);
+    state.run.deathOverlaySec = remainingSec;
+    state.run.hp = 0;
+    state.run.shield = 0;
+    state.run.killedSinceLastDeath = false;
+    const forensics = state.social.deathForensics ?? [];
+    if (!forensics.some((f) => f.ts === record.diedAtMs)) {
+      const areaName = ROAM_AREAS.find((a) => a.id === record.areaId)?.name ?? record.areaId;
+      const stats = mock.getComputedStats();
+      forensics.unshift({
+        id: `df_${record.diedAtMs}`,
+        ts: record.diedAtMs,
+        enemyName: record.monsterName,
+        location: areaName,
+        enemyElement: 'kinetic',
+        incomingDmgPerTick: 0,
+        playerMaxHp: stats.maxHp,
+        playerMaxShield: stats.maxShield,
+        mitigationPct: stats.mitigationPct,
+        cause: `Downed by ${record.monsterName} in ${areaName}`,
+        advice: `Upgrade your shield, stock Med Kits, or drop to a safer area.`,
+      });
+      if (forensics.length > 20) forensics.length = 20;
+      state.social.deathForensics = forensics;
+    }
+  }
+
+  function applyOfflineHold(
+    hold: ChefOfflineHold | null | undefined,
+    extra?: { capReached?: boolean; elapsedMs?: number; itemCount?: number },
+  ): void {
+    if (!hold) return;
+    const credits = Math.max(0, toFiniteNum(hold.credits) ?? 0);
+    const scrap = Math.max(0, toFiniteNum(hold.scrap) ?? 0);
+    const xp = Math.max(0, toFiniteNum(hold.xp) ?? 0);
+    const ticks = Math.max(0, toFiniteNum(hold.ticks) ?? 0);
+    const itemCount = Math.max(0, extra?.itemCount ?? toFiniteNum(hold.item_count) ?? 0);
+    const elapsedMs = Math.max(0, extra?.elapsedMs ?? toFiniteNum(hold.elapsed_ms) ?? ticks * CHEF_SERVER_TICK_MS);
+    const hasHold = ticks > 0 || credits > 0 || scrap > 0 || xp > 0 || itemCount > 0;
+    const state = mock.getState();
+    if (!hasHold) {
+      if (offlineHoldIsRoam) {
+        state.claimables.offlineRecap = null;
+        offlineHoldIsRoam = false;
+      }
+      return;
+    }
+    const awayMinutes = Math.max(1, Math.round(elapsedMs / 60_000));
+    state.claimables.offlineRecap = {
+      awayMinutes,
+      wasCapped: Boolean(extra?.capReached ?? hold.cap_reached ?? false),
+      activityKind: 'roaming',
+      credits,
+      scrap,
+      xp,
+      itemsFound: itemCount,
+    };
+    offlineHoldIsRoam = true;
+  }
+
+  function prependFeedEvents(events: Array<Record<string, unknown>> | null | undefined): void {
+    if (!Array.isArray(events) || events.length === 0) return;
+    const state = mock.getState();
+    const existingIds = new Set(state.activityLog.map((e) => e.id));
+    const additions: ActivityLogEntry[] = [];
+    for (let i = events.length - 1; i >= 0; i--) {
+      const mapped = mapChefFeedEvent(events[i], i);
+      if (mapped && !existingIds.has(mapped.id)) {
+        existingIds.add(mapped.id);
+        additions.push(mapped);
+      }
+    }
+    if (additions.length > 0) {
+      state.activityLog = [...additions, ...state.activityLog].slice(0, 100);
+    }
+  }
+
+  async function refreshActivityLogFromServer(force = false): Promise<void> {
+    if (!session.getAccessTokenSync()) return;
+    const now = Date.now();
+    if (!force && now - lastActivityLogRefreshMs < 15_000) return;
+    lastActivityLogRefreshMs = now;
+    try {
+      const page = await http.request<ChefActivityLogPage>('/activity-log/me?limit=40');
+      const records = Array.isArray(page?.records) ? page.records : [];
+      const mapped = records
+        .map((rec, idx) => mapChefActivityRecord(rec, idx))
+        .filter((e): e is ActivityLogEntry => e !== null);
+      if (mapped.length > 0) {
+        mock.getState().activityLog = mapped.slice(0, 100);
+        mock.notifyExternalHydration();
+      }
+    } catch {
+      // Non-fatal: keep existing feed entries
+    }
+  }
+
+  async function refreshProfileAndItems(): Promise<void> {
+    const [profile, items] = await Promise.all([
+      http.request<ChefProfileRow>('/profile/me').catch(() => null),
+      http.request<ChefItemRow[]>('/runtime/items').catch(() => null),
+    ]);
+    if (profile) applyProfileSnapshot(profile);
+    if (Array.isArray(items)) applyItemsList(items);
+    recomputeVitals(mock.getState());
+    mock.notifyExternalHydration();
+  }
+
+  function setVisualAreaEnemy(areaId: string): void {
+    const state = mock.getState();
+    const area = ROAM_AREAS.find((a) => a.id === areaId) ?? ROAM_AREAS[0];
+    if (!area) return;
+    state.run.enemyName = area.enemyPool[0] ?? `${area.name} Hostile`;
+    state.run.enemyMaxHp = Math.max(40, area.level * 55);
+    state.run.enemyHp = state.run.enemyMaxHp;
+  }
 
   function pickDisplayPrefs(settings: GameState['settings']): Partial<GameState['settings']> {
     return {
@@ -1371,6 +1888,30 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         const serverQty = toFiniteNum(profile.consumables[stk.id]);
         stk.qty = serverQty !== null ? Math.max(0, serverQty) : 0;
       }
+    }
+    if (profile.materials && typeof profile.materials === 'object') {
+      for (const stk of state.stacks) {
+        if (stk.category !== 'material') continue;
+        const serverQty = toFiniteNum(profile.materials[stk.id]);
+        if (serverQty !== null) stk.qty = Math.max(0, serverQty);
+      }
+    }
+    if (profile.essences && typeof profile.essences === 'object') {
+      for (const stk of state.stacks) {
+        if (stk.category !== 'essence') continue;
+        const serverQty = toFiniteNum(profile.essences[stk.id]);
+        if (serverQty !== null) stk.qty = Math.max(0, serverQty);
+      }
+    }
+    const watermark = toFiniteNum(profile.last_claimed_tick);
+    if (watermark !== null && watermark >= 0) {
+      lastClaimedTick = Math.max(lastClaimedTick, Math.floor(watermark));
+    }
+    if (profile.death_state !== undefined) {
+      applyDeathRecord(parseChefDeathState(profile.death_state));
+    }
+    if (profile.offline_hold !== undefined && profile.offline_hold !== null) {
+      applyOfflineHold(profile.offline_hold);
     }
   }
 
@@ -1533,12 +2074,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       initialBundleSettledForAccount = activeSession.account.id;
     }
 
-    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage.
-    const [items, activity, snapshot, autoSalvageRes] = await Promise.all([
+    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage, activity log.
+    const [items, activity, snapshot, autoSalvageRes, activityLogPage] = await Promise.all([
       http.request<ChefItemRow[]>('/runtime/items').catch(() => [] as ChefItemRow[]),
       http.request<ChefActivityRow | null>('/activity/me').catch(() => null),
       http.request<ChefSnapshotPayload | null>('/runtime/snapshot').catch(() => null),
       http.request<ChefAutoSalvageResponse>('/profile/auto-salvage').catch(() => null),
+      http.request<ChefActivityLogPage>('/activity-log/me?limit=40').catch(() => null),
     ]);
 
     const state = mock.getState();
@@ -1568,20 +2110,10 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       state.account.starterHunterPicked = true;
     }
 
-    // 4. Hydrate Wallet & Consumable Counts (canonical from /api/profile/me — NEVER from runtime/snapshot)
-    const fuel = Math.max(0, Number(profile.vehicle_fuel ?? 0) || 0);
-    state.wallet.credits = Math.max(0, Number(profile.credits ?? 0) || 0);
-    state.wallet.scrap = Math.max(0, Number(profile.scrap ?? profile.materials?.Scrap ?? 0) || 0);
-    state.wallet.cacheKeys = Math.max(0, Number(profile.cache_tokens ?? 0) || 0);
-    state.wallet.legendaryCores = Math.max(0, Number(profile.legendary_cores ?? 0) || 0);
-    state.wallet.vehicleFuel = fuel;
-    state.wallet.vehicleFuelMax = Math.max(100, fuel);
-    if (profile.consumables && typeof profile.consumables === 'object') {
-      for (const stk of state.stacks) {
-        if (stk.category !== 'consumable') continue;
-        const serverQty = profile.consumables[stk.id];
-        stk.qty = typeof serverQty === 'number' && Number.isFinite(serverQty) ? Math.max(0, serverQty) : 0;
-      }
+    // 4. Hydrate Wallet, Materials, Essences, Consumables, Watermark & Death State (canonical from /api/profile/me)
+    applyProfileSnapshot(profile);
+    if (profile.roaming_consumable_state && typeof profile.roaming_consumable_state === 'object') {
+      lastRoamingConsumableState = profile.roaming_consumable_state;
     }
 
     // 4b. Restore client-only junk tags & presets from display snapshot before mapping items
@@ -1617,10 +2149,26 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (mode) state.run.viewMode = mode;
       if (activity.active_action === 'roaming_loot' && typeof activity.target_id === 'string' && activity.target_id) {
         state.run.roamAreaId = activity.target_id;
+        roamingActivityConfirmed = true;
+        lastTickWallMs = Date.now();
+        pendingServerTicks = 0;
+        setVisualAreaEnemy(activity.target_id);
+      } else {
+        roamingActivityConfirmed = false;
       }
     } else {
       state.run.activeMode = null;
       state.run.running = false;
+      roamingActivityConfirmed = false;
+    }
+
+    // 6b. Hydrate Activity Log (from GET /api/activity-log/me)
+    if (activityLogPage && Array.isArray(activityLogPage.records)) {
+      const mappedLogs = activityLogPage.records
+        .map((rec, idx) => mapChefActivityRecord(rec, idx))
+        .filter((e): e is ActivityLogEntry => e !== null);
+      state.activityLog = mappedLogs.slice(0, 100);
+      lastActivityLogRefreshMs = Date.now();
     }
 
     // 7. Hydrate Display-Only Preferences (from /api/runtime/snapshot + /api/profile/auto-salvage)
@@ -1657,14 +2205,336 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         rule.enabled === false ? 'none' : fromChefRarity(rule.maxRarity ?? 'Common');
     }
 
-    // Recompute combat vitals from hydrated state
+    // Recompute combat vitals from hydrated state (respecting server-persisted survival & death state)
     const stats = mock.getComputedStats();
     state.run.maxHp = stats.maxHp;
-    state.run.hp = Math.min(state.run.hp || stats.maxHp, stats.maxHp);
     state.run.maxShield = stats.maxShield;
-    state.run.shield = Math.min(state.run.shield || stats.maxShield, stats.maxShield);
+    if (serverDeathRecord) {
+      state.run.hp = 0;
+      state.run.shield = 0;
+    } else {
+      const srvSurv = profile.roaming_survival_state as Record<string, unknown> | null | undefined;
+      const srvHp = toFiniteNum(srvSurv?.currentHp);
+      const srvShield = toFiniteNum(srvSurv?.shieldHp);
+      state.run.hp = srvHp !== null ? Math.max(0, Math.min(stats.maxHp, srvHp)) : Math.min(state.run.hp || stats.maxHp, stats.maxHp);
+      state.run.shield = srvShield !== null ? Math.max(0, Math.min(stats.maxShield, srvShield)) : Math.min(state.run.shield || stats.maxShield, stats.maxShield);
+      if (typeof srvSurv?.trickleArmed === 'boolean') {
+        state.run.killedSinceLastDeath = !srvSurv.trickleArmed;
+      }
+    }
+
+    // 8. Offline Hold-and-Claim settlement on boot (POST /api/settle-offline)
+    // Computes away time server-side; roaming rewards are HELD unpaid until claimOfflineRecap() calls POST /api/claim-offline.
+    try {
+      const settle = await http.request<ChefSettleOfflineResponse>('/settle-offline', {
+        method: 'POST',
+        body: {
+          playerId: acct.id,
+          settlementNonce: makeNonce('settle-offline'),
+        },
+      });
+      if (settle?.profile) {
+        applyProfileSnapshot(settle.profile);
+      }
+      const endTick = toFiniteNum(settle?.endTick);
+      if (endTick !== null && endTick > lastClaimedTick) {
+        lastClaimedTick = Math.floor(endTick);
+      }
+      if (settle?.settled && settle.held) {
+        const holdObj: ChefOfflineHold = settle.hold ?? {
+          credits: settle.rewards?.creditsAwarded ?? 0,
+          scrap: settle.rewards?.scrapAwarded ?? 0,
+          xp: settle.rewards?.xpAwarded ?? 0,
+          cache_keys: settle.rewards?.cacheKeysAwarded ?? 0,
+          kills: settle.rewards?.killsRecorded ?? 0,
+          ticks: settle.ticksSettled ?? settle.rewards?.ticks ?? 0,
+          elapsed_ms: settle.elapsedMs ?? 0,
+          area_id: settle.areaId ?? null,
+          cap_reached: settle.capReached ?? false,
+          cap_hours: settle.capHours ?? 0,
+          item_count: Array.isArray(settle.items) ? settle.items.length : 0,
+        };
+        applyOfflineHold(holdObj, {
+          capReached: settle.capReached,
+          elapsedMs: settle.elapsedMs,
+          itemCount: Array.isArray(settle.items) ? settle.items.length : undefined,
+        });
+        lastTickWallMs = Date.now();
+        pendingServerTicks = 0;
+      } else if (settle?.settled && settle.crafting && (settle.crafting.advancedMs ?? 0) > 0) {
+        state.claimables.offlineRecap = {
+          awayMinutes: Math.max(1, Math.round((settle.crafting.advancedMs ?? 0) / 60_000)),
+          activityKind: 'crafting',
+          credits: 0,
+          scrap: 0,
+          xp: Math.max(0, settle.crafting.xpAwarded ?? 0),
+          itemsFound: Math.max(0, settle.crafting.jobsCompleted ?? 0),
+        };
+        offlineHoldIsRoam = false;
+      } else if (settle?.settled && settle.extraction && (settle.extraction.advancedMs ?? 0) > 0) {
+        state.claimables.offlineRecap = {
+          awayMinutes: Math.max(1, Math.round((settle.extraction.advancedMs ?? 0) / 60_000)),
+          activityKind: 'extraction',
+          credits: 0,
+          scrap: 0,
+          xp: Math.max(0, settle.extraction.xpAwarded ?? 0),
+          itemsFound: Math.max(0, settle.extraction.passesCompleted ?? 0),
+        };
+        offlineHoldIsRoam = false;
+      }
+    } catch (err) {
+      console.warn('[liveAdapter] boot settle-offline failed:', err);
+    }
 
     mock.notifyExternalHydration();
+  }
+
+  function applyRoamingClaimResponse(res: ChefClaimResponse, sentTicks: number, sentTickCount: number): void {
+    const state = mock.getState();
+    lastClaimedTick = Math.max(lastClaimedTick, sentTickCount);
+    pendingServerTicks = Math.max(0, pendingServerTicks - sentTicks);
+    firstClaimDoneSinceStart = true;
+    consecutiveClaimFailures = 0;
+
+    if (res.profile) {
+      applyProfileSnapshot(res.profile);
+    }
+    if (res.roamingConsumableState && typeof res.roamingConsumableState === 'object') {
+      lastRoamingConsumableState = res.roamingConsumableState;
+    }
+
+    // Sync server-authoritative kill cycle & visual enemy bar
+    if (res.killCycle) {
+      lastKillCycle = res.killCycle;
+      const maxHp = Math.max(1, Math.round(res.killCycle.currentTargetHpMax || state.run.enemyMaxHp || 100));
+      state.run.enemyMaxHp = maxHp;
+      state.run.enemyHp = Math.max(0, Math.min(maxHp, Math.round(res.killCycle.currentTargetHp)));
+      if (res.killCycle.currentTargetId) {
+        const pretty = res.killCycle.currentTargetId
+          .split('_')
+          .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+          .join(' ');
+        state.run.enemyName = pretty;
+      }
+    }
+
+    // Sync server-authoritative survival HP/shield/death
+    if (res.survival) {
+      const stats = mock.getComputedStats();
+      state.run.maxHp = stats.maxHp;
+      state.run.maxShield = stats.maxShield;
+      const curHp = toFiniteNum(res.survival.currentHp);
+      const curShield = toFiniteNum(res.survival.shieldHp);
+      if (curHp !== null) state.run.hp = Math.max(0, Math.min(stats.maxHp, Math.round(curHp)));
+      if (curShield !== null) {
+        state.run.shield = Math.max(0, Math.min(stats.maxShield, Math.round(curShield)));
+        state.run.shieldBroken = stats.maxShield > 0 && state.run.shield <= 0;
+      }
+      if (typeof res.survival.shieldNovaArmed === 'boolean') {
+        state.run.novaArmed = res.survival.shieldNovaArmed;
+      }
+      if (typeof res.survival.trickleArmed === 'boolean') {
+        state.run.killedSinceLastDeath = !res.survival.trickleArmed;
+      }
+      if (res.survival.isDead) {
+        const parsedDeath = parseChefDeathState(res.death) ?? (
+          res.survival.killedBy && res.survival.diedAt != null
+            ? {
+                monsterId: res.survival.killedBy.monsterId,
+                monsterName: res.survival.killedBy.monsterName,
+                areaId: res.survival.killedBy.areaId,
+                diedAtMs: res.survival.diedAt,
+                freeReadyAtMs: res.survival.diedAt + RESURRECTION_FREE_TIMER_MS,
+              }
+            : null
+        );
+        if (parsedDeath) applyDeathRecord(parsedDeath);
+        mock.emitExternalFx({ kind: 'death' });
+      }
+    } else if (res.death) {
+      const parsedDeath = parseChefDeathState(res.death);
+      if (parsedDeath) applyDeathRecord(parsedDeath);
+    }
+
+    // Sync vehicle fuel & condition outcome
+    if (res.vehicle && res.vehicle.equipped && state.equippedVehicleId) {
+      const fuelRem = toFiniteNum(res.vehicle.fuelUnitsRemaining);
+      if (fuelRem !== null) {
+        const fuel = Math.max(0, fuelRem);
+        state.wallet.vehicleFuel = fuel;
+        state.wallet.vehicleFuelMax = Math.max(state.wallet.vehicleFuelMax, fuel, 100);
+        for (const v of state.vehicles) {
+          v.fuel = fuel;
+          v.maxFuel = state.wallet.vehicleFuelMax;
+        }
+      }
+      const condCur = toFiniteNum(res.vehicle.conditionCurrent);
+      const condMax = toFiniteNum(res.vehicle.conditionMax);
+      if (condCur !== null && condMax !== null && condMax > 0) {
+        const pct = Math.max(0, Math.min(100, Math.round((condCur / condMax) * 100)));
+        const veh = state.vehicles.find((v) => v.id === state.equippedVehicleId);
+        if (veh) veh.condition = pct;
+      }
+    }
+
+    // Sync server-authoritative active roaming buffs
+    if (Array.isArray(res.activeBuffs)) {
+      state.activeBuffs = res.activeBuffs
+        .filter((b) => typeof b.consumableId === 'string' && b.consumableId)
+        .map((b) => {
+          const stk = state.stacks.find((s) => s.id === b.consumableId);
+          return {
+            id: b.consumableId!,
+            name: stk?.name ?? b.consumableId!,
+            effect: stk?.effect ?? 'Active roaming consumable',
+            remainingSec: Math.max(
+              1,
+              Math.round((toFiniteNum(b.remainingMs) ?? (toFiniteNum(b.remainingTicks) ?? 1) * CHEF_SERVER_TICK_MS) / 1000),
+            ),
+          };
+        });
+    }
+
+    // Sync rewards toast & batch receipt
+    const rw = res.rewards;
+    const cr = Math.max(0, Math.round(toFiniteNum(rw?.creditsAwarded) ?? 0));
+    const sc = Math.max(0, Math.round(toFiniteNum(rw?.scrapAwarded) ?? 0));
+    const xp = Math.max(0, Math.round(toFiniteNum(rw?.xpAwarded) ?? 0));
+    const kills = Math.max(0, Math.round(toFiniteNum(rw?.killsRecorded) ?? 0));
+    if (kills > 0) {
+      state.run.kills += kills;
+      state.lifetime.totalKills += kills;
+      state.run.killedSinceLastDeath = true;
+      mock.emitExternalFx({ kind: 'kill' });
+    }
+    if (cr > 0 || sc > 0 || xp > 0) {
+      state.run.tickGainToast = { cr, scrap: sc, xp, ts: Date.now() };
+      state.lifetime.creditsEarned += cr;
+    }
+    state.run.lastBatchSync = {
+      ticks: sentTicks,
+      damage: 0,
+      kills,
+      cr,
+      scrap: sc,
+      xp,
+      syncedAt: Date.now(),
+      source: 'remote-http',
+    };
+    state.run.lastTickSyncedAt = Date.now();
+    state.run.serverSyncProgressSec = 0;
+
+    // Sync dropped items (refreshing /api/runtime/items so DB UUIDs & rows are authoritative)
+    if (Array.isArray(res.items) && res.items.length > 0) {
+      for (const rawItem of res.items) {
+        const rarity = typeof rawItem.rarity === 'string' ? fromChefRarity(rawItem.rarity) : 'common';
+        mock.emitExternalFx({ kind: 'loot', rarity });
+      }
+      void refreshItemsFromServer().catch(() => {});
+    }
+
+    // Feed real server events into activityLog
+    if (Array.isArray(res.feedEvents) && res.feedEvents.length > 0) {
+      prependFeedEvents(res.feedEvents);
+    }
+
+    mock.notifyExternalHydration();
+    void refreshActivityLogFromServer(false);
+  }
+
+  async function flushRoamingClaim(): Promise<void> {
+    if (claimInFlight) return;
+    const activeSession = session.getSessionSync();
+    const state = mock.getState();
+    if (!activeSession || !roamingActivityConfirmed || state.run.activeMode !== 'roam' || !state.run.running || serverDeathRecord) {
+      return;
+    }
+    const ticks = Math.min(CHEF_MAX_CLAIM_TICKS, Math.max(1, pendingServerTicks));
+    const tickCount = lastClaimedTick + ticks;
+    const payload = {
+      playerId: activeSession.account.id,
+      areaId: state.run.roamAreaId,
+      ticks,
+      tickCount,
+      playerLevel: state.account.level,
+      ...(lastKillCycle ? { killCycle: lastKillCycle } : {}),
+      ...(lastRoamingConsumableState ? { roamingConsumableState: lastRoamingConsumableState } : {}),
+    };
+
+    claimInFlight = true;
+    try {
+      const attemptSend = async (): Promise<ChefClaimResponse> =>
+        http.request<ChefClaimResponse>('/claim', {
+          method: 'POST',
+          body: payload,
+        });
+
+      let res: ChefClaimResponse;
+      try {
+        res = await attemptSend();
+      } catch (firstErr) {
+        // Handle 409/429 immediately without blind retry; retry once on transient network/5xx
+        if (firstErr instanceof ApiError && (firstErr.status === 409 || firstErr.status === 429 || firstErr.status === 400 || firstErr.status === 401 || firstErr.status === 403)) {
+          throw firstErr;
+        }
+        // Safe single retry with identical tickCount (server 409 watermark guard prevents double-pay)
+        res = await attemptSend();
+      }
+      applyRoamingClaimResponse(res, ticks, tickCount);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        // 409 watermark recovery (ARCHITECTURE.md §1 & WIREUP.md §4.2)
+        if (err.status === 409 && err.code === 'tick_count already claimed') {
+          const serverWatermark = toFiniteNum(err.body?.lastClaimedTick);
+          if (serverWatermark !== null) {
+            if (serverWatermark === tickCount) {
+              // Prior attempt landed and only its response was lost — adopt watermark & re-sync
+              lastClaimedTick = serverWatermark;
+              pendingServerTicks = Math.max(0, pendingServerTicks - ticks);
+              consecutiveClaimFailures = 0;
+              void refreshProfileAndItems();
+            } else if (serverWatermark > tickCount) {
+              // Offline settle or another session advanced watermark ahead of us — rebase
+              lastClaimedTick = serverWatermark;
+              pendingServerTicks = 0;
+              consecutiveClaimFailures += 1;
+              void refreshProfileAndItems();
+            } else {
+              lastClaimedTick = Math.max(lastClaimedTick, serverWatermark);
+              consecutiveClaimFailures += 1;
+            }
+          }
+          return;
+        }
+        if (err.status === 409 && (err.code === 'not_roaming' || err.code === 'area_mismatch')) {
+          roamingActivityConfirmed = false;
+          try {
+            const act = await http.request<ChefActivityRow | null>('/activity/me');
+            if (act?.active_action === 'roaming_loot' && act.target_id) {
+              state.run.roamAreaId = act.target_id;
+              roamingActivityConfirmed = true;
+              setVisualAreaEnemy(act.target_id);
+            } else {
+              state.run.running = false;
+              state.run.activeMode = mapChefActivityToMode(act?.active_action);
+            }
+            mock.notifyExternalHydration();
+          } catch {
+            state.run.running = false;
+            mock.notifyExternalHydration();
+          }
+          return;
+        }
+        if (err.status === 429 || err.code === 'claim_rate_limited') {
+          claimBackoffUntilMs = Date.now() + CHEF_SERVER_TICK_MS * 2;
+          return;
+        }
+      }
+      consecutiveClaimFailures += 1;
+      claimBackoffUntilMs = Date.now() + Math.min(15_000, CHEF_SERVER_TICK_MS * Math.max(1, consecutiveClaimFailures));
+    } finally {
+      claimInFlight = false;
+    }
   }
 
   // ---- Slice 1 Wired Methods ----
@@ -1837,6 +2707,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       initialBundleSettledForAccount = null;
       lastSnapshotObject = {};
       junkItemIds.clear();
+      resetSlice3State();
       mock.resetForFreshSession(true);
 
       try {
@@ -1864,6 +2735,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         initialBundleSettledForAccount = null;
         lastSnapshotObject = {};
         junkItemIds.clear();
+        resetSlice3State();
         mock.resetForFreshSession(false);
         return { ok: true, message: 'Account data permanently deleted.' };
       } catch (err) {
@@ -2354,6 +3226,323 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         message: `Cracked ${granted.length} CyberCache${granted.length > 1 ? 's' : ''}`,
         data: granted,
       };
+    },
+
+    // ---- Slice 3 Wired Methods: Roaming Loop, 3s Tick Claims, Death/Resurrect & Offline Hold-and-Claim ----
+
+    getServerTickIntervalSec(): number {
+      return CHEF_SERVER_TICK_SEC;
+    },
+
+    getResurrectFee(): number {
+      if (serverDeathRecord && Date.now() >= serverDeathRecord.freeReadyAtMs) {
+        return 0;
+      }
+      const areaId = serverDeathRecord?.areaId ?? mock.getState().run.roamAreaId;
+      return resurrectionCostForChefArea(areaId);
+    },
+
+    async startMode(mode: ActivityMode): Promise<ActionResult> {
+      // Bosses, endless, crafting, and extraction remain mock until Slices 5–6.
+      if (mode !== 'roam') {
+        roamingActivityConfirmed = false;
+        return mock.startMode(mode);
+      }
+      const state = mock.getState();
+      const area = ROAM_AREAS.find((a) => a.id === state.run.roamAreaId) ?? ROAM_AREAS[0];
+      if (!area) return { ok: false, message: 'Select a valid roaming area first.' };
+      try {
+        await http.request('/activity/set', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('act-set'),
+            activity_kind: 'roaming_loot',
+            target_type: 'area',
+            target_id: area.id,
+            target_label: area.name,
+          },
+        });
+        state.run.roamAreaId = area.id;
+        state.run.activeMode = 'roam';
+        state.run.viewMode = 'roam';
+        state.run.running = true;
+        state.run.bossFightActive = false;
+        state.run.tickProgress = 0;
+        state.run.serverSyncProgressSec = 0;
+        roamingActivityConfirmed = true;
+        pendingServerTicks = 0;
+        lastTickWallMs = Date.now();
+        firstClaimDoneSinceStart = false;
+        setVisualAreaEnemy(area.id);
+        mock.notifyExternalHydration();
+        return { ok: true, message: `Roaming ${area.name}` };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not start roaming right now. Try again.');
+      }
+    },
+
+    async stopActiveMode(): Promise<ActionResult> {
+      const state = mock.getState();
+      const prev = state.run.activeMode;
+      // Non-roam modes stay mock until Slices 5–6
+      if (prev && prev !== 'roam') {
+        return mock.stopActiveMode();
+      }
+      try {
+        await http.request('/activity/clear', {
+          method: 'POST',
+          body: { nonce: makeNonce('act-clear') },
+        });
+        roamingActivityConfirmed = false;
+        pendingServerTicks = 0;
+        state.run.running = false;
+        state.run.activeMode = null;
+        state.run.bossFightActive = false;
+        state.run.tickStreak = 0;
+        if (prev) state.run.lastInterruptedMode = prev;
+        mock.notifyExternalHydration();
+        return { ok: true, message: 'Occupation paused' };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not pause activity right now. Try again.');
+      }
+    },
+
+    async resumeLastAction(): Promise<ActionResult> {
+      const state = mock.getState();
+      const mode = state.run.lastInterruptedMode ?? 'roam';
+      state.run.lastInterruptedMode = null;
+      if (mode === 'roam') {
+        return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)('roam');
+      }
+      return mock.startMode(mode);
+    },
+
+    async selectRoamArea(areaId: string): Promise<ActionResult> {
+      const area = ROAM_AREAS.find((a) => a.id === areaId);
+      if (!area) return { ok: false, message: 'Unknown roaming area.' };
+      const state = mock.getState();
+      const wasRoaming = state.run.activeMode === 'roam' && state.run.running;
+      if (wasRoaming) {
+        try {
+          await http.request('/activity/set', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('act-set'),
+              activity_kind: 'roaming_loot',
+              target_type: 'area',
+              target_id: area.id,
+              target_label: area.name,
+            },
+          });
+          roamingActivityConfirmed = true;
+          lastKillCycle = null;
+          pendingServerTicks = 0;
+          lastTickWallMs = Date.now();
+          firstClaimDoneSinceStart = false;
+          state.run.serverSyncProgressSec = 0;
+        } catch (err) {
+          return actionErrorResult(err, 'Could not change roaming area. Try again.');
+        }
+      }
+      state.run.roamAreaId = area.id;
+      setVisualAreaEnemy(area.id);
+      mock.notifyExternalHydration();
+      return { ok: true, message: wasRoaming ? `Relocated to ${area.name}` : `Selected ${area.name}` };
+    },
+
+    advanceTime(dtSeconds: number): void {
+      if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) return;
+      const state = mock.getState();
+
+      // Clear transient tick gain toast after 1.6s
+      if (state.run.tickGainToast && Date.now() - state.run.tickGainToast.ts > 1600) {
+        state.run.tickGainToast = null;
+      }
+
+      // Server-owned death state: reflect countdown only; never clear death locally without POST /api/resurrect.
+      if (serverDeathRecord) {
+        const remainingSec = (serverDeathRecord.freeReadyAtMs - Date.now()) / 1000;
+        state.run.deathOverlaySec = Math.max(0.01, remainingSec);
+        if (remainingSec <= 0 && autoFreeResurrectAttemptedForDiedAt !== serverDeathRecord.diedAtMs) {
+          autoFreeResurrectAttemptedForDiedAt = serverDeathRecord.diedAtMs;
+          void (slice1Overrides.resurrectNow as () => Promise<ActionResult>)();
+        }
+        return;
+      }
+
+      // Roaming mode: 1s visual beat only + 3s real-wall-clock Chef claim scheduler.
+      if (state.run.activeMode === 'roam') {
+        if (!state.run.running || !roamingActivityConfirmed || !session.getAccessTokenSync()) {
+          return;
+        }
+        // 1-second cosmetic animation beat (never mutates XP, credits, scrap, drops, damage, or death)
+        state.run.tickProgress += dtSeconds;
+        if (state.run.tickProgress >= 1) {
+          state.run.tickProgress = state.run.tickProgress % 1;
+          const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
+          const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
+          mock.emitExternalFx({
+            kind: 'shot',
+            element: primary?.element ?? 'kinetic',
+            rarity: primary?.rarity ?? 'common',
+          });
+        }
+
+        // Authoritative 3-second server tick accumulator paced by real wall clock
+        const now = Date.now();
+        if (lastTickWallMs <= 0) lastTickWallMs = now;
+        const elapsedMs = Math.max(0, now - lastTickWallMs);
+        if (elapsedMs >= CHEF_SERVER_TICK_MS) {
+          const gained = Math.floor(elapsedMs / CHEF_SERVER_TICK_MS);
+          pendingServerTicks = Math.min(CHEF_MAX_CLAIM_TICKS, pendingServerTicks + gained);
+          lastTickWallMs += gained * CHEF_SERVER_TICK_MS;
+        }
+
+        const flushThreshold = firstClaimDoneSinceStart ? 2 : 1;
+        state.run.serverSyncProgressSec = Math.min(
+          flushThreshold * CHEF_SERVER_TICK_SEC,
+          pendingServerTicks * CHEF_SERVER_TICK_SEC + Math.min(CHEF_SERVER_TICK_MS, Math.max(0, now - lastTickWallMs)) / 1000,
+        );
+
+        if (!claimInFlight && pendingServerTicks >= flushThreshold && now >= claimBackoffUntilMs) {
+          void flushRoamingClaim();
+        }
+        return;
+      }
+
+      // Unwired modes (boss, endless, craft, extract, or idle) delegate to MockGameService until Slices 5–6.
+      mock.advanceTime(dtSeconds);
+    },
+
+    async resurrectNow(): Promise<ActionResult> {
+      const activeSession = session.getSessionSync();
+      if (!activeSession) return { ok: false, message: 'Sign in first to recover your hunter.' };
+      const method: 'free' | 'paid' =
+        serverDeathRecord && Date.now() >= serverDeathRecord.freeReadyAtMs ? 'free' : 'paid';
+      try {
+        const res = await http.request<ChefResurrectResponse>('/resurrect', {
+          method: 'POST',
+          body: {
+            playerId: activeSession.account.id,
+            method,
+            nonce: makeNonce('resurrect'),
+          },
+        });
+        if (!res?.resurrected) {
+          return { ok: false, message: 'Could not recover your hunter right now. Try again.' };
+        }
+        applyDeathRecord(null);
+        if (res.profile) applyProfileSnapshot(res.profile);
+        const state = mock.getState();
+        const stats = mock.getComputedStats();
+        state.run.maxHp = stats.maxHp;
+        state.run.hp = stats.maxHp;
+        state.run.maxShield = stats.maxShield;
+        state.run.shield = stats.maxShield;
+        state.run.shieldBroken = false;
+        state.run.novaArmed = true;
+        mock.notifyExternalHydration();
+        void refreshActivityLogFromServer(true);
+        const charged = Math.max(0, Number(res.creditsCharged ?? 0) || 0);
+        return {
+          ok: true,
+          message: charged > 0 ? `Recovered at Beacon (-${charged.toLocaleString()} Cr)` : 'Recovered at Beacon (Free)',
+        };
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409 && err.body?.reason === 'no_death_recorded') {
+          applyDeathRecord(null);
+          void refreshProfileAndItems();
+          mock.notifyExternalHydration();
+          return { ok: true, message: 'Hunter is already recovered.' };
+        }
+        return actionErrorResult(err, 'Could not recover your hunter right now. Try again.');
+      }
+    },
+
+    async claimOfflineRecap(): Promise<ActionResult> {
+      const state = mock.getState();
+      if (!state.claimables.offlineRecap) {
+        return { ok: false, message: 'No offline haul waiting to claim.' };
+      }
+      if (!offlineHoldIsRoam) {
+        state.claimables.offlineRecap = null;
+        mock.notifyExternalHydration();
+        return { ok: true, message: 'Return summary acknowledged.' };
+      }
+      try {
+        const res = await http.request<ChefClaimOfflineResponse>('/claim-offline', {
+          method: 'POST',
+          body: {},
+        });
+        if (res?.profile) {
+          applyProfileSnapshot(res.profile);
+        }
+        const endTick = toFiniteNum(res?.endTick);
+        if (endTick !== null && endTick > lastClaimedTick) {
+          lastClaimedTick = Math.floor(endTick);
+        }
+        if (!res?.claimed) {
+          state.claimables.offlineRecap = null;
+          offlineHoldIsRoam = false;
+          mock.notifyExternalHydration();
+          return { ok: false, message: 'Offline haul was already claimed.' };
+        }
+        if (Array.isArray(res.feedEvents) && res.feedEvents.length > 0) {
+          prependFeedEvents(res.feedEvents);
+        }
+        if (Array.isArray(res.items) && res.items.length > 0) {
+          await refreshItemsFromServer().catch(() => {});
+        }
+        state.claimables.offlineRecap = null;
+        offlineHoldIsRoam = false;
+        mock.notifyExternalHydration();
+        void refreshActivityLogFromServer(true);
+        const cr = Math.max(0, Math.round(toFiniteNum(res.rewards?.creditsAwarded) ?? 0));
+        const sc = Math.max(0, Math.round(toFiniteNum(res.rewards?.scrapAwarded) ?? 0));
+        const xp = Math.max(0, Math.round(toFiniteNum(res.rewards?.xpAwarded) ?? 0));
+        return {
+          ok: true,
+          message: `Collected offline haul (+${cr.toLocaleString()} Cr, +${sc.toLocaleString()} Scrap, +${xp.toLocaleString()} XP)`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not collect your offline haul right now. Try again.');
+      }
+    },
+
+    async useBeltSlot(role: 'pre' | 'mid' | 'emergency'): Promise<ActionResult> {
+      const stackId = mock.getState().belt[role];
+      if (!stackId) return { ok: false, message: 'No consumable assigned to that belt slot.' };
+      return (slice1Overrides.useStackItem as (id: string) => Promise<ActionResult>)(stackId);
+    },
+
+    async useStackItem(stackId: string): Promise<ActionResult> {
+      const state = mock.getState();
+      const stk = state.stacks.find((s) => s.id === stackId);
+      if (!stk) return { ok: false, message: 'Consumable not found.' };
+      if (stk.category !== 'consumable') {
+        return { ok: false, message: `${stk.name} is used in Garage or Workshop.` };
+      }
+      if (stk.qty <= 0) {
+        return { ok: false, message: `Out of ${stk.name}.` };
+      }
+      const activityType = state.run.activeMode === 'roam' ? 'roaming' : state.run.activeMode ?? 'roaming';
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/consume-consumable', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('consume'),
+            item_key: stackId,
+            quantity: 1,
+            activity_type: activityType,
+            reason: 'manual_belt_use',
+          },
+        });
+        syncOpResult(res);
+        void refreshActivityLogFromServer(false);
+        return { ok: true, message: `Used ${stk.name}` };
+      } catch (err) {
+        return actionErrorResult(err, `Could not use ${stk.name}. Try again.`);
+      }
     },
   };
 

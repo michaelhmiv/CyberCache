@@ -1691,6 +1691,10 @@ export class MockGameService implements IGameService {
     this.listeners.forEach((fn) => fn());
   }
 
+  public emitExternalFx(ev: StageFxEvent): void {
+    this.emitFx(ev);
+  }
+
   private emitFx(ev: StageFxEvent): void {
     this.fxListeners.forEach((fn) => fn(ev));
   }
