@@ -235,12 +235,38 @@ function numField(req: Request, res: Response, field: string, label: string): nu
 }
 
 export interface WriteRoutesConfig extends AuthConfig {
-  /** Enforce AdMob ad_unit_id format and per-account cooldown on ad-funded ops (enabled in production). */
+  /** Enforce the rewarded-ad attestation format (AdMob unit id or CrazyGames sentinel) and per-account cooldown on ad-funded ops (enabled in production). */
   enforceAdPacing?: boolean;
   now?: () => Date;
 }
 
 const ADMOB_UNIT_RE = /^ca-app-pub-\d{16}\/\d{10}$/;
+/**
+ * CrazyGames rewarded-attestation sentinels (PLAN section 4.5): the
+ * CrazyGames adapter has no AdMob unit id, so on adFinished it returns
+ * exactly `crazygames-rewarded:<placement>` for the two shipped
+ * placements. Acceptance is exact set membership on the raw value —
+ * not a prefix match — so an unknown placement, trailing garbage, or
+ * a whitespace-padded copy still fails. (The AdMob check keeps its
+ * historic trim-then-match behaviour unchanged; the sentinel is a
+ * machine-generated constant, so it gets no trim tolerance.)
+ *
+ * This proves shape only, the same trust class as the AdMob format
+ * check: no server-side ad verification exists for either provider.
+ * The controls that remain are the shared 25-second per-account
+ * cooldown below, the nonce ledger in the stores, and — for bench
+ * time — the 24 h bank cap. The cache audit column is free text
+ * (migration 0082), so a sentinel grant needs no migration.
+ *
+ * The gate is shared by both ad ops (make-item with payment 'ad' and
+ * bank-bench-time) and takes no op/placement argument, so it cannot
+ * bind a sentinel to its matching op: either sentinel passes either
+ * op, and the placement suffix is audit variety, not enforcement.
+ */
+const CRAZYGAMES_REWARDED_SENTINELS: ReadonlySet<string> = new Set([
+  'crazygames-rewarded:ad_cache_crack',
+  'crazygames-rewarded:bench_time_bank_1h',
+]);
 const AD_REWARD_COOLDOWN_MS = 25_000;
 
 export function mountWriteRoutes(app: Express, store: WriteStore, config: WriteRoutesConfig): void {
@@ -249,7 +275,7 @@ export function mountWriteRoutes(app: Express, store: WriteStore, config: WriteR
   const checkAdGate = (playerId: string, adUnitId: string | null, res: Response): boolean => {
     if (!config.enforceAdPacing) return true;
     const clean = (adUnitId ?? '').trim();
-    if (!ADMOB_UNIT_RE.test(clean)) {
+    if (!ADMOB_UNIT_RE.test(clean) && !CRAZYGAMES_REWARDED_SENTINELS.has(adUnitId ?? '')) {
       validation(res, 'A valid rewarded ad unit id is required');
       return false;
     }
