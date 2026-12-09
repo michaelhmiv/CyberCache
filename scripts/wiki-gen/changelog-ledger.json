@@ -40,6 +40,10 @@
         {
           "number": 682,
           "title": "wl(slice-7): wire player market, vendor, service boards & manufacturer standing"
+        },
+        {
+          "number": 683,
+          "title": "wl(slice-8): wire streak, contracts, collections, standings, profile, cosmetics, push & retire mock"
         }
       ]
     },

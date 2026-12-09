@@ -3852,3 +3852,52 @@ buffer; the adoption ships with `light: 0` on every surface —
 the buffer stays OFF until the owner makes a per-surface ruling
 on which surfaces, if any, may use it. No ruling is recorded
 here because none has been made.
+
+### 2026-12-08/09 — Wasteland Loot is the product; the client is wired to Chef end-to-end (owner-ruled)
+
+The owner ruled (2026-12-08): the Wasteland Loot client he built is the
+product — "This is it. This is our product." The `wl/` client is now the
+app's shipped client (Capacitor web bundle = the WL bundle; the previous
+React client source remains in-tree, retired from the build path — its
+removal is a separate future decision). Everything the player sees and
+touches stayed; sandbox-invented data aligned to Chef, which is canonical
+on every conflict (Slice 0 decisions OD-1..OD-11, all owner-approved
+2026-12-08):
+
+1. Hunters are Vesper Cole / Silas Boone / Josie Lode / Doc Sutter.
+2. Skill trees are Chef's 88 nodes at costs 1/3/5, budget = level − 1;
+   the prototype's Paragon system is cut.
+3. Chef's 3-second server tick is authoritative; the prototype's
+   1-second beat is visual only.
+4. Chef's XP curve is canonical (12,480,235 XP to Lv.100); the
+   prototype's ~1.5B curve was filler.
+5. Chef's 25 legendary effects, areas/bosses/extraction tables, and live
+   rates stand (caches Rare 60 / Epic 32 / Legendary 8; boss dedicated
+   drop 10%).
+6. Cache Rank is Chef's 7 tracks; the prototype's Meta-Perks are cut.
+7. Data Slots stay removed (migration 0074); boss readiness/win-chance
+   readouts stay removed (Boss Intel Law); fake social handles are cut;
+   sign-in is real Google/Apple OAuth under the Guest Visibility Law.
+8. Chef's server catalog, prices, durations, and formulas are
+   authoritative (tribute is charged, not paid; one vehicle fuel tank;
+   real crafting durations). The adapter translates enum casing at the
+   boundary only.
+9. The 12 milestone skins are device-local unlocks; no backend work.
+10. Boss ladder pacing: the first clear stays weeks-scale (~7 weeks of
+    regular play). Rematch/ascension depth is future expansion content
+    at the owner's call — not built or stubbed by the wire-up.
+
+Guided Milestones: the prototype's 9 milestones minted currency and Chef
+has no milestone backend; currency is never client-minted. They ship as a
+progress checklist only (progress reflects real server state; no claim
+action). Building a milestone backend is an owner decision, not assumed.
+
+Production lesson (2026-12-09): the wire-up's live testing found that
+migrations 0106 (roaming authority) and 0107 (weekly world boss) had
+never been applied to the production database — the 2026-12-02 merge
+train deployed code only, and roaming claims had been failing on the
+live server since. Both migrations (and 0108, the account-deletion
+function) are now applied and verified live. There is no boot-time
+migration runner; a merge that carries a migration is not done until the
+migration is verified present in production (probe:
+`scripts/probe-migrations.mjs`).
