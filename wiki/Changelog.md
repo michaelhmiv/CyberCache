@@ -4,6 +4,7 @@ Per-release notes for CyberCache, newest first. Entries are written by hand in t
 
 ## 2026-12-08 — Wasteland Loot lands in the repository
 
+- **Auth, session lifecycle & boot hydration wired to Chef (Slice 1)** — the Wasteland Loot client now boots against the live Chef backend by default: guest sessions, rotating 30-day refresh tokens with single-flight 401 rotation, starter bundle claims (5,000 Credits, 500 Scrap, 3 Cache Keys, Scrap Bike), real profile/items/activity/snapshot hydration, account linking (Google/Apple/dev-register), username updates, sign-out, in-app account deletion, and server-backed auto-salvage and offline-cap settings are all live. Gameplay loops beyond auth/hydration stay on the hybrid mock until Slices 2–8 wire them.
 - **The Wasteland Loot client joins the build** — the self-contained Wasteland Loot client (`wl/`) is now landed in the repository and wired into the app's build pipeline (`npm run build` emits the Wasteland Loot bundle and its local assets into `dist/` with zero external network requests). Server logic, migrations, and game balance are untouched; the client currently runs against its local mock service while Slices 1–8 wire it to Chef.
 
 ## 2026-12-05 — The wiki tells the truth
@@ -495,7 +496,16 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 382 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 385 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+
+**2026-12-08** — 2 merges
+
+- #672 — feat(wl): land Wasteland Loot client (Program Step 0)
+- #673 — Fix world-boss route tests: token clock time bomb
+
+**2026-12-05** — 1 merge
+
+- #671 — docs(wiki): truth pass — correct all 24 audit findings against shipped code
 
 **2026-12-04** — 1 merge
 

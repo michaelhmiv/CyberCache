@@ -3,6 +3,28 @@
   "startDate": "2026-11-01",
   "days": [
     {
+      "date": "2026-12-08",
+      "merges": [
+        {
+          "number": 672,
+          "title": "feat(wl): land Wasteland Loot client (Program Step 0)"
+        },
+        {
+          "number": 673,
+          "title": "Fix world-boss route tests: token clock time bomb"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "merges": [
+        {
+          "number": 671,
+          "title": "docs(wiki): truth pass — correct all 24 audit findings against shipped code"
+        }
+      ]
+    },
+    {
       "date": "2026-12-04",
       "merges": [
         {

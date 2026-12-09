@@ -1455,6 +1455,11 @@ function renderAccountAndRecord(state: GameState, stats: ComputedStats): string 
           <button class="btn btn-xs" data-open-modal="usernameEdit">Edit Username</button>
         </div>
         ${
+          state.account.id
+            ? `<div style="font-family:var(--font-mono);font-size:9.5px;color:var(--text-muted)">ID: ${escHtml(state.account.id)} · @${escHtml(state.account.handle)}</div>`
+            : ''
+        }
+        ${
           state.account.isGuest
             ? `
           <div class="panel-hi stack" style="border-color:var(--cyan);gap:4px">

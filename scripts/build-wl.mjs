@@ -28,6 +28,11 @@ async function main() {
     platform: 'browser',
     target: ['es2022'],
     minify: true,
+    define: {
+      __WL_CHEF_URL__: JSON.stringify(process.env.VITE_CHEF_URL ?? ''),
+      __WL_BACKEND_MODE__: JSON.stringify(process.env.VITE_BACKEND_MODE ?? 'live'),
+      __WL_GOOGLE_WEB_CLIENT_ID__: JSON.stringify(process.env.VITE_GOOGLE_WEB_CLIENT_ID ?? ''),
+    },
     outfile: bundlePath,
   });
 

@@ -1657,6 +1657,25 @@ export class MockGameService implements IGameService {
     return this.state;
   }
 
+  /**
+   * Notify all UI subscribers after an external adapter (LiveGameService)
+   * hydrates canonical server state into this backing store.
+   */
+  public notifyExternalHydration(): void {
+    this.emit();
+  }
+
+  /**
+   * Reset the backing store to a clean initial state (used by LiveGameService
+   * on sign-out or account deletion before re-hydrating from Chef).
+   */
+  public resetForFreshSession(started = false): void {
+    const fresh = createInitialState();
+    fresh.account.started = started;
+    this.state = fresh;
+    this.emit();
+  }
+
   public subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -2805,12 +2824,16 @@ export class MockGameService implements IGameService {
     return { ok: true };
   }
 
-  public linkAccount(handle: string, provider: 'google' | 'apple'): ActionResult {
+  public linkAccount(
+    handle: string,
+    provider: 'google' | 'apple' | 'register',
+    _credentials?: { idToken?: string; email?: string; password?: string },
+  ): ActionResult {
     const clean = handle.trim().replace(/[^a-zA-Z0-9_]/g, '').slice(0, 16);
     if (clean.length < 3) return { ok: false, message: 'Username must be 3+ characters.' };
     this.state.account.handle = clean;
     this.state.account.isGuest = false;
-    this.state.account.authProvider = provider;
+    this.state.account.authProvider = provider === 'register' ? 'email' : provider;
     this.addLog('System', `Account linked via ${provider.toUpperCase()} as ${clean}. Full economy & Extraction unlocked.`);
     this.emit();
     return { ok: true, message: `Signed in via ${provider.toUpperCase()}` };

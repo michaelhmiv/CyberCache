@@ -4,7 +4,7 @@
 import type { GameState } from '../types';
 import type { IGameService } from './service';
 import { MockGameService } from './mockService';
-import { createLiveGameService, type LiveGameServiceConfig } from './liveAdapter';
+import { createLiveGameService, readBuildBackendMode, type LiveGameServiceConfig } from './liveAdapter';
 
 export interface GameServiceFactoryOptions {
   mode?: 'mock' | 'live';
@@ -13,7 +13,8 @@ export interface GameServiceFactoryOptions {
 }
 
 export function createGameService(opts: GameServiceFactoryOptions = {}): IGameService {
-  if (opts.mode === 'live') {
+  const mode = opts.mode ?? readBuildBackendMode();
+  if (mode === 'live') {
     return createLiveGameService(opts.liveConfig);
   }
   return new MockGameService(opts.savedState ?? null);

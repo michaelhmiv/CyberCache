@@ -231,13 +231,21 @@ class CyberCacheApp {
   }
 
   public async boot(): Promise<void> {
-    this.api = createGameService({ mode: 'mock', savedState: null });
+    this.api = createGameService();
     const topEl = document.getElementById('top-bar');
     if (topEl) topEl.innerHTML = renderTopBar(this.api.getState(), this.api.getComputedStats(), this.activeTab, true);
 
-    const saved = await loadSavedJson<ReturnType<IGameService['getState']>>();
-    this.isHydrating = false;
-    this.api = createGameService({ mode: 'mock', savedState: saved });
+    if (typeof this.api.restoreSession === 'function') {
+      // Live Chef mode: restore stored Chef session & hydrate authoritative server state.
+      // Never hydrate economy/wallet/items from localStorage saves.
+      await this.api.restoreSession();
+      this.isHydrating = false;
+    } else {
+      const saved = await loadSavedJson<ReturnType<IGameService['getState']>>();
+      this.isHydrating = false;
+      this.api = createGameService({ mode: 'mock', savedState: saved });
+      registerAutoSave(() => this.api.getState());
+    }
 
     this.api.subscribe(() => {
       if (this.isTouchDragging) {
@@ -280,7 +288,6 @@ class CyberCacheApp {
       }
     });
 
-    registerAutoSave(() => this.api.getState());
     this.bindEvents();
     this.registerWindowHandle();
     this.renderAll();
@@ -903,13 +910,13 @@ class CyberCacheApp {
       if (res.message) {
         showToast(res.message, res.ok ? 'green' : 'red');
       }
-      if (res.ok) {
+      if (res.ok && typeof this.api.restoreSession !== 'function') {
         void saveJson(this.api.getState());
       }
     };
     if (resOrPromise instanceof Promise) {
-      void resOrPromise.then(apply).catch((err) => {
-        showToast(err instanceof Error ? err.message : 'Action failed.', 'red');
+      void resOrPromise.then(apply).catch(() => {
+        showToast('Action failed. Please try again.', 'red');
       });
       return;
     }
@@ -1097,14 +1104,16 @@ class CyberCacheApp {
       }
       if (d.startGame) {
         audio.playActionSkill();
-        this.api.startSession(this.selectedStarterHunter, false);
+        const res = await this.api.startSession(this.selectedStarterHunter, false);
+        this.handleResult(res);
         this.renderTitleOverlay();
         this.renderAll();
         return;
       }
       if (d.startDeferred) {
         audio.playActionSkill();
-        this.api.startSession('vesper', true);
+        const res = await this.api.startSession('vesper', true);
+        this.handleResult(res);
         this.renderTitleOverlay();
         this.renderAll();
         return;
@@ -2254,8 +2263,7 @@ class CyberCacheApp {
       }
       if (d.linkProvider) {
         const prov = d.linkProvider as 'google' | 'apple';
-        const suffix = Math.floor(100 + Math.random() * 899);
-        const res = await this.api.linkAccount(`${prov === 'google' ? 'G' : 'A'}Hunter_${suffix}`, prov);
+        const res = await this.api.linkAccount('', prov);
         this.handleResult(res);
         if (res.ok && this.activeModal?.type === 'authPrompt') this.popModal();
         return;
@@ -2268,11 +2276,24 @@ class CyberCacheApp {
         return;
       }
       if (d.signoutGuest) {
-        confirmGate.tap('signout_guest', () => this.handleResult(this.api.signOutToGuest()), () => this.renderAll());
+        confirmGate.tap(
+          'signout_guest',
+          () => {
+            void Promise.resolve(this.api.signOutToGuest()).then((res) => {
+              this.handleResult(res);
+              this.renderTitleOverlay();
+              this.renderAll();
+            });
+          },
+          () => this.renderAll(),
+        );
         return;
       }
       if (d.signoutLinked) {
-        this.handleResult(this.api.signOutToGuest());
+        const res = await this.api.signOutToGuest();
+        this.handleResult(res);
+        this.renderTitleOverlay();
+        this.renderAll();
         return;
       }
 
@@ -2478,8 +2499,14 @@ class CyberCacheApp {
         confirmGate.tap(
           'delete_account_confirm',
           () => {
-            this.handleResult(this.api.deleteAccountData());
-            this.clearModals();
+            void Promise.resolve(this.api.deleteAccountData()).then((res) => {
+              this.handleResult(res);
+              if (res.ok) {
+                this.clearModals();
+                this.renderTitleOverlay();
+                this.renderAll();
+              }
+            });
           },
           () => this.renderModalSheet(false),
         );
@@ -2822,7 +2849,11 @@ class CyberCacheApp {
         this.marketUi.sellPrice = it?.valueCr ?? stk?.valueCr ?? 500;
         this.renderAll();
       } else if (d.setAutosalvage) {
-        this.api.updateSettings({ autoSalvageBelow: el.value as Rarity | 'none' });
+        this.handleResult(this.api.updateSettings({ autoSalvageBelow: el.value as Rarity | 'none' }));
+      } else if (d.setOfflineCap) {
+        const raw = el.value;
+        const cap = raw === 'auto' ? null : Math.max(1, Math.min(24, Math.round(Number(raw) || 0)));
+        this.handleResult(this.api.updateSettings({ offlineCapHours: cap }));
       } else if (d.slotSort && this.activeModal?.type === 'slotPicker') {
         this.activeModal.sortBy = el.value as 'power' | 'rarity' | 'level' | 'newest';
         this.renderModalSheet(false);
