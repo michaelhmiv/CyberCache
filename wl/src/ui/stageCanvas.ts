@@ -1,4 +1,4 @@
-import type { CraftJob, ElementType, GameState, GearItem, HunterId, Rarity, WeaponType } from '../types';
+import type { ActivityMode, CraftJob, ElementType, GameState, GearItem, HunterId, Rarity, WeaponType } from '../types';
 import type { StageFxEvent } from '../data/stateHelpers';
 import { BOSSES } from '../data/catalog';
 import { ENEMY_VARIANTS, SECTOR_MUTATORS, SHIFTING_SUBZONES } from '../data/procedural';
@@ -174,9 +174,70 @@ const ELEMENT_HEX: Record<ElementType, { core: string; glow: string }> = {
   void: { core: '#f3d9ff', glow: '#b975ff' },
 };
 
+/**
+ * Stage background paths by view mode (CrazyGames slice 8, PLAN sections 3/5/8).
+ *
+ * Only the roam background (also used by endless) preloads at construction:
+ * it is what the player sees first. The boss, craft and extract backgrounds
+ * (9,339,402 bytes combined) lazy-load on first entry to their mode via
+ * ensureBackgroundForMode; until the image arrives the renderer draws its
+ * existing solid fallback (#120c06 in render) and then swaps the image in,
+ * with the same layout and draw order as before.
+ */
+export const STAGE_ROAM_BACKGROUND_PATH = 'assets/backgrounds/stage_roam.png';
+export const STAGE_BOSS_BACKGROUND_PATH = 'assets/backgrounds/stage_boss.png';
+export const STAGE_CRAFT_BACKGROUND_PATH = 'assets/backgrounds/stage_craft.png';
+export const STAGE_EXTRACT_BACKGROUND_PATH = 'assets/backgrounds/stage_extract.png';
+
+export const STAGE_BACKGROUND_PATH_BY_MODE = {
+  roam: STAGE_ROAM_BACKGROUND_PATH,
+  endless: STAGE_ROAM_BACKGROUND_PATH,
+  boss: STAGE_BOSS_BACKGROUND_PATH,
+  craft: STAGE_CRAFT_BACKGROUND_PATH,
+  extract: STAGE_EXTRACT_BACKGROUND_PATH,
+} as const;
+
+export function stageBackgroundPathForMode(mode: ActivityMode): string {
+  return STAGE_BACKGROUND_PATH_BY_MODE[mode] ?? STAGE_ROAM_BACKGROUND_PATH;
+}
+
+/** Backgrounds deferred until first entry to their mode (slice 8). */
+export const LAZY_STAGE_BACKGROUND_PATHS: readonly string[] = [
+  STAGE_BOSS_BACKGROUND_PATH,
+  STAGE_CRAFT_BACKGROUND_PATH,
+  STAGE_EXTRACT_BACKGROUND_PATH,
+];
+
+/**
+ * Images fetched at construction: the roam background (the first screen
+ * shown) plus the six hunter/enemy sprites the stage draws immediately.
+ * The lazy backgrounds above are deliberately absent.
+ */
+export const INITIAL_STAGE_PRELOAD_PATHS: readonly string[] = [
+  STAGE_ROAM_BACKGROUND_PATH,
+  'assets/sprites/hunter_gunslinger.png',
+  'assets/sprites/hunter_demo.png',
+  'assets/sprites/hunter_scavenger.png',
+  'assets/sprites/hunter_fixer.png',
+  'assets/sprites/enemy_drone.png',
+  'assets/sprites/enemy_boss.png',
+];
+
+/**
+ * True only when an image has actually loaded and can be drawn.
+ * Missing, still-in-flight, or failed (complete with no pixels) images
+ * all read as not-ready, so render keeps its solid fallback.
+ */
+export function isStageBackgroundReady(
+  img: HTMLImageElement | undefined,
+): img is HTMLImageElement {
+  return Boolean(img && img.complete && img.naturalWidth > 0);
+}
+
 export class LiveStageRenderer {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
+  private activeBackgroundPath: string | null = null;
   private imgs = new Map<string, HTMLImageElement>();
   private hunterRig = new ArticulatedHunterRig();
   private lastBarrelTip = { x: 138, y: 96 };
@@ -227,19 +288,10 @@ export class LiveStageRenderer {
   private offsetY = 0;
 
   constructor() {
-    const preload = [
-      'assets/backgrounds/stage_roam.png',
-      'assets/backgrounds/stage_boss.png',
-      'assets/backgrounds/stage_craft.png',
-      'assets/backgrounds/stage_extract.png',
-      'assets/sprites/hunter_gunslinger.png',
-      'assets/sprites/hunter_demo.png',
-      'assets/sprites/hunter_scavenger.png',
-      'assets/sprites/hunter_fixer.png',
-      'assets/sprites/enemy_drone.png',
-      'assets/sprites/enemy_boss.png',
-    ];
-    preload.forEach((src) => {
+    // Slice 8: only the roam background (shown first) and the sprites
+    // preload here. Boss/craft/extract backgrounds lazy-load on first
+    // entry to their mode via ensureBackgroundForMode (called in render).
+    INITIAL_STAGE_PRELOAD_PATHS.forEach((src) => {
       const img = new Image();
       img.src = src;
       this.imgs.set(src, img);
@@ -263,6 +315,34 @@ export class LiveStageRenderer {
         alpha: 0.16 + Math.random() * 0.24,
       });
     }
+  }
+
+  /**
+   * Start loading the background for mode if it is not already loaded or
+   * in flight, and return its image (CrazyGames slice 8). Called from
+   * render() every frame with the current view mode; until the image
+   * arrives render() keeps drawing the existing solid fallback, then
+   * swaps the image in with no other change.
+   *
+   * A failed image (complete but naturalWidth is 0) stays on the fallback
+   * for the rest of that mode entry and retries only on the next entry,
+   * so a persistent failure cannot spawn a new request every frame.
+   */
+  public ensureBackgroundForMode(mode: ActivityMode): HTMLImageElement {
+    const bgPath = stageBackgroundPathForMode(mode);
+    const isEntry = bgPath !== this.activeBackgroundPath;
+    this.activeBackgroundPath = bgPath;
+    const existing = this.imgs.get(bgPath);
+    if (existing && (!existing.complete || existing.naturalWidth > 0)) {
+      return existing;
+    }
+    if (existing && !isEntry) {
+      return existing;
+    }
+    const img = new Image();
+    img.src = bgPath;
+    this.imgs.set(bgPath, img);
+    return img;
   }
 
   private spawnGhostRunner(startX?: number): void {
@@ -1839,20 +1919,14 @@ export class LiveStageRenderer {
     }
 
     // 1. Background plate (1:1 aspect ratio, seamless full-bleed across wide desktop & mobile)
-    const bgPath =
-      mode === 'boss'
-        ? 'assets/backgrounds/stage_boss.png'
-        : mode === 'craft'
-          ? 'assets/backgrounds/stage_craft.png'
-          : mode === 'extract'
-            ? 'assets/backgrounds/stage_extract.png'
-            : 'assets/backgrounds/stage_roam.png';
-
-    const bg = this.imgs.get(bgPath);
+    // Slice 8: boss/craft/extract backgrounds lazy-load on first entry to
+    // their mode here. Until the image is ready the solid fallback below
+    // (#120c06) is drawn exactly as before, then the image swaps in.
+    const bg = this.ensureBackgroundForMode(mode);
     ctx.fillStyle = '#120c06';
     ctx.fillRect(-8, -8, viewW + 16, viewH + 16);
 
-    if (bg && bg.complete && bg.naturalWidth > 0) {
+    if (isStageBackgroundReady(bg)) {
       if (mode === 'roam' || mode === 'endless') {
         const tileW = Math.max(1, viewH * (bg.naturalWidth / bg.naturalHeight));
         if (isRunningThis) {
