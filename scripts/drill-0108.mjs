@@ -33,6 +33,24 @@ const check = (name, ok) => {
   if (!ok) failures++;
 };
 
+// Apply-only mode: apply ONLY 0108 to the admin URL's own database and
+// verify the function exists. Used to land the fix on a live database
+// after the full drill passes on a throwaway one.
+if (process.env.DRILL_MODE === 'apply0108') {
+  try {
+    const sql = fs.readFileSync(path.join(migDir, '0108_delete_account_function.sql'), 'utf8');
+    await admin.query(sql);
+    const { rows } = await admin.query(
+      `select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname='public' and p.proname='cc_delete_account'`,
+    );
+    check('0108 applied; cc_delete_account exists', rows.length > 0);
+  } finally {
+    await admin.end().catch(() => {});
+  }
+  console.log(`RESULT ${failures === 0 ? 'ALL-PASS' : `FAILURES=${failures}`}`);
+  process.exit(failures === 0 ? 0 : 1);
+}
+
 try {
   await admin.query(`drop database if exists ${DRILL_DB}`);
   await admin.query(`create database ${DRILL_DB}`);
