@@ -170,6 +170,8 @@ export interface GearItem {
     scrapPct?: number;
   };
   locked: boolean;
+  /** True when server item_instances.runtime_state === 'in_service' (committed to Dispatch / Service). */
+  inService?: boolean;
   junk?: boolean;
   kills?: number;
   createdAt: number;
@@ -708,6 +710,10 @@ export interface GameState {
   run: RunSession;
   craft: {
     benchTimeBankSec: number;
+    benchBankCapSec?: number;
+    benchRunningLimit?: number;
+    benchQueueLimit?: number;
+    recipeScrapCosts?: Record<string, number>;
     fixerOverclockPct: number;
     jobs: CraftJob[];
     recentCompletions: string[];
@@ -716,7 +722,7 @@ export interface GameState {
     showLegacyRecipes: boolean;
   };
   dispatch: DispatchMission[];
-  dispatchRedealToday: { day: string; count: number };
+  dispatchRedealToday: { day: string; count: number; rerollsRemaining?: number; rerollPrice?: number | null; slots?: number };
   research: ResearchState;
   areaMastery: Record<string, { xp: number; rank: number }>;
   market: {

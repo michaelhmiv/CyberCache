@@ -1,4 +1,4 @@
-// Chef Live Adapter — Slices 1–5: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline + Hunters/Skills/Action Skills/Cache Rank/Research + Bosses/Endless/World Boss
+// Chef Live Adapter — Slices 1–6: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline + Hunters/Skills/Action Skills/Cache Rank/Research + Bosses/Endless/World Boss + Crafting Workshop/Extraction/Dispatch
 //
 // Slice 1 (Wired):
 //   - restoreSession, startSession, linkAccount, setUsername, signOutToGuest,
@@ -20,10 +20,10 @@
 //   - crackCacheBatch (sequential POST /api/ops/make-item, payment: 'key')
 // Slice 3 (Wired):
 //   - startMode('roam') (POST /api/activity/set, activity_kind: 'roaming_loot')
-//   - stopActiveMode (POST /api/activity/clear when stopping roam/endless)
-//   - resumeLastAction (re-enters startMode('roam' | 'endless'))
+//   - stopActiveMode (POST /api/activity/clear)
+//   - resumeLastAction (re-enters startMode('roam' | 'endless' | 'craft' | 'extract'))
 //   - selectRoamArea (POST /api/activity/set when roaming)
-//   - advanceTime (3s Chef claim scheduler, 1-20 tick batching, 409 watermark recovery; boss playback & endless encounter pacing; 1s visual beat only)
+//   - advanceTime (3s Chef claim scheduler, boss playback, endless encounter pacing, workshop/extraction heartbeat + settle polls, parallel research/dispatch wall-clock timers)
 //   - getServerTickIntervalSec (returns 3 — Chef authoritative tick cadence, OD-3)
 //   - getResurrectFee (derived from server death record areaId, matching resurrectionCostForArea)
 //   - resurrectNow (POST /api/resurrect, 'free' | 'paid', server death state authority)
@@ -42,9 +42,16 @@
 //   - attackWorldBoss (GET /api/world-boss/current, POST /api/world-boss/attempt, GET /api/world-boss/history), syncSharedBackend('worldBoss')
 //   - triggerActionSkill (arms fireActionSkill intent consumed by boss/endless calls)
 //   - getBossEntryFee, getEndlessEntryFee, selectBoss, setRiskSetting
+// Slice 6 (Wired):
+//   - Crafting: startMode('craft'), workBenchInstead, workServiceJob, queueCraftRecipe, repeatLastCraft,
+//     cancelCraftJob, claimReadyCraftJobs (GET /api/workshop/me auto-settle), bankAdBenchTime,
+//     triggerFixerOverclock (POST /api/action-skill/fire-workshop), queueVehicleRepairBench,
+//     repairVehicleSelf (timed repair-enqueue), queueShieldRecalBench, recalibrateShield (timed shieldtech-enqueue)
+//   - Extraction: startMode('extract'), setExtractConfig, resumeExtract, abandonExtract (GET /api/extraction/state + activity/set|clear)
+//   - Dispatch: startDispatchMission, cancelDispatchMission, claimDispatchMission (GET /api/dispatch/me auto-settle), redealDispatchOffers
 //
-// Deliberately left mock (Slices 6-8): crafting workshop, extraction, dispatch,
-// market, vendor, service boards, standing, contracts, streaks.
+// Deliberately left mock (Slices 7-8): market, vendor, service boards, manufacturer standing,
+// contracts, login streak, leaderboards.
 // Those methods delegate to the internal MockGameService instance (hybrid pattern)
 // and are tagged with the slice that will wire them in SLICE_MAP.
 
@@ -58,6 +65,8 @@ import type {
   ActivityMode,
   AffixRoll,
   AffixTier,
+  CraftJob,
+  DispatchMission,
   ElementType,
   GameState,
   GearItem,
@@ -83,6 +92,8 @@ import {
   ALL_LEGENDARY_EFFECTS,
   BOSSES,
   CACHE_RANK_TRACKS,
+  CRAFT_RECIPES,
+  EXTRACT_SITES,
   HUNTER_IDS,
   HUNTER_SKILL_TREES,
   RESEARCH_COURSES,
@@ -1389,6 +1400,165 @@ interface ChefActivityRow {
   target_id?: string | null;
 }
 
+interface ChefWorkshopJobView {
+  id: string;
+  bench?: number;
+  kind?: 'consumable' | 'refine' | 'gear' | 'repair' | 'shieldtech' | 'cosmetic' | string;
+  recipeId?: string;
+  name?: string;
+  state?: 'running' | 'queued' | 'paused' | 'completed' | 'cancelled' | string;
+  extraLane?: boolean;
+  unitsTotal?: number;
+  unitsCompleted?: number;
+  unitDurationMs?: number;
+  accruedMs?: number;
+  remainingMs?: number;
+  xpAwarded?: number;
+  gearRarity?: string | null;
+  repairItemId?: string | null;
+  repairKitType?: string | null;
+  repairPointsRestored?: number;
+  shieldtechItemId?: string | null;
+  shieldtechFromBehavior?: string | null;
+  shieldtechToBehavior?: string | null;
+  shieldtechPointsApplied?: number;
+}
+
+interface ChefWorkshopStateResponse {
+  benches?: number;
+  jobs?: ChefWorkshopJobView[];
+  masteries?: Record<string, { level?: number; xp?: number }>;
+  activeActionKind?: string | null;
+  recentCompletions?: Array<{ name?: string; recipeId?: string; quality?: number; itemName?: string }>;
+  recipeScrapCosts?: Record<string, number>;
+  craftTimeScalar?: number;
+  benchTime?: {
+    bankedSeconds?: number;
+    capSeconds?: number;
+    grantSeconds?: number;
+    wideActive?: boolean;
+    runningLimit?: number;
+    queueLimit?: number;
+    capacity?: number;
+  };
+}
+
+interface ChefFireWorkshopResponse {
+  verified?: boolean;
+  fired?: boolean;
+  completions?: Array<Record<string, unknown>>;
+  jobsCompleted?: number;
+  xpAwarded?: number;
+  profile?: ChefProfileRow | null;
+}
+
+interface ChefExtractionStateResponse {
+  verified?: boolean;
+  extraction?: {
+    active?: boolean;
+    hasState?: boolean;
+    areaId?: string | null;
+    method?: 'surface' | 'deep' | string;
+    passAreaId?: string | null;
+    passMethod?: 'surface' | 'deep' | string;
+    accruedMs?: number;
+    passMs?: number;
+    pendingPasses?: number;
+    finalizedPasses?: number;
+    totalXpAwarded?: number;
+    mastery?: { level?: number; xp?: number };
+    preview?: {
+      gearFactor?: number;
+      methodEffective?: 'surface' | 'deep';
+      drawsPerHour?: number;
+    } | null;
+    settled?: {
+      advancedMs?: number;
+      xpAwarded?: number;
+      materials?: Record<string, number>;
+      essences?: Record<string, number>;
+      passes?: number;
+    };
+  };
+}
+
+interface ChefDispatchOfferView {
+  id: string;
+  family?: 'foot' | 'courier' | string;
+  areaId?: string;
+  areaName?: string;
+  dangerRating?: string;
+  durationHours?: number;
+  tier?: number;
+  payout?: {
+    credits?: number;
+    scrap?: number;
+    materialId?: string;
+    materialUnits?: number;
+  } | null;
+}
+
+interface ChefDispatchMissionRow {
+  id: string;
+  offer_id?: string;
+  family?: 'foot' | 'courier' | string;
+  area_id?: string;
+  duration_hours?: number;
+  status?: 'active' | 'completed' | 'recalled' | string;
+  started_at?: string;
+  ends_at?: string;
+  loadout_item_ids?: string[];
+  vehicle_item_id?: string | null;
+  payout_credits?: number;
+  payout_scrap?: number;
+  payout_material_id?: string | null;
+  payout_material_units?: number;
+}
+
+interface ChefDispatchStateView {
+  slots?: number;
+  slotsUsed?: number;
+  playerLevel?: number;
+  vehicleFuel?: number;
+  credits?: number;
+  boardIndex?: number;
+  boardDay?: string;
+  rerollsUsed?: number;
+  rerollsRemaining?: number;
+  rerollPrice?: number | null;
+  departedOfferIds?: string[];
+  offers?: ChefDispatchOfferView[];
+  missions?: ChefDispatchMissionRow[];
+}
+
+interface ChefDispatchResponse {
+  verified?: boolean;
+  dispatch?: ChefDispatchStateView | null;
+  departed?: Record<string, unknown> | null;
+  settlement?: {
+    credits?: number;
+    scrap?: number;
+    material_id?: string | null;
+    material_units?: number;
+    credits_paid?: number;
+    scrap_paid?: number;
+    material_units_paid?: number;
+    payout?: {
+      credits?: number;
+      scrap?: number;
+      material_id?: string | null;
+      material_units?: number;
+    };
+    profile?: ChefProfileRow | null;
+    fraction?: number;
+  } | null;
+  rerolled?: {
+    credits_charged?: number;
+    board_index?: number;
+    rerolls_used?: number;
+  } | null;
+}
+
 interface ChefAutoSalvageResponse {
   ok: boolean;
   error?: string;
@@ -1756,7 +1926,8 @@ function mapServerRowToGear(row: ChefItemRow, junkSet?: ReadonlySet<string>): Ge
     shieldBehavior: normalizeShieldBehavior(payload.behavior ?? payload.shieldBehavior),
     rollQuality,
     locked,
-    junk: !locked && Boolean(junkSet?.has(row.id)),
+    inService: row.runtime_state === 'in_service',
+    junk: !locked && row.runtime_state !== 'in_service' && Boolean(junkSet?.has(row.id)),
     createdAt: Date.now(),
     valueCr: Number.isFinite(estVal) && estVal > 0 ? Math.round(estVal) : level * 25,
     salvageScrap:
@@ -1771,6 +1942,7 @@ function mapChefActivityToMode(action: string | null | undefined): ActivityMode 
     case 'roaming_loot':
       return 'roam';
     case 'crafting':
+    case 'workshop_service':
       return 'craft';
     case 'extraction':
       return 'extract';
@@ -1839,9 +2011,9 @@ export const SLICE_MAP: Record<string, string> = {
   advanceTime: 'Slice 3 (Wired)',
   getServerTickIntervalSec: 'Slice 3 (Wired)',
   getResurrectFee: 'Slice 3 (Wired)',
-  startMode: 'Slice 5 (Wired — roam, boss, endless; craft/extract remain mock)',
-  stopActiveMode: 'Slice 5 (Wired — roam, boss, endless)',
-  resumeLastAction: 'Slice 5 (Wired — roam, endless)',
+  startMode: 'Slice 6 (Wired — roam, boss, endless, craft, extract)',
+  stopActiveMode: 'Slice 6 (Wired — all modes)',
+  resumeLastAction: 'Slice 6 (Wired — roam, endless, craft, extract)',
   selectRoamArea: 'Slice 3 (Wired)',
   resurrectNow: 'Slice 3 (Wired)',
   claimOfflineRecap: 'Slice 3 (Wired)',
@@ -1866,26 +2038,28 @@ export const SLICE_MAP: Record<string, string> = {
   triggerActionSkill: 'Slice 5 (Wired)',
   bankEndlessAndLeave: 'Slice 5 (Wired)',
   attackWorldBoss: 'Slice 5 (Wired)',
-  // Slice 6: Crafting Workshop, Extraction & Dispatch (MOCK)
-  queueCraftRecipe: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  repeatLastCraft: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  cancelCraftJob: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  workServiceJob: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  workBenchInstead: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  triggerFixerOverclock: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  bankAdBenchTime: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  claimReadyCraftJobs: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  repairVehicleSelf: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  queueVehicleRepairBench: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  recalibrateShield: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  queueShieldRecalBench: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  setExtractConfig: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  resumeExtract: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  abandonExtract: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  startDispatchMission: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  cancelDispatchMission: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  claimDispatchMission: 'Slice 6 (Workshop, Extraction & Dispatch)',
-  redealDispatchOffers: 'Slice 6 (Workshop, Extraction & Dispatch)',
+  // Slice 6: Crafting Workshop, Extraction & Dispatch (WIRED)
+  queueCraftRecipe: 'Slice 6 (Wired)',
+  repeatLastCraft: 'Slice 6 (Wired)',
+  cancelCraftJob: 'Slice 6 (Wired)',
+  workServiceJob: 'Slice 6 (Wired)',
+  workBenchInstead: 'Slice 6 (Wired)',
+  triggerFixerOverclock: 'Slice 6 (Wired)',
+  bankAdBenchTime: 'Slice 6 (Wired)',
+  claimReadyCraftJobs: 'Slice 6 (Wired)',
+  repairVehicleSelf: 'Slice 6 (Wired)',
+  queueVehicleRepairBench: 'Slice 6 (Wired)',
+  recalibrateShield: 'Slice 6 (Wired)',
+  queueShieldRecalBench: 'Slice 6 (Wired)',
+  setExtractConfig: 'Slice 6 (Wired)',
+  resumeExtract: 'Slice 6 (Wired)',
+  abandonExtract: 'Slice 6 (Wired)',
+  startDispatchMission: 'Slice 6 (Wired)',
+  cancelDispatchMission: 'Slice 6 (Wired)',
+  claimDispatchMission: 'Slice 6 (Wired)',
+  redealDispatchOffers: 'Slice 6 (Wired)',
+  getCraftQueueEtaSec: 'Slice 6 (Wired)',
+  getBenchQueueLimits: 'Slice 6 (Wired)',
   // Slice 7: Player Market, Marla Quill Vendor, Service Boards & Manufacturer Standing (MOCK)
   buyMarketListing: 'Slice 7 (Market, Vendor, Boards & Standing)',
   listItemOnMarket: 'Slice 7 (Market, Vendor, Boards & Standing)',
@@ -2016,6 +2190,342 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     endlessLastEncounterMs = 0;
     endlessBackoffUntilMs = 0;
     worldBossAttemptInFlight = false;
+  }
+
+  // Slice 6 server-authority state (workshop, extraction, dispatch)
+  const ACTIVITY_HEARTBEAT_INTERVAL_MS = 30_000;
+  const WORKSHOP_POLL_INTERVAL_MS = 15_000;
+  const EXTRACTION_POLL_INTERVAL_MS = 30_000;
+  let lastActivityHeartbeatMs = 0;
+  let activityHeartbeatInFlight = false;
+  let workshopPollInFlight = false;
+  let lastWorkshopPollMs = 0;
+  let extractionPollInFlight = false;
+  let lastExtractionPollMs = 0;
+  let dispatchPollInFlight = false;
+  let lastDispatchPollMs = 0;
+  const dispatchMissionClocks = new Map<string, { startedAtMs: number; endsAtMs: number }>();
+  let serverExtractionActive = false;
+  let serverExtractionAccruedMs = 0;
+  let serverExtractionPassMs = 600_000;
+  let serverExtractionSyncAtMs = 0;
+
+  function resetSlice6State(): void {
+    lastActivityHeartbeatMs = 0;
+    activityHeartbeatInFlight = false;
+    workshopPollInFlight = false;
+    lastWorkshopPollMs = 0;
+    extractionPollInFlight = false;
+    lastExtractionPollMs = 0;
+    dispatchPollInFlight = false;
+    lastDispatchPollMs = 0;
+    dispatchMissionClocks.clear();
+    serverExtractionActive = false;
+    serverExtractionAccruedMs = 0;
+    serverExtractionPassMs = 600_000;
+    serverExtractionSyncAtMs = 0;
+  }
+
+  function mapWorkshopJobToClient(j: ChefWorkshopJobView): CraftJob {
+    const kind: CraftJob['kind'] =
+      j.kind === 'repair' ? 'repair' : j.kind === 'shieldtech' ? 'shieldTech' : 'craft';
+    const status: CraftJob['status'] =
+      j.state === 'running'
+        ? 'running'
+        : j.state === 'queued'
+          ? 'queued'
+          : j.state === 'completed'
+            ? 'ready'
+            : 'paused';
+    const unitDurSec = Math.max(1, Math.round((toFiniteNum(j.unitDurationMs) ?? 60_000) / 1000));
+    const accruedSec = Math.max(0, (toFiniteNum(j.accruedMs) ?? 0) / 1000);
+    const unitsTotal = Math.max(1, Math.trunc(toFiniteNum(j.unitsTotal) ?? 1));
+    const unitsDone = Math.max(0, Math.min(unitsTotal, Math.trunc(toFiniteNum(j.unitsCompleted) ?? 0)));
+    return {
+      id: j.id,
+      recipeId: j.recipeId ?? '',
+      name: j.name ?? j.recipeId ?? 'Craft Job',
+      kind,
+      unitsTotal,
+      unitsDone,
+      secPerUnit: unitDurSec,
+      elapsedSec: Math.min(unitDurSec, accruedSec),
+      quality: 100,
+      targetId: (j.repairItemId ?? j.shieldtechItemId ?? undefined) || undefined,
+      fromBehavior: normalizeShieldBehavior(j.shieldtechFromBehavior),
+      targetBehavior: normalizeShieldBehavior(j.shieldtechToBehavior),
+      kitsApplied: kind !== 'craft' ? unitsTotal : undefined,
+      restoreLabel:
+        kind === 'repair'
+          ? j.repairKitType ?? 'Patch Kit'
+          : kind === 'shieldTech' && j.shieldtechToBehavior
+            ? `→ ${j.shieldtechToBehavior}`
+            : undefined,
+      status,
+    };
+  }
+
+  function applyWorkshopView(view: ChefWorkshopStateResponse | null | undefined): void {
+    if (!view || typeof view !== 'object') return;
+    const state = mock.getState();
+    const rawJobs = Array.isArray(view.jobs) ? view.jobs : [];
+    // Active / non-terminal jobs appear in the bench queue (completed jobs auto-settled into inventory/stacks)
+    state.craft.jobs = rawJobs
+      .filter((j) => j.state !== 'completed' && j.state !== 'cancelled')
+      .map(mapWorkshopJobToClient);
+
+    if (view.benchTime && typeof view.benchTime === 'object') {
+      const banked = toFiniteNum(view.benchTime.bankedSeconds);
+      if (banked !== null) state.craft.benchTimeBankSec = Math.max(0, Math.floor(banked));
+      const cap = toFiniteNum(view.benchTime.capSeconds);
+      if (cap !== null) state.craft.benchBankCapSec = Math.max(3600, Math.floor(cap));
+      const runLim = toFiniteNum(view.benchTime.runningLimit);
+      if (runLim !== null) state.craft.benchRunningLimit = Math.max(1, Math.trunc(runLim));
+      const qLim = toFiniteNum(view.benchTime.queueLimit);
+      if (qLim !== null) state.craft.benchQueueLimit = Math.max(1, Math.trunc(qLim));
+    }
+    if (view.recipeScrapCosts && typeof view.recipeScrapCosts === 'object') {
+      state.craft.recipeScrapCosts = { ...view.recipeScrapCosts };
+    }
+    if (Array.isArray(view.recentCompletions)) {
+      state.craft.recentCompletions = view.recentCompletions
+        .slice(-8)
+        .reverse()
+        .map((c) => {
+          const label = c.itemName ?? c.name ?? c.recipeId ?? 'Crafted';
+          return typeof c.quality === 'number' ? `${label} (${Math.round(c.quality)}%)` : label;
+        });
+    }
+    // Sync activeActionKind if workshop read reflects crafting / workshop_service
+    if (view.activeActionKind === 'crafting' || view.activeActionKind === 'workshop_service') {
+      state.run.activeMode = 'craft';
+      state.run.running = true;
+    } else if (state.run.activeMode === 'craft' && view.activeActionKind !== null && view.activeActionKind !== undefined) {
+      const mapped = mapChefActivityToMode(view.activeActionKind);
+      state.run.activeMode = mapped;
+      state.run.running = Boolean(mapped);
+    }
+    lastWorkshopPollMs = Date.now();
+  }
+
+  async function refreshWorkshopFromServer(alsoRefreshProfile = false): Promise<ChefWorkshopStateResponse | null> {
+    if (workshopPollInFlight) return null;
+    workshopPollInFlight = true;
+    try {
+      const res = await http.request<ChefWorkshopStateResponse>('/workshop/me');
+      applyWorkshopView(res);
+      if (alsoRefreshProfile) {
+        await refreshProfileAndItems();
+      }
+      mock.notifyExternalHydration();
+      return res;
+    } catch {
+      return null;
+    } finally {
+      workshopPollInFlight = false;
+    }
+  }
+
+  function applyExtractionView(res: ChefExtractionStateResponse | null | undefined): void {
+    const ext = res?.extraction;
+    if (!ext || typeof ext !== 'object') return;
+    const state = mock.getState();
+    const passMs = Math.max(60_000, toFiniteNum(ext.passMs) ?? 600_000);
+    const accruedMs = Math.max(0, toFiniteNum(ext.accruedMs) ?? 0);
+    serverExtractionActive = Boolean(ext.active);
+    serverExtractionAccruedMs = accruedMs;
+    serverExtractionPassMs = passMs;
+    serverExtractionSyncAtMs = Date.now();
+
+    if (typeof ext.areaId === 'string' && ext.areaId) {
+      state.run.extractSiteId = ext.areaId;
+    }
+    if (ext.method === 'surface' || ext.method === 'deep') {
+      state.run.extractMethod = ext.method;
+    }
+    state.run.extractPassTotalSec = Math.round(passMs / 1000);
+    const accruedSec = Math.min(state.run.extractPassTotalSec, accruedMs / 1000);
+    if (ext.active) {
+      state.run.extractPassSec = accruedSec;
+      state.run.extractSavedProgress = accruedSec;
+      state.run.activeMode = 'extract';
+      state.run.running = true;
+    } else {
+      state.run.extractPassSec = 0;
+      state.run.extractSavedProgress = accruedSec;
+    }
+    if (ext.mastery && typeof ext.mastery.level === 'number' && state.run.extractSiteId) {
+      const prev = state.areaMastery[state.run.extractSiteId] ?? { xp: 0, rank: 0 };
+      state.areaMastery[state.run.extractSiteId] = {
+        rank: Math.max(0, Math.trunc(ext.mastery.level)),
+        xp: Math.max(0, Math.trunc(ext.mastery.xp ?? prev.xp)),
+      };
+    }
+    lastExtractionPollMs = Date.now();
+  }
+
+  async function refreshExtractionFromServer(alsoRefreshProfile = false): Promise<ChefExtractionStateResponse | null> {
+    if (extractionPollInFlight) return null;
+    extractionPollInFlight = true;
+    try {
+      const res = await http.request<ChefExtractionStateResponse>('/extraction/state');
+      applyExtractionView(res);
+      if (alsoRefreshProfile || (res?.extraction?.settled?.passes ?? 0) > 0) {
+        const profile = await http.request<ChefProfileRow>('/profile/me').catch(() => null);
+        if (profile) applyProfileSnapshot(profile);
+      }
+      mock.notifyExternalHydration();
+      return res;
+    } catch {
+      return null;
+    } finally {
+      extractionPollInFlight = false;
+    }
+  }
+
+  function formatDispatchPayoutPreview(p: {
+    credits?: number;
+    scrap?: number;
+    materialId?: string | null;
+    materialUnits?: number;
+  } | null | undefined): string {
+    if (!p) return 'Server-priced payout';
+    const parts: string[] = [];
+    if (typeof p.credits === 'number' && p.credits > 0) parts.push(`${Math.round(p.credits).toLocaleString()} Cr`);
+    if (typeof p.scrap === 'number' && p.scrap > 0) parts.push(`${Math.round(p.scrap).toLocaleString()} Scrap`);
+    if (p.materialId && typeof p.materialUnits === 'number' && p.materialUnits > 0) {
+      parts.push(`${Math.round(p.materialUnits)} ${p.materialId}`);
+    }
+    return parts.length > 0 ? parts.join(' + ') : 'Server-priced payout';
+  }
+
+  function applyDispatchView(view: ChefDispatchStateView | null | undefined): void {
+    if (!view || typeof view !== 'object') return;
+    const state = mock.getState();
+    const now = Date.now();
+    dispatchMissionClocks.clear();
+
+    const activeList: DispatchMission[] = [];
+    const missions = Array.isArray(view.missions) ? view.missions : [];
+    for (const m of missions) {
+      if (m.status !== 'active') continue;
+      const area = ROAM_AREAS.find((a) => a.id === m.area_id);
+      const durationSec = Math.max(60, Math.round((toFiniteNum(m.duration_hours) ?? 4) * 3600));
+      const startedAtMs = m.started_at ? Date.parse(m.started_at) : now;
+      const endsAtMs = m.ends_at ? Date.parse(m.ends_at) : startedAtMs + durationSec * 1000;
+      const elapsedSec = Math.max(0, Math.min(durationSec, (now - (Number.isFinite(startedAtMs) ? startedAtMs : now)) / 1000));
+      dispatchMissionClocks.set(m.id, {
+        startedAtMs: Number.isFinite(startedAtMs) ? startedAtMs : now,
+        endsAtMs: Number.isFinite(endsAtMs) ? endsAtMs : now + durationSec * 1000,
+      });
+      activeList.push({
+        id: m.id,
+        title: `${area?.name ?? m.area_id ?? 'Contract'} (${m.family === 'courier' ? 'Courier' : 'Foot'})`,
+        kind: m.family === 'courier' ? 'courier' : 'foot',
+        tier: Math.max(1, Math.round((toFiniteNum(m.duration_hours) ?? 4) / 4)),
+        durationSec,
+        elapsedSec,
+        status: now >= (Number.isFinite(endsAtMs) ? endsAtMs : now + 1000) ? 'ready' : 'active',
+        assignedVehicleId: m.vehicle_item_id ?? undefined,
+        assignedGearIds: Array.isArray(m.loadout_item_ids) ? [...m.loadout_item_ids] : [],
+        rewardPreview: formatDispatchPayoutPreview({
+          credits: m.payout_credits,
+          scrap: m.payout_scrap,
+          materialId: m.payout_material_id,
+          materialUnits: m.payout_material_units,
+        }),
+      });
+    }
+
+    const offers = Array.isArray(view.offers) ? view.offers : [];
+    const offerList: DispatchMission[] = offers.map((o) => {
+      const durationSec = Math.max(60, Math.round((toFiniteNum(o.durationHours) ?? 4) * 3600));
+      return {
+        id: o.id,
+        title: `${o.areaName ?? o.areaId ?? 'Contract'}`,
+        kind: o.family === 'courier' ? 'courier' : 'foot',
+        tier: Math.max(1, Math.trunc(toFiniteNum(o.tier) ?? Math.round(durationSec / 14400))),
+        durationSec,
+        elapsedSec: 0,
+        status: 'available',
+        assignedGearIds: [],
+        rewardPreview: formatDispatchPayoutPreview(o.payout),
+      };
+    });
+
+    state.dispatch = [...activeList, ...offerList];
+
+    const rerollsUsed = Math.max(0, Math.trunc(toFiniteNum(view.rerollsUsed) ?? 0));
+    const rerollsRemaining = Math.max(0, Math.trunc(toFiniteNum(view.rerollsRemaining) ?? Math.max(0, 5 - rerollsUsed)));
+    const slots = Math.max(1, Math.trunc(toFiniteNum(view.slots) ?? 2));
+    state.dispatchRedealToday = {
+      day: typeof view.boardDay === 'string' && view.boardDay ? view.boardDay : utcDayKeyNow(),
+      count: rerollsUsed,
+      rerollsRemaining,
+      rerollPrice: view.rerollPrice ?? null,
+      slots,
+    };
+
+    const credits = toFiniteNum(view.credits);
+    if (credits !== null) state.wallet.credits = Math.max(0, Math.floor(credits));
+    const fuel = toFiniteNum(view.vehicleFuel);
+    if (fuel !== null) {
+      state.wallet.vehicleFuel = Math.max(0, Math.floor(fuel));
+      for (const v of state.vehicles) v.fuel = state.wallet.vehicleFuel;
+    }
+    lastDispatchPollMs = now;
+  }
+
+  async function refreshDispatchFromServer(alsoRefreshItems = false): Promise<ChefDispatchResponse | null> {
+    if (dispatchPollInFlight) return null;
+    dispatchPollInFlight = true;
+    try {
+      const res = await http.request<ChefDispatchResponse>('/dispatch/me');
+      if (res?.dispatch) applyDispatchView(res.dispatch);
+      if (alsoRefreshItems) {
+        await refreshProfileAndItems();
+      }
+      mock.notifyExternalHydration();
+      return res;
+    } catch {
+      return null;
+    } finally {
+      dispatchPollInFlight = false;
+    }
+  }
+
+  function syncDispatchTimersFromServerClock(): void {
+    if (dispatchMissionClocks.size === 0) return;
+    const state = mock.getState();
+    const now = Date.now();
+    let anyDue = false;
+    for (const m of state.dispatch) {
+      if (m.status !== 'active') continue;
+      const clk = dispatchMissionClocks.get(m.id);
+      if (!clk) continue;
+      m.elapsedSec = Math.max(0, Math.min(m.durationSec, (now - clk.startedAtMs) / 1000));
+      if (now >= clk.endsAtMs) {
+        m.status = 'ready';
+        anyDue = true;
+      }
+    }
+    if (anyDue && !dispatchPollInFlight && now - lastDispatchPollMs >= 5_000) {
+      void refreshDispatchFromServer(true);
+    }
+  }
+
+  function sendActivityHeartbeatIfDue(): void {
+    const now = Date.now();
+    if (activityHeartbeatInFlight || now - lastActivityHeartbeatMs < ACTIVITY_HEARTBEAT_INTERVAL_MS) return;
+    if (!session.getAccessTokenSync()) return;
+    activityHeartbeatInFlight = true;
+    lastActivityHeartbeatMs = now;
+    void http
+      .request('/activity/heartbeat', { method: 'POST', body: {} })
+      .catch(() => {})
+      .finally(() => {
+        activityHeartbeatInFlight = false;
+      });
   }
 
   function utcDayKeyNow(): string {
@@ -2364,6 +2874,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (!h) continue;
       h.actionSkillSelected = activeTree === HUNTER_TO_CHEF_TREE[hid];
     }
+    // Skill gating at the action instant: Fixer Overclock is ready ONLY when Chef says Fixer is selected & charged.
+    state.craft.fixerOverclockPct = activeTree === 'Fixer' ? state.run.actionSkillCharge : 0;
+    state.run.overclockActiveSec = 0;
   }
 
   function applyCacheRankView(view: ChefCacheRankView | null | undefined): void {
@@ -2939,7 +3452,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       initialBundleSettledForAccount = activeSession.account.id;
     }
 
-    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage, activity log, action skill, cache rank, research, endless, world boss.
+    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage, activity log, action skill, cache rank, research, endless, world boss, workshop, extraction, dispatch.
     const [
       items,
       activity,
@@ -2951,6 +3464,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       researchRes,
       endlessRes,
       worldBossRes,
+      workshopRes,
+      extractionRes,
+      dispatchRes,
     ] = await Promise.all([
       http.request<ChefItemRow[]>('/runtime/items').catch(() => [] as ChefItemRow[]),
       http.request<ChefActivityRow | null>('/activity/me').catch(() => null),
@@ -2962,6 +3478,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       http.request<ChefResearchResponse>('/research/me').catch(() => null),
       http.request<ChefEndlessMeResponse>('/endless/me').catch(() => null),
       http.request<ChefWorldBossCurrentResponse>('/world-boss/current').catch(() => null),
+      http.request<ChefWorkshopStateResponse>('/workshop/me').catch(() => null),
+      http.request<ChefExtractionStateResponse>('/extraction/state').catch(() => null),
+      http.request<ChefDispatchResponse>('/dispatch/me').catch(() => null),
     ]);
 
     const state = mock.getState();
@@ -3022,12 +3541,15 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     // 5. Hydrate Vehicles & Gear Inventory (canonical from /api/runtime/items)
     applyItemsList(Array.isArray(items) ? items : []);
 
-    // 5b. Hydrate Slice 4 & Slice 5 views: Action Skill, Cache Rank, Research, Endless, World Boss
+    // 5b. Hydrate Slice 4, 5 & 6 views: Action Skill, Cache Rank, Research, Endless, World Boss, Workshop, Extraction, Dispatch
     if (actionSkillRes?.actionSkill) applyActionSkillView(actionSkillRes.actionSkill);
     if (cacheRankRes?.cacheRank) applyCacheRankView(cacheRankRes.cacheRank);
     if (researchRes?.research) applyResearchView(researchRes.research);
     if (endlessRes) applyEndlessMeView(endlessRes);
     if (worldBossRes?.cycle) applyWorldBossCurrent(worldBossRes);
+    if (workshopRes) applyWorkshopView(workshopRes);
+    if (extractionRes) applyExtractionView(extractionRes);
+    if (dispatchRes?.dispatch) applyDispatchView(dispatchRes.dispatch);
 
     // 6. Hydrate Active Activity (from /api/activity/me)
     if (activity && activity.active_action) {
@@ -3598,6 +4120,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       resetSlice3State();
       resetSlice4State();
       resetSlice5State();
+      resetSlice6State();
       mock.resetForFreshSession(true);
 
       try {
@@ -3628,6 +4151,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         resetSlice3State();
         resetSlice4State();
       resetSlice5State();
+      resetSlice6State();
         mock.resetForFreshSession(false);
         return { ok: true, message: 'Account data permanently deleted.' };
       } catch (err) {
@@ -3846,7 +4370,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       const equippedIds = new Set(
         Object.values(state.hunters[state.activeHunterId].loadout).filter((id): id is string => Boolean(id)),
       );
-      const targets = state.inventory.filter((i) => i.junk && !i.locked && !equippedIds.has(i.id));
+      const targets = state.inventory.filter((i) => i.junk && !i.locked && !i.inService && !equippedIds.has(i.id));
       if (targets.length === 0) {
         return { ok: false, message: 'No unlocked junk items to salvage.' };
       }
@@ -4184,10 +4708,64 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async startMode(mode: ActivityMode): Promise<ActionResult> {
-      // Crafting and extraction remain mock until Slice 6.
-      if (mode !== 'roam' && mode !== 'boss' && mode !== 'endless') {
-        roamingActivityConfirmed = false;
-        return mock.startMode(mode);
+      if (mode === 'craft') {
+        const state = mock.getState();
+        try {
+          await http.request('/activity/set', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('act-set'),
+              activity_kind: 'crafting',
+              target_type: 'workshop',
+              target_id: 'bench_1',
+              target_label: 'Workshop Bench',
+            },
+          });
+          roamingActivityConfirmed = false;
+          state.run.activeMode = 'craft';
+          state.run.viewMode = 'craft';
+          state.run.running = true;
+          state.run.bossFightActive = false;
+          lastActivityHeartbeatMs = Date.now();
+          await refreshWorkshopFromServer(false);
+          mock.notifyExternalHydration();
+          return { ok: true, message: 'Workshop Bench active' };
+        } catch (err) {
+          return actionErrorResult(err, 'Could not start Workshop Bench right now.');
+        }
+      }
+
+      if (mode === 'extract') {
+        const state = mock.getState();
+        const site = EXTRACT_SITES.find((s) => s.id === state.run.extractSiteId) ?? EXTRACT_SITES[0];
+        const method: 'surface' | 'deep' = state.run.extractMethod === 'deep' ? 'deep' : 'surface';
+        if (!site) return { ok: false, message: 'Select a valid extraction area first.' };
+        try {
+          await http.request('/activity/set', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('act-set'),
+              activity_kind: 'extraction',
+              target_type: 'area',
+              target_id: site.id,
+              target_label: site.name,
+              activity_payload: { method },
+            },
+          });
+          roamingActivityConfirmed = false;
+          state.run.extractSiteId = site.id;
+          state.run.extractMethod = method;
+          state.run.activeMode = 'extract';
+          state.run.viewMode = 'extract';
+          state.run.running = true;
+          state.run.bossFightActive = false;
+          lastActivityHeartbeatMs = Date.now();
+          await refreshExtractionFromServer(false);
+          mock.notifyExternalHydration();
+          return { ok: true, message: `Extracting in ${site.name} (${method === 'deep' ? 'Deep Delve' : 'Surface'})` };
+        } catch (err) {
+          return actionErrorResult(err, 'Could not start extraction right now.');
+        }
       }
 
       if (mode === 'boss') {
@@ -4435,10 +5013,6 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         mock.notifyExternalHydration();
         return { ok: true, message: 'Skipped boss playback' };
       }
-      // Unwired modes (craft, extract) stay mock until Slice 6
-      if (prev && prev !== 'roam' && prev !== 'endless') {
-        return mock.stopActiveMode();
-      }
       try {
         await http.request('/activity/clear', {
           method: 'POST',
@@ -4446,13 +5020,29 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         roamingActivityConfirmed = false;
         pendingServerTicks = 0;
+        serverExtractionActive = false;
         state.run.running = false;
         state.run.activeMode = null;
         state.run.bossFightActive = false;
         state.run.tickStreak = 0;
         if (prev) state.run.lastInterruptedMode = prev;
+        if (prev === 'craft') {
+          await refreshWorkshopFromServer(true);
+        } else if (prev === 'extract') {
+          await refreshExtractionFromServer(true);
+        }
         mock.notifyExternalHydration();
-        return { ok: true, message: prev === 'endless' ? 'Chaos Chamber paused (escrow preserved)' : 'Occupation paused' };
+        return {
+          ok: true,
+          message:
+            prev === 'endless'
+              ? 'Chaos Chamber paused (escrow preserved)'
+              : prev === 'craft'
+                ? 'Workshop Bench paused'
+                : prev === 'extract'
+                  ? 'Extraction paused (pass progress saved)'
+                  : 'Occupation paused',
+        };
       } catch (err) {
         return actionErrorResult(err, 'Could not pause activity right now. Try again.');
       }
@@ -4462,10 +5052,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       const state = mock.getState();
       const mode = state.run.lastInterruptedMode ?? 'roam';
       state.run.lastInterruptedMode = null;
-      if (mode === 'roam' || mode === 'endless') {
-        return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)(mode);
-      }
-      return mock.startMode(mode);
+      return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)(mode);
     },
 
     async selectRoamArea(areaId: string): Promise<ActionResult> {
@@ -4510,8 +5097,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         state.run.tickGainToast = null;
       }
 
-      // Keep server-owned research progress synced to real wall clock on every tick.
+      // Keep server-owned parallel research & dispatch timers synced to real wall clock on every tick.
       syncResearchTimerFromServerClock();
+      syncDispatchTimersFromServerClock();
 
       // Server-owned death state: reflect countdown only; never clear death locally without POST /api/resurrect.
       if (serverDeathRecord) {
@@ -4626,14 +5214,48 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         return;
       }
 
-      // Unwired modes (craft, extract, or idle) delegate to MockGameService until Slice 6.
-      const prevResearchCompleted = [...state.research.completedIds];
-      const prevJustCompleted = state.research.justCompletedCourseId;
-      mock.advanceTime(dtSeconds);
-      // Restore server-owned research state so mock never fabricates research progress or completions.
-      state.research.completedIds = prevResearchCompleted;
-      state.research.justCompletedCourseId = prevJustCompleted;
-      syncResearchTimerFromServerClock();
+      // Craft / Workshop mode: visual countdown between server reads + heartbeat + GET /api/workshop/me auto-settle.
+      if (state.run.activeMode === 'craft') {
+        if (!state.run.running || !session.getAccessTokenSync()) return;
+        sendActivityHeartbeatIfDue();
+        let anyUnitFinishedLocally = false;
+        for (const job of state.craft.jobs) {
+          if (job.status !== 'running') continue;
+          job.elapsedSec = Math.min(job.secPerUnit, job.elapsedSec + dtSeconds);
+          if (job.elapsedSec >= job.secPerUnit) {
+            anyUnitFinishedLocally = true;
+          }
+        }
+        const now = Date.now();
+        if (
+          !workshopPollInFlight &&
+          (anyUnitFinishedLocally || now - lastWorkshopPollMs >= WORKSHOP_POLL_INTERVAL_MS)
+        ) {
+          void refreshWorkshopFromServer(anyUnitFinishedLocally);
+        }
+        return;
+      }
+
+      // Extraction mode: visual pass progress ONLY between server reads (never invents passes locally) + heartbeat + GET /api/extraction/state settle.
+      if (state.run.activeMode === 'extract') {
+        if (!state.run.running || !serverExtractionActive || !session.getAccessTokenSync()) return;
+        sendActivityHeartbeatIfDue();
+        const now = Date.now();
+        const elapsedSinceSyncMs = Math.max(0, now - serverExtractionSyncAtMs);
+        const estAccruedMs = serverExtractionAccruedMs + elapsedSinceSyncMs;
+        const passSec = Math.max(60, Math.round(serverExtractionPassMs / 1000));
+        state.run.extractPassTotalSec = passSec;
+        state.run.extractPassSec = Math.min(passSec, estAccruedMs / 1000);
+        state.run.extractSavedProgress = state.run.extractPassSec;
+        const passBoundaryReached = estAccruedMs >= serverExtractionPassMs;
+        if (
+          !extractionPollInFlight &&
+          (passBoundaryReached || now - lastExtractionPollMs >= EXTRACTION_POLL_INTERVAL_MS)
+        ) {
+          void refreshExtractionFromServer(passBoundaryReached);
+        }
+        return;
+      }
     },
 
     async resurrectNow(): Promise<ActionResult> {
@@ -5247,6 +5869,455 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         return actionErrorResult(err, 'Could not complete World Boss attempt right now.');
       } finally {
         worldBossAttemptInFlight = false;
+      }
+    },
+
+    // =========================================================================
+    // Slice 6 — Crafting Workshop, Extraction & Dispatch
+    // =========================================================================
+
+    setViewMode(mode: ActivityMode): void {
+      mock.setViewMode(mode);
+      const now = Date.now();
+      if (mode === 'craft' && now - lastWorkshopPollMs > 8_000 && session.getAccessTokenSync()) {
+        void refreshWorkshopFromServer(false);
+      } else if (mode === 'extract' && now - lastExtractionPollMs > 8_000 && session.getAccessTokenSync()) {
+        void refreshExtractionFromServer(false);
+      }
+    },
+
+    getCraftQueueEtaSec(): number {
+      const state = mock.getState();
+      let total = 0;
+      for (const j of state.craft.jobs) {
+        if (j.status === 'ready') continue;
+        const remUnits = Math.max(0, j.unitsTotal - j.unitsDone);
+        total += Math.max(0, remUnits * j.secPerUnit - j.elapsedSec);
+      }
+      return Math.ceil(total);
+    },
+
+    getBenchQueueLimits(): { maxRunning: number; maxTotal: number } {
+      const state = mock.getState();
+      const wide = state.craft.benchTimeBankSec > 0;
+      const maxRunning = state.craft.benchRunningLimit ?? (wide ? 3 : 1);
+      const maxQueued = state.craft.benchQueueLimit ?? (wide ? 15 : 5);
+      return {
+        maxRunning,
+        maxTotal: maxRunning + maxQueued,
+      };
+    },
+
+    async workBenchInstead(): Promise<ActionResult> {
+      return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)('craft');
+    },
+
+    async workServiceJob(jobId: string): Promise<ActionResult> {
+      if (!jobId) return { ok: false, message: 'Select a service job first.' };
+      const state = mock.getState();
+      try {
+        await http.request('/activity/set', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('act-set'),
+            activity_kind: 'workshop_service',
+            target_type: 'service_job',
+            target_id: jobId,
+            target_label: 'Workshop Service',
+          },
+        });
+        roamingActivityConfirmed = false;
+        state.run.activeMode = 'craft';
+        state.run.viewMode = 'craft';
+        state.run.running = true;
+        state.run.bossFightActive = false;
+        lastActivityHeartbeatMs = Date.now();
+        await refreshWorkshopFromServer(false);
+        mock.notifyExternalHydration();
+        return { ok: true, message: 'Working service job on bench' };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not start service job right now.');
+      }
+    },
+
+    async queueCraftRecipe(recipeId: string, units: number): Promise<ActionResult> {
+      const qty = Math.max(1, Math.trunc(Number(units) || 1));
+      const recipe = CRAFT_RECIPES.find((r) => r.id === recipeId);
+      // Gear frames (non-relic) require a TitleCase rarity (Common–Epic); default to Common unless named relic.
+      const isGearFrame = recipeId.startsWith('frame_');
+      const rarity = isGearFrame ? 'Common' : undefined;
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/craft-enqueue', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('craft-enq'),
+            bench: 1,
+            recipe_id: recipeId,
+            units: qty,
+            ...(rarity ? { rarity } : {}),
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        const state = mock.getState();
+        state.craft.lastCrafted = { recipeId, units: qty };
+        await refreshWorkshopFromServer(false);
+        if (isGearFrame) {
+          await refreshItemsFromServer().catch(() => {});
+        }
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: `Queued ${recipe?.name ?? recipeId} ×${qty}`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not queue craft job right now.');
+      }
+    },
+
+    async repeatLastCraft(): Promise<ActionResult> {
+      const last = mock.getState().craft.lastCrafted;
+      if (!last) return { ok: false, message: 'No previous craft recipe to repeat.' };
+      return (slice1Overrides.queueCraftRecipe as (id: string, u: number) => Promise<ActionResult>)(
+        last.recipeId,
+        last.units,
+      );
+    },
+
+    async cancelCraftJob(jobId: string): Promise<ActionResult> {
+      if (!jobId) return { ok: false, message: 'Craft job not found.' };
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/craft-cancel', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('craft-cancel'),
+            job_id: jobId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        await Promise.all([
+          refreshWorkshopFromServer(false),
+          refreshProfileAndItems().catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return { ok: true, message: 'Craft job cancelled & uncrafted inputs refunded' };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not cancel craft job right now.');
+      }
+    },
+
+    async claimReadyCraftJobs(): Promise<ActionResult> {
+      try {
+        const beforeCount = mock.getState().craft.jobs.length;
+        const res = await http.request<ChefWorkshopStateResponse>('/workshop/me');
+        applyWorkshopView(res);
+        await refreshProfileAndItems();
+        mock.notifyExternalHydration();
+        const afterCount = mock.getState().craft.jobs.length;
+        const settled = Math.max(0, beforeCount - afterCount);
+        return {
+          ok: true,
+          message:
+            settled > 0
+              ? `Settled ${settled} completed bench job${settled === 1 ? '' : 's'}`
+              : 'Workshop bench synced with server',
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not sync workshop bench right now.');
+      }
+    },
+
+    async bankAdBenchTime(): Promise<ActionResult> {
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/bank-bench-time', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('bench-time'),
+            ad_unit_id: null,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        await refreshWorkshopFromServer(false);
+        mock.notifyExternalHydration();
+        return { ok: true, message: 'Banked +1h Wide Bench time' };
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 429) {
+          return { ok: false, message: 'Wait 25 seconds between rewarded ad requests.' };
+        }
+        return actionErrorResult(err, 'Rewarded bench time is unavailable on this client.');
+      }
+    },
+
+    async triggerFixerOverclock(): Promise<ActionResult> {
+      try {
+        const res = await http.request<ChefFireWorkshopResponse>('/action-skill/fire-workshop', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('overclock-ws'),
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        const [actionSkillRes] = await Promise.all([
+          http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null),
+          refreshWorkshopFromServer(false),
+          refreshItemsFromServer().catch(() => {}),
+        ]);
+        if (actionSkillRes?.actionSkill) applyActionSkillView(actionSkillRes.actionSkill);
+        mock.notifyExternalHydration();
+        const count = Array.isArray(res?.completions) ? res.completions.length : 0;
+        const xp = Math.max(0, Math.trunc(toFiniteNum(res?.xpAwarded) ?? 0));
+        return {
+          ok: true,
+          message:
+            xp > 0
+              ? `Overclock fired! Completed ${count || 1} unit${count === 1 ? '' : 's'} (+${xp.toLocaleString()} XP)`
+              : `Overclock fired! Completed ${count || 1} active bench unit${count === 1 ? '' : 's'}`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Fixer Overclock is not ready to fire.');
+      }
+    },
+
+    async queueVehicleRepairBench(vehicleId: string): Promise<ActionResult> {
+      if (!vehicleId) return { ok: false, message: 'Select a vehicle to repair.' };
+      const state = mock.getState();
+      // Pick the first owned patch kit in burn preference order; default to 'PatchKit' so Chef gives canonical refusal if none owned.
+      const kitOrder = ['PatchKit', 'FieldPatchKit', 'MasterPatchKit'] as const;
+      const ownedKit = kitOrder.find((k) => (state.stacks.find((s) => s.id === k)?.qty ?? 0) > 0) ?? 'PatchKit';
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/repair-enqueue', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('repair-enq'),
+            item_id: vehicleId,
+            item_key: ownedKit,
+            units: 1,
+            use_rush_ticket: false,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        await Promise.all([
+          refreshWorkshopFromServer(false),
+          refreshItemsFromServer().catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return { ok: true, message: `Queued vehicle self-repair (${ownedKit})` };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not queue vehicle repair right now.');
+      }
+    },
+
+    async repairVehicleSelf(vehicleId: string): Promise<ActionResult> {
+      // OD-10: Chef retired instant patch-kit repair — self-repair is strictly a timed bench job.
+      return (slice1Overrides.queueVehicleRepairBench as (id: string) => Promise<ActionResult>)(vehicleId);
+    },
+
+    async queueShieldRecalBench(itemId: string, targetBehavior: ShieldBehavior): Promise<ActionResult> {
+      if (!itemId) return { ok: false, message: 'Select a shield to recalibrate.' };
+      // Chef shieldtech-enqueue expects lowercase ShieldBehaviorId ('standard' | 'nova' | 'absorb' | 'amp' | 'turtle').
+      const chefBehavior = targetBehavior.toLowerCase();
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/shieldtech-enqueue', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('shield-enq'),
+            item_id: itemId,
+            to_behavior: chefBehavior,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        await Promise.all([
+          refreshWorkshopFromServer(false),
+          refreshItemsFromServer().catch(() => {}),
+        ]);
+        mock.notifyExternalHydration();
+        return { ok: true, message: `Queued shield recalibration → ${targetBehavior}` };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not queue shield recalibration right now.');
+      }
+    },
+
+    async recalibrateShield(itemId: string, targetBehavior?: ShieldBehavior): Promise<ActionResult<GearItem>> {
+      // OD-10: Chef has no instant shield recalibration — self-recalibration is strictly a timed bench job.
+      const state = mock.getState();
+      const item = state.inventory.find((i) => i.id === itemId);
+      const cur: ShieldBehavior = item?.shieldBehavior ?? 'Standard';
+      const legalTargets: ShieldBehavior[] =
+        item?.rarity === 'legendary'
+          ? ['Nova', 'Absorb', 'Amp', 'Turtle']
+          : ['Standard', 'Nova', 'Absorb', 'Amp', 'Turtle'];
+      const chosen: ShieldBehavior =
+        targetBehavior ?? legalTargets.find((b) => b !== cur) ?? 'Nova';
+      const r = await (
+        slice1Overrides.queueShieldRecalBench as (id: string, b: ShieldBehavior) => Promise<ActionResult>
+      )(itemId, chosen);
+      return {
+        ok: r.ok,
+        message: r.message,
+        requiresAuth: r.requiresAuth,
+        data: item,
+      };
+    },
+
+    async setExtractConfig(siteId: string, method: 'surface' | 'deep'): Promise<ActionResult> {
+      const site = EXTRACT_SITES.find((s) => s.id === siteId);
+      if (!site) return { ok: false, message: 'Unknown extraction area.' };
+      const state = mock.getState();
+      const wasExtracting = state.run.running && state.run.activeMode === 'extract';
+      state.run.extractSiteId = site.id;
+      state.run.extractMethod = method;
+      if (wasExtracting) {
+        try {
+          await http.request('/activity/set', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('act-set'),
+              activity_kind: 'extraction',
+              target_type: 'area',
+              target_id: site.id,
+              target_label: site.name,
+              activity_payload: { method },
+            },
+          });
+          await refreshExtractionFromServer(false);
+          mock.notifyExternalHydration();
+          return {
+            ok: true,
+            message: `Switched extraction to ${site.name} (${method === 'deep' ? 'Deep Delve' : 'Surface'})`,
+          };
+        } catch (err) {
+          return actionErrorResult(err, 'Could not update extraction configuration.');
+        }
+      }
+      await refreshExtractionFromServer(false);
+      mock.notifyExternalHydration();
+      return {
+        ok: true,
+        message: `Selected ${site.name} (${method === 'deep' ? 'Deep Delve' : 'Surface'})`,
+      };
+    },
+
+    async resumeExtract(): Promise<ActionResult> {
+      return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)('extract');
+    },
+
+    async abandonExtract(): Promise<ActionResult> {
+      const state = mock.getState();
+      try {
+        await http.request('/activity/clear', {
+          method: 'POST',
+          body: { nonce: makeNonce('act-clear') },
+        });
+        serverExtractionActive = false;
+        if (state.run.activeMode === 'extract') {
+          state.run.activeMode = null;
+          state.run.running = false;
+        }
+        await refreshExtractionFromServer(true);
+        mock.notifyExternalHydration();
+        return { ok: true, message: 'Extraction stopped (server pass progress preserved)' };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not stop extraction right now.');
+      }
+    },
+
+    async startDispatchMission(missionId: string, vehicleId?: string, gearIds?: string[]): Promise<ActionResult> {
+      if (!missionId) return { ok: false, message: 'Select a dispatch offer first.' };
+      const state = mock.getState();
+      const offer = state.dispatch.find((m) => m.id === missionId);
+      const isCourier = offer?.kind === 'courier';
+      try {
+        const res = await http.request<ChefDispatchResponse>('/dispatch/start', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('dispatch-start'),
+            offerId: missionId,
+            ...(isCourier
+              ? { vehicleItemId: vehicleId || null }
+              : { itemIds: Array.isArray(gearIds) ? gearIds : [] }),
+          },
+        });
+        if (res?.dispatch) applyDispatchView(res.dispatch);
+        await refreshProfileAndItems();
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: isCourier
+            ? `Dispatched Courier contract (${offer?.title ?? 'active'})`
+            : `Dispatched Foot contract (${offer?.title ?? 'active'})`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not start dispatch contract right now.');
+      }
+    },
+
+    async cancelDispatchMission(missionId: string): Promise<ActionResult> {
+      if (!missionId) return { ok: false, message: 'Dispatch mission not found.' };
+      try {
+        const res = await http.request<ChefDispatchResponse>('/dispatch/recall', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('dispatch-recall'),
+            missionId,
+          },
+        });
+        if (res?.settlement?.profile) applyProfileSnapshot(res.settlement.profile);
+        if (res?.dispatch) applyDispatchView(res.dispatch);
+        await refreshProfileAndItems();
+        mock.notifyExternalHydration();
+        const s = res?.settlement;
+        const cr = Math.max(0, Math.trunc(toFiniteNum(s?.payout?.credits ?? s?.credits_paid ?? s?.credits) ?? 0));
+        const sc = Math.max(0, Math.trunc(toFiniteNum(s?.payout?.scrap ?? s?.scrap_paid ?? s?.scrap) ?? 0));
+        const parts: string[] = ['Contract recalled'];
+        if (cr > 0) parts.push(`+${cr.toLocaleString()} Cr`);
+        if (sc > 0) parts.push(`+${sc.toLocaleString()} Scrap`);
+        parts.push('gear unlocked');
+        return { ok: true, message: parts.join(' · ') };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not recall dispatch contract right now.');
+      }
+    },
+
+    async claimDispatchMission(_missionId: string): Promise<ActionResult> {
+      // Chef settles due dispatch missions automatically on GET /api/dispatch/me.
+      try {
+        const beforeActive = mock.getState().dispatch.filter((m) => m.status === 'active' || m.status === 'ready').length;
+        const res = await http.request<ChefDispatchResponse>('/dispatch/me');
+        if (res?.dispatch) applyDispatchView(res.dispatch);
+        await refreshProfileAndItems();
+        mock.notifyExternalHydration();
+        const afterActive = mock.getState().dispatch.filter((m) => m.status === 'active' || m.status === 'ready').length;
+        const settled = Math.max(0, beforeActive - afterActive);
+        return {
+          ok: true,
+          message:
+            settled > 0
+              ? `Settled ${settled} completed dispatch contract${settled === 1 ? '' : 's'} & unlocked gear`
+              : 'Dispatch board synced with server',
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not sync dispatch contracts right now.');
+      }
+    },
+
+    async redealDispatchOffers(): Promise<ActionResult> {
+      try {
+        const res = await http.request<ChefDispatchResponse>('/dispatch/reroll', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('dispatch-reroll'),
+          },
+        });
+        if (res?.dispatch) applyDispatchView(res.dispatch);
+        const profile = await http.request<ChefProfileRow>('/profile/me').catch(() => null);
+        if (profile) applyProfileSnapshot(profile);
+        mock.notifyExternalHydration();
+        const cost = Math.max(0, Math.trunc(toFiniteNum(res?.rerolled?.credits_charged) ?? 0));
+        return {
+          ok: true,
+          message: cost > 0 ? `Re-dealt dispatch board (-${cost.toLocaleString()} Cr)` : 'Re-dealt dispatch board',
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not re-deal dispatch offers right now.');
       }
     },
   };
