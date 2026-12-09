@@ -111,7 +111,7 @@ export type InfoPillKind =
 export type ModalSpec =
   | null
   | { type: 'infoPill'; kind: InfoPillKind }
-  | { type: 'inspectItem'; itemId: string }
+  | { type: 'inspectItem'; itemId: string; selectedAffixId?: string }
   | { type: 'weaponShowcase'; itemId: string }
   | { type: 'inspectListing'; listingId: string }
   | { type: 'inspectExternal'; handle: string; slot: GearSlot }
@@ -282,7 +282,7 @@ export function renderModal(
     case 'inspectItem': {
       const item = state.inventory.find((i) => i.id === modal.itemId) ?? state.social.glitchMuseum.find((i) => i.id === modal.itemId);
       if (!item) return null;
-      return renderItemInspect(item, state, null, helpers.getEffectiveDps);
+      return renderItemInspect(item, state, null, helpers.getEffectiveDps, modal.selectedAffixId);
     }
     case 'weaponShowcase': {
       const item =
@@ -2129,6 +2129,7 @@ function renderItemInspect(
   state: GameState,
   listing: MarketListing | null,
   getEffectiveDps: (item: GearItem, vsPreppedBoss?: boolean) => number,
+  selectedAffixId?: string,
 ): { title: string; body: string; foot: string } {
   const boss = BOSSES.find((b) => b.id === state.run.preppedBossId) ?? BOSSES[0];
   const matchup =
@@ -2166,6 +2167,17 @@ function renderItemInspect(
       .join(', ');
     classModLine = `<div style="font-size:10.5px;color:var(--cyan)">Bound to: <strong>${escHtml(h.name)} (${escHtml(h.archetype)})</strong> · ${escHtml(boostStr)}</div>`;
   }
+
+  const affixRolls = getAffixRollPercents(item);
+  const structuredAffixes =
+    item.affixRolls && item.affixRolls.length > 0
+      ? item.affixRolls
+      : hydrateLegacyAffixRolls(item.affixes, item.rollQuality, item.seed ?? hashStringSeed(item.id));
+  const reforgeableAffixes = structuredAffixes.filter((a) => a.reforgeable !== false);
+  const pickedAffix =
+    (selectedAffixId ? reforgeableAffixes.find((a) => a.id === selectedAffixId) : undefined) ??
+    reforgeableAffixes[0] ??
+    null;
 
   let foot: string;
   if (listing) {
@@ -2205,11 +2217,12 @@ function renderItemInspect(
       </div>
     `;
   } else {
+    const canReforge = Boolean(pickedAffix);
     foot = `
       <div class="row wrap" style="width:100%">
         <button class="btn btn-primary btn-xs" data-equip-item="${item.id}">Equip</button>
         <button class="btn btn-xs" data-lock-item="${item.id}">${item.locked ? 'Unlock' : 'Lock'}</button>
-        <button class="btn btn-xs ${reforgeArmed ? 'btn-confirm' : 'btn-cyan'}" ${highRollLeg ? `data-confirm-reforge="${item.id}"` : `data-reforge-item="${item.id}"`}>
+        <button class="btn btn-xs ${reforgeArmed ? 'btn-confirm' : 'btn-cyan'}" ${highRollLeg ? `data-confirm-reforge="${item.id}"` : `data-reforge-item="${item.id}"`} ${pickedAffix ? `data-affix-id="${escHtml(pickedAffix.id)}"` : ''} ${canReforge ? '' : 'disabled'}>
           ${reforgeArmed ? 'High-Roll! Confirm?' : `Reforge (${reforgeScrap}Sc${reforgeCores > 0 ? `+${reforgeCores}C` : ''})`}
         </button>
         ${item.slot === 'shield' ? `<button class="btn btn-xs btn-cyan" data-go-market-sub="shield">Shield Tech →</button>` : ''}
@@ -2263,11 +2276,6 @@ function renderItemInspect(
 
   const itemSyn = getItemSynergies(item, state);
   const bestWith = getLegendaryBestWith(item.legendaryEffect);
-  const affixRolls = getAffixRollPercents(item);
-  const structuredAffixes =
-    item.affixRolls && item.affixRolls.length > 0
-      ? item.affixRolls
-      : hydrateLegacyAffixRolls(item.affixes, item.rollQuality, item.seed ?? hashStringSeed(item.id));
 
   const tierColor = (t: number) =>
     t >= 5 ? 'var(--r-legendary)' : t === 4 ? 'var(--r-epic)' : t === 3 ? 'var(--cyan)' : t === 2 ? 'var(--green)' : 'var(--text-muted)';
@@ -2396,7 +2404,10 @@ function renderItemInspect(
       ${partsAndGimmickHtml}
 
       <div class="panel stack" style="gap:4px">
-        <div class="section-title">Stat Poster, Tiered Affixes (T1–T5) &amp; Boss Matchup</div>
+        <div class="row-between">
+          <div class="section-title">Stat Poster, Tiered Affixes (T1–T5) &amp; Boss Matchup</div>
+          ${!listing && reforgeableAffixes.length > 0 ? `<span style="font-size:9px;color:var(--cyan)">Tap an affix to pick reforge target</span>` : ''}
+        </div>
         <div style="font-size:10.5px;color:var(--text-dim)">
           vs Standard Target: <strong style="color:var(--text)">${fmtNum(stdDps)} DPS</strong> ·
           vs ${escHtml(boss.name)}: <strong style="color:var(--amber)">${fmtNum(bossDps)} DPS</strong>
@@ -2410,13 +2421,16 @@ function renderItemInspect(
               const hi = ar.tier >= 5 || rPct >= 94;
               const good = ar.tier >= 4 || rPct >= 82;
               const cls = hi ? 'affix-max' : good ? 'affix-hi' : '';
+              const canPick = !listing && ar.reforgeable !== false;
+              const isPicked = canPick && pickedAffix?.id === ar.id;
               return `
-                <div class="row-between" style="gap:6px;font-size:10.5px">
+                <div class="row-between" ${canPick ? `data-pick-reforge-affix="${escHtml(ar.id)}"` : ''} style="gap:6px;font-size:10.5px;${canPick ? `cursor:pointer;padding:3px 5px;border-radius:3px;border:1px solid ${isPicked ? 'var(--cyan)' : 'transparent'};background:${isPicked ? 'rgba(63,214,232,0.10)' : 'transparent'};` : ''}">
                   <span class="${cls}" style="display:flex;align-items:center;gap:4px">
                     <span class="tag" style="font-size:8px;padding:0 3px;color:${tCol};border-color:${tCol}66;font-family:var(--font-mono)">T${ar.tier}</span>
                     <span>${escHtml(ar.label)}</span>
                   </span>
                   <span class="row" style="gap:4px;flex-shrink:0">
+                    ${canPick ? `<span class="tag ${isPicked ? 'cyan' : ''}" style="font-size:7.5px;padding:0 4px">${isPicked ? 'REFORGE' : 'PICK'}</span>` : !listing ? `<span class="tag" style="font-size:7.5px;padding:0 4px;opacity:0.6">FIXED</span>` : ''}
                     <span class="mini-bar" style="width:40px;height:4px;margin:0"><span class="mini-bar-fill" style="width:${rPct}%;background:${tCol}"></span></span>
                     <span style="font-family:var(--font-mono);font-size:9px;color:${tCol}">${rPct}%</span>
                   </span>

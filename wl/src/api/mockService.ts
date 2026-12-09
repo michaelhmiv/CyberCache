@@ -5000,7 +5000,7 @@ export class MockGameService implements IGameService {
     return { ok: true, message: `Salvaged ${count} items (+${scrap} Scrap)`, data: { count, scrap } };
   }
 
-  public reforgeItem(itemId: string): ActionResult<GearItem> {
+  public reforgeItem(itemId: string, _affixId?: string): ActionResult<GearItem> {
     const item = this.state.inventory.find((i) => i.id === itemId);
     if (!item) return { ok: false };
     // Reforge: 3x salvage value in scrap (+2 legendary cores on Legendaries)
@@ -6326,7 +6326,7 @@ export class MockGameService implements IGameService {
     return { ok: true, message: `Tint set: ${pal.name}` };
   }
 
-  public crackCache(useAd: boolean): ActionResult<GearItem[]> {
+  public crackCache(useAd: boolean, _adUnitId?: string): ActionResult<GearItem[]> {
     if (useAd) {
       if (Date.now() < this.state.market.adCacheReadyAt) {
         const left = Math.ceil((this.state.market.adCacheReadyAt - Date.now()) / 1000);
