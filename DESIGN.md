@@ -3941,3 +3941,43 @@ music and sound effects stand.
    and sound effects stand as shipped.
 2. **The former closed "no sound" position is superseded for the
    Wasteland Loot product.**
+
+### 2026-12-09 — CrazyGames channel approved (owner-ruled)
+
+The owner approved a new distribution channel and adopted all ten
+recommendations of the CrazyGames submission + SDK plan, 2026-12-09.
+CyberCache ships on CrazyGames as ruled below:
+
+1. **CrazyGames is the third channel, in two stages.** Basic Launch
+   ships first with ads platform-disabled, then Full Launch on
+   invitation. The build is a hosted upload on CrazyGames — no
+   external iframe hosting.
+2. **The rewarded-only law stands on CrazyGames.** No midgame ads
+   and no banners; the two existing rewarded placements are the
+   only ads on this channel. CrazyGames is pre-asked during
+   Preview; the law is amended only if their QA makes it a
+   condition.
+3. **Basic hides the rewarded surfaces.** During Basic, the
+   CrazyGames build hides both rewarded buttons and the Free
+   Boost badges — no dead buttons while ads are platform-disabled.
+   They enable only in the Full build.
+4. **Chef remains the only system of record.** CrazyGames
+   identity links through the SDK User module (token verified
+   server-side); the Data module is NOT used as the save system;
+   Automatic Progress Save is not used.
+5. **Display identity is two-layer.** The CrazyGames
+   username/avatar shows on the Account door; the Chef in-world
+   handle stays canonical for market/boards/profiles.
+6. **Guest progress on CrazyGames login.** If no Chef account is
+   linked to that CrazyGames user, the current guest upgrades in
+   place (progress kept); if a linked account exists, it wins and
+   the local guest is abandoned.
+7. **Cache-ad frequency is unchanged on this channel too** —
+   the uncapped lane, 25-second spacing.
+8. **No in-game purchases at launch** on this channel.
+9. **The Chef-hosted compliance pages are the Privacy/Terms
+   destinations.** `privacy-policy.html`, `data-deletion.html`,
+   and `support.html` on the production Chef origin are the pages
+   linked from Settings.
+10. **PEGI 12 declaration;** orientation/category/tags set in the
+    portal at creation.
