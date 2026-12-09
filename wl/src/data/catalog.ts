@@ -1402,7 +1402,7 @@ export const MASTERY_ORBITS: MasteryOrbitDef[] = [
 export interface ResearchCourseDef {
   id: string;
   name: string;
-  faculty: 'Ballistics' | 'Defense' | 'Salvage' | 'Engineering';
+  faculty: 'Fabrication' | 'Field Mechanics' | 'Logistics & Markets' | 'Xenotech';
   tier: 1 | 2 | 3;
   durationSec: number; // 6h (21600), 48h (172800), 168h (604800)
   costCr: number; // 2,500 / 15,000 / 60,000
@@ -1410,23 +1410,27 @@ export interface ResearchCourseDef {
   syllabus: string;
 }
 
-// 12 courses (4 faculties x 3 tiers), 6h / 48h / 168h, fees 2,500 / 15,000 / 60,000 cr, 10 mastery XP/hr
+// Chef canonical 12 courses (src/content/research.ts: 4 faculties x 3 tiers), 6h / 48h / 168h, fees 2,500 / 15,000 / 60,000 cr, 10 mastery XP/hr
 export const RESEARCH_COURSES: ResearchCourseDef[] = [
-  { id: 'res_bal_1', name: 'Pneumatic Ballistics I', faculty: 'Ballistics', tier: 1, durationSec: 21600, costCr: 2500, bonusText: '+8% Primary Weapon DPS', syllabus: 'Analyzes tungsten rivet chamber pressure curves and spread choke geometry.' },
-  { id: 'res_bal_2', name: 'Harmonic Bore Rifling II', faculty: 'Ballistics', tier: 2, durationSec: 172800, costCr: 15000, bonusText: '+12% Crit Multiplier', syllabus: 'Precision barrel harmonics for sustained critical damage.' },
-  { id: 'res_bal_3', name: 'Apex Element Fusion III', faculty: 'Ballistics', tier: 3, durationSec: 604800, costCr: 60000, bonusText: '+15% Elemental & Boss DPS', syllabus: 'Mastery of 6-element chamber stabilization.' },
+  // Faculty 1 — Fabrication (the Workshop)
+  { id: 'shop_fundamentals', name: 'Shop Fundamentals', faculty: 'Fabrication', tier: 1, durationSec: 21600, costCr: 2500, bonusText: '+2 Craft Quality Shift', syllabus: 'Craft quality shift +2 on every completed craft unit (inside the shared -10...+20 clamp).' },
+  { id: 'production_systems', name: 'Production Systems', faculty: 'Fabrication', tier: 2, durationSec: 172800, costCr: 15000, bonusText: 'Unlocks ×3 Batch Recipes', syllabus: 'Unlocks the three batch recipes — Shield Cell ×3, Patch Kit ×3, Ordnance Charge ×3 — at 2.5× inputs and 2.2× unit time per 3 units.' },
+  { id: 'master_fabricator', name: 'Master Fabricator Certification', faculty: 'Fabrication', tier: 3, durationSec: 604800, costCr: 60000, bonusText: '+3% Gear Temper · +1 Craft Draw', syllabus: 'Crafted gear temper chance +0.03 (inside the 0.30 cap) and +1 generation draw on every crafted gear frame.' },
 
-  { id: 'res_def_1', name: 'Alloy Harmonics I', faculty: 'Defense', tier: 1, durationSec: 21600, costCr: 2500, bonusText: '+12% Max Shield Capacity', syllabus: 'Tunes Prismatek capacitor resonance to stabilize peak shield capacity.' },
-  { id: 'res_def_2', name: 'Bulkhead Mitigation II', faculty: 'Defense', tier: 2, durationSec: 172800, costCr: 15000, bonusText: '+8% Armor Mitigation', syllabus: 'Layered slag-alloy deflection plates.' },
-  { id: 'res_def_3', name: 'Nova Re-Arming III', faculty: 'Defense', tier: 3, durationSec: 604800, costCr: 60000, bonusText: '+20% Shield Recharge & HP', syllabus: 'Rapid barrier recovery protocols.' },
+  // Faculty 2 — Field Mechanics (the bay + the road)
+  { id: 'wrench_basics', name: 'Wrench Basics', faculty: 'Field Mechanics', tier: 1, durationSec: 21600, costCr: 2500, bonusText: '×1.05 Repair Work Rate', syllabus: 'Repair work rate ×1.05 on board jobs you accept and your own self-repair.' },
+  { id: 'powertrain_systems', name: 'Powertrain Systems', faculty: 'Field Mechanics', tier: 2, durationSec: 172800, costCr: 15000, bonusText: '-10% Vehicle Condition Decay', syllabus: 'Your vehicles’ condition decay -10% (stacks multiplicatively with the Fixer Fleet Engineer term).' },
+  { id: 'master_mechanic', name: 'Master Mechanic Certification', faculty: 'Field Mechanics', tier: 3, durationSec: 604800, costCr: 60000, bonusText: '+1 XP / Condition Pt Repaired', syllabus: 'Repair work you perform pays +1 player XP per condition point restored.' },
 
-  { id: 'res_sal_1', name: 'Magnetic Sorting I', faculty: 'Salvage', tier: 1, durationSec: 21600, costCr: 2500, bonusText: '+15% Salvage Scrap Return', syllabus: 'Automates ferrous separation during field salvage.' },
-  { id: 'res_sal_2', name: 'Deep Vault Geology II', faculty: 'Salvage', tier: 2, durationSec: 172800, costCr: 15000, bonusText: '+20% Extraction Essence Yield', syllabus: 'Maps unstable strata beneath Silo Delta and Vault Bore Zero.' },
-  { id: 'res_sal_3', name: 'Relic Appraisal III', faculty: 'Salvage', tier: 3, durationSec: 604800, costCr: 60000, bonusText: '+18% Loot Luck & Core Yield', syllabus: 'Identifies rare and legendary salvage signatures.' },
+  // Faculty 3 — Logistics & Markets (the economy)
+  { id: 'street_economics', name: 'Street Economics', faculty: 'Logistics & Markets', tier: 1, durationSec: 21600, costCr: 2500, bonusText: '+2% Vendor Buyback · +2h Offline Cap', syllabus: 'NPC vendor buyback rate +0.02 on everything you sell (under the 0.90 ceiling), and +2 hours on your offline earnings cap.' },
+  { id: 'supply_chains', name: 'Supply Chains', faculty: 'Logistics & Markets', tier: 2, durationSec: 172800, costCr: 15000, bonusText: '+4h Offline Cap', syllabus: 'Offline earnings cap +4 hours (the 24-hour absolute ceiling still binds).' },
+  { id: 'syndicate_ledger', name: 'Syndicate Ledger', faculty: 'Logistics & Markets', tier: 3, durationSec: 604800, costCr: 60000, bonusText: '-5% Market Fee · +4h Offline Cap', syllabus: 'Market fee reduction +0.05 on all your sales (additive with Darknet Broker), and +4 hours on your offline earnings cap.' },
 
-  { id: 'res_eng_1', name: 'Bench Automation I', faculty: 'Engineering', tier: 1, durationSec: 21600, costCr: 2500, bonusText: '+15% Craft Bench Speed', syllabus: 'Installs pneumatic feeder arms onto your workshop bench.' },
-  { id: 'res_eng_2', name: 'Courier Logistics II', faculty: 'Engineering', tier: 2, durationSec: 172800, costCr: 15000, bonusText: '+15% Dispatch & Vehicle Yield', syllabus: 'Optimizes scrapyard courier routing.' },
-  { id: 'res_eng_3', name: 'Master Telemetry III', faculty: 'Engineering', tier: 3, durationSec: 604800, costCr: 60000, bonusText: '+2h Offline Cap & +10% All XP', syllabus: 'Automated long-watch relay synchronization.' },
+  // Faculty 4 — Xenotech (theory)
+  { id: 'ballistics_theory', name: 'Ballistics Theory', faculty: 'Xenotech', tier: 1, durationSec: 21600, costCr: 2500, bonusText: '+1% Weapon Damage', syllabus: 'Weapon damage +1% everywhere damage is priced.' },
+  { id: 'shield_dynamics', name: 'Shield Dynamics', faculty: 'Xenotech', tier: 2, durationSec: 172800, costCr: 15000, bonusText: '+2% Shield Capacity', syllabus: 'Shield capacity +2% in the survival composite.' },
+  { id: 'void_theory', name: 'Void Theory Certification', faculty: 'Xenotech', tier: 3, durationSec: 604800, costCr: 60000, bonusText: '+1% Boss Dedicated Drop Chance', syllabus: 'Boss dedicated-drop chance +0.01 on every victory roll (on top of the tuned 0.10).' },
 ];
 
 export type SkinSilhouetteId =

@@ -1,4 +1,4 @@
-// Chef Live Adapter — Slices 1–3: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline
+// Chef Live Adapter — Slices 1–4: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline + Hunters/Skills/Action Skills/Cache Rank/Research
 //
 // Slice 1 (Wired):
 //   - restoreSession, startSession, linkAccount, setUsername, signOutToGuest,
@@ -30,9 +30,15 @@
 //   - claimOfflineRecap (POST /api/settle-offline on boot + POST /api/claim-offline hold-and-claim)
 //   - useBeltSlot / useStackItem (POST /api/ops/consume-consumable)
 //   - GET /api/activity-log/me + real-time claim feedEvents feeding state.activityLog
+// Slice 4 (Wired):
+//   - confirmStarterHunter, switchHunter (POST /api/action-skill/set-hunter + GET /api/runtime/items)
+//   - spendSkillPoint (POST /api/ops/train-skill), applyPlannedSkills, respecHunterSkills (POST /api/ops/retrain)
+//   - toggleActionSkillSelected (POST /api/action-skill/select, GET /api/action-skill/me)
+//   - spendCacheRankToken (GET /api/cache-rank/me, POST /api/cache-rank/spend)
+//   - enrollResearch, cancelResearch (GET /api/research/me, POST /api/research/enroll, POST /api/research/cancel)
 //
-// Deliberately left mock (Slices 4-8): bosses, endless, world boss, crafting,
-// extraction, market, vendor, boards, standing, skills, research, dispatch, contracts.
+// Deliberately left mock (Slices 5-8): bosses, endless, world boss, crafting,
+// extraction, market, vendor, boards, standing, dispatch, contracts.
 // Those methods delegate to the internal MockGameService instance (hybrid pattern)
 // and are tagged with the slice that will wire them in SLICE_MAP.
 
@@ -67,7 +73,10 @@ import type { ActionResult, IGameService } from './service';
 import { MockGameService } from './mockService';
 import {
   ALL_LEGENDARY_EFFECTS,
+  CACHE_RANK_TRACKS,
   HUNTER_IDS,
+  HUNTER_SKILL_TREES,
+  RESEARCH_COURSES,
   ROAM_AREAS,
   WEEKLY_RACES,
   WORLD_BOSS_CHASSIS,
@@ -557,8 +566,20 @@ export function mapErrorToPlayerMessage(
     if (error.code === 'Free recovery is not ready yet' || error.body?.reason === 'free_not_ready') {
       return 'Free beacon recovery is not ready yet.';
     }
-    if (error.code === 'Insufficient credits' || error.body?.reason === 'insufficient_credits') {
-      return 'Not enough Credits for instant beacon recovery.';
+    if (error.code === 'Insufficient credits' || error.code === 'insufficient_credits' || error.body?.reason === 'insufficient_credits') {
+      return 'Not enough Credits for that action.';
+    }
+    if (error.code === 'research_already_enrolled') {
+      return 'Another research course is already in progress. Cancel it first to switch.';
+    }
+    if (error.code === 'course_already_completed') {
+      return 'You have already completed this research course.';
+    }
+    if (error.code === 'prerequisite_not_met') {
+      return 'Complete the prerequisite course in this faculty first.';
+    }
+    if (error.code === 'unknown_course') {
+      return 'Unknown research course.';
     }
     if (error.code === 'email_taken') return 'That email is already linked to another account.';
     if (error.code === 'identity_link_conflict') {
@@ -576,7 +597,18 @@ export function mapErrorToPlayerMessage(
     if (error.code === 'invalid_google_token') return 'Google sign-in could not be verified. Try again.';
     if (error.code === 'invalid_apple_token') return 'Apple sign-in could not be verified. Try again.';
 
-    const raw = (error.message ?? '').toLowerCase();
+    const detail = typeof error.body?.detail === 'string' ? error.body.detail : '';
+    const raw = `${error.message ?? ''} ${detail}`.toLowerCase();
+    if (raw.includes('insufficient skill points')) return 'Not enough unspent skill points for this node.';
+    if (raw.includes('missing prerequisites')) return 'Unlock the prerequisite skill node first.';
+    if (raw.includes('already maxed')) return 'That skill node is already at max rank.';
+    if (raw.includes('nothing to respec')) return 'No skill points spent on this hunter to respec.';
+    if (raw.includes('insufficient credits')) return 'Not enough Credits for that action.';
+    if (raw.includes('not qualified')) return 'Unlock this hunter’s keystone skill first to select their Action Skill.';
+    if (raw.includes('not enough cache rank tokens')) return 'Not enough Cache Rank tokens for the next rank.';
+    if (raw.includes('cache rank bonus maxed')) return 'This Cache Rank track is already at max rank.';
+    if (raw.includes('unknown cache rank bonus')) return 'Unknown Cache Rank track.';
+    if (raw.includes('unknown hunter')) return 'Unknown Cache Hunter.';
     if (raw.includes('not enough tokens')) return 'You need at least 1 Cache Key to crack this cache.';
     if (raw.includes('rewarded ad unit') || raw.includes('ad_unit_id')) {
       return 'Rewarded ad caches are only available in the CyberCache mobile app.';
@@ -1010,7 +1042,109 @@ interface ChefProfileRow {
   roaming_survival_state?: Record<string, unknown> | null;
   roaming_consumable_state?: Record<string, unknown> | null;
   offline_hold?: ChefOfflineHold | null;
+  skill_spends?: Record<string, number> | null;
+  action_skill_charge?: number | null;
+  action_skill_selection?: string | null;
+  cache_rank_tokens?: number | null;
+  cache_rank_grant_level?: number | null;
+  cache_rank_spends?: Record<string, number> | null;
+  hunter_loadouts?: Record<string, unknown> | null;
 }
+
+interface ChefActionSkillView {
+  charge?: number;
+  chargeMax?: number;
+  charged?: boolean;
+  selection?: string | null;
+  selected?: string | null;
+  qualified?: string[];
+  noKeystoneNote?: string | null;
+}
+
+interface ChefActionSkillResponse {
+  verified?: boolean;
+  actionSkill?: ChefActionSkillView | null;
+  activeHunterId?: string;
+  selection?: string | null;
+  profile?: ChefProfileRow | null;
+}
+
+interface ChefCacheRankTrackView {
+  id: string;
+  ranks?: number;
+  maxRanks?: number;
+  nextCost?: number | null;
+}
+
+interface ChefCacheRankView {
+  tokens?: number;
+  tokensEarned?: number;
+  level?: number;
+  xpIntoLevel?: number;
+  xpForLevel?: number;
+  tracks?: ChefCacheRankTrackView[];
+}
+
+interface ChefCacheRankResponse {
+  verified?: boolean;
+  cacheRank?: ChefCacheRankView | null;
+  spent?: {
+    bonusId?: string;
+    rankAfter?: number | null;
+    cost?: number | null;
+  } | null;
+  profile?: ChefProfileRow | null;
+}
+
+interface ChefResearchCourseView {
+  id: string;
+  status?: 'completed' | 'enrolled' | 'available' | 'locked';
+}
+
+interface ChefResearchActiveView {
+  courseId: string;
+  courseName?: string;
+  faculty?: string;
+  enrolledAt: string;
+  completesAt: string;
+  remainingMs?: number;
+  progressFraction?: number;
+  costCredits?: number;
+  durationMs?: number;
+}
+
+interface ChefResearchView {
+  courses?: ChefResearchCourseView[];
+  activeEnrollment?: ChefResearchActiveView | null;
+  credits?: number;
+  completedCount?: number;
+  totalCourses?: number;
+}
+
+interface ChefResearchResponse {
+  verified?: boolean;
+  research?: ChefResearchView | null;
+  profile?: ChefProfileRow | null;
+}
+
+type ChefSkillTreeName = 'Gunslinger' | 'Demolition' | 'Scavenger' | 'Fixer';
+
+const HUNTER_TO_CHEF_TREE: Record<HunterId, ChefSkillTreeName> = {
+  vesper: 'Gunslinger',
+  silas: 'Demolition',
+  josie: 'Scavenger',
+  doc: 'Fixer',
+};
+
+const NODE_ID_TO_HUNTER: Map<string, HunterId> = (() => {
+  const map = new Map<string, HunterId>();
+  for (const hid of HUNTER_IDS) {
+    for (const node of HUNTER_SKILL_TREES[hid]) {
+      map.set(node.id, hid);
+    }
+  }
+  return map;
+})();
 
 interface ChefItemRow {
   id: string;
@@ -1046,6 +1180,10 @@ interface ChefOpResponse {
   cells_loaded?: number;
   fuel_units_added?: number;
   vehicle_fuel?: number;
+  node_id?: string;
+  node_points?: number;
+  total_spent?: number;
+  total_price?: number;
 }
 
 interface ChefActivityRow {
@@ -1511,15 +1649,16 @@ export const SLICE_MAP: Record<string, string> = {
   claimOfflineRecap: 'Slice 3 (Wired)',
   useBeltSlot: 'Slice 3 (Wired)',
   useStackItem: 'Slice 3 (Wired)',
-  // Slice 4: Hunters, Skill Trees, Action Skills, Cache Rank & Research (MOCK)
-  confirmStarterHunter: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
-  switchHunter: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
-  spendSkillPoint: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
-  applyPlannedSkills: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
-  respecHunterSkills: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
-  toggleActionSkillSelected: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
-  spendCacheRankToken: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
-  enrollResearch: 'Slice 4 (Hunters, Skills, Cache Rank & Research)',
+  // Slice 4: Hunters, Skill Trees, Action Skills, Cache Rank & Research (WIRED)
+  confirmStarterHunter: 'Slice 4 (Wired)',
+  switchHunter: 'Slice 4 (Wired)',
+  spendSkillPoint: 'Slice 4 (Wired)',
+  applyPlannedSkills: 'Slice 4 (Wired)',
+  respecHunterSkills: 'Slice 4 (Wired)',
+  toggleActionSkillSelected: 'Slice 4 (Wired)',
+  spendCacheRankToken: 'Slice 4 (Wired)',
+  enrollResearch: 'Slice 4 (Wired)',
+  cancelResearch: 'Slice 4 (Wired)',
   // Slice 5: Bosses, Endless Mode & Weekly World Boss (MOCK)
   selectBoss: 'Slice 5 (Bosses, Endless & World Boss)',
   setRiskSetting: 'Slice 5 (Bosses, Endless & World Boss)',
@@ -1626,6 +1765,157 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   let offlineHoldIsRoam = false;
   let lastActivityLogRefreshMs = 0;
   let roamingActivityConfirmed = false;
+
+  // Slice 4 server-authority state (research wall-clock timer + lazy-settle guard)
+  let activeResearchEnrollment: {
+    courseId: string;
+    enrolledAtMs: number;
+    completesAtMs: number;
+    durationMs: number;
+  } | null = null;
+  let researchSettleInFlight = false;
+
+  function resetSlice4State(): void {
+    activeResearchEnrollment = null;
+    researchSettleInFlight = false;
+  }
+
+  function applySkillSpends(spends: Record<string, number> | null | undefined): void {
+    if (!spends || typeof spends !== 'object') return;
+    const state = mock.getState();
+    const byHunter: Record<HunterId, Record<string, number>> = {
+      vesper: {},
+      silas: {},
+      josie: {},
+      doc: {},
+    };
+    for (const [nodeId, rawPts] of Object.entries(spends)) {
+      const pts = toFiniteNum(rawPts);
+      if (pts === null || pts <= 0) continue;
+      const hid = NODE_ID_TO_HUNTER.get(nodeId);
+      if (hid) byHunter[hid][nodeId] = Math.trunc(pts);
+    }
+    for (const hid of HUNTER_IDS) {
+      if (state.hunters[hid]) {
+        state.hunters[hid].skillRanks = byHunter[hid];
+      }
+    }
+  }
+
+  function applyActionSkillView(view: ChefActionSkillView | null | undefined): void {
+    if (!view || typeof view !== 'object') return;
+    const state = mock.getState();
+    const charge = toFiniteNum(view.charge);
+    if (charge !== null) {
+      state.run.actionSkillCharge = Math.max(0, Math.min(100, Math.floor(charge)));
+    }
+    const activeTree = view.selected ?? view.selection ?? null;
+    for (const hid of HUNTER_IDS) {
+      const h = state.hunters[hid];
+      if (!h) continue;
+      h.actionSkillSelected = activeTree === HUNTER_TO_CHEF_TREE[hid];
+    }
+  }
+
+  function applyCacheRankView(view: ChefCacheRankView | null | undefined): void {
+    if (!view || typeof view !== 'object') return;
+    const state = mock.getState();
+    const tokens = toFiniteNum(view.tokens);
+    if (tokens !== null) state.account.cacheTokens = Math.max(0, Math.trunc(tokens));
+    const lvl = toFiniteNum(view.level);
+    if (lvl !== null) state.account.cacheRank = Math.max(1, Math.trunc(lvl));
+    const xpInto = toFiniteNum(view.xpIntoLevel);
+    if (xpInto !== null) state.account.cacheRankXp = Math.max(0, Math.trunc(xpInto));
+    const xpFor = toFiniteNum(view.xpForLevel);
+    if (xpFor !== null && xpFor > 0) state.account.cacheRankXpToNext = Math.trunc(xpFor);
+    if (Array.isArray(view.tracks)) {
+      const perks: Record<string, number> = {};
+      for (const tr of view.tracks) {
+        if (typeof tr.id === 'string' && tr.id) {
+          perks[tr.id] = Math.max(0, Math.trunc(toFiniteNum(tr.ranks) ?? 0));
+        }
+      }
+      state.account.cacheRankPerks = perks;
+    }
+  }
+
+  function applyResearchView(view: ChefResearchView | null | undefined): void {
+    if (!view || typeof view !== 'object') return;
+    const state = mock.getState();
+    const prevActiveId = state.research.activeCourseId;
+    if (Array.isArray(view.courses)) {
+      const completed = view.courses
+        .filter((c) => c.status === 'completed' && typeof c.id === 'string')
+        .map((c) => c.id);
+      state.research.completedIds = completed;
+      if (prevActiveId && completed.includes(prevActiveId) && !view.activeEnrollment) {
+        state.research.justCompletedCourseId = prevActiveId;
+      }
+    }
+    if (view.activeEnrollment && typeof view.activeEnrollment.courseId === 'string') {
+      const e = view.activeEnrollment;
+      const enrolledAtMs = Date.parse(e.enrolledAt);
+      const completesAtMs = Date.parse(e.completesAt);
+      const courseDef = RESEARCH_COURSES.find((c) => c.id === e.courseId);
+      const fallbackDurationMs = (courseDef?.durationSec ?? 21600) * 1000;
+      const durationMs =
+        toFiniteNum(e.durationMs) ??
+        (Number.isFinite(enrolledAtMs) && Number.isFinite(completesAtMs) && completesAtMs > enrolledAtMs
+          ? completesAtMs - enrolledAtMs
+          : fallbackDurationMs);
+      const safeCompletes = Number.isFinite(completesAtMs)
+        ? completesAtMs
+        : Date.now() + Math.max(0, toFiniteNum(e.remainingMs) ?? durationMs);
+      const safeEnrolled = Number.isFinite(enrolledAtMs) ? enrolledAtMs : safeCompletes - durationMs;
+      activeResearchEnrollment = {
+        courseId: e.courseId,
+        enrolledAtMs: safeEnrolled,
+        completesAtMs: safeCompletes,
+        durationMs,
+      };
+      state.research.activeCourseId = e.courseId;
+      state.research.elapsedSec = Math.max(
+        0,
+        Math.min(durationMs / 1000, (Date.now() - safeEnrolled) / 1000),
+      );
+    } else {
+      activeResearchEnrollment = null;
+      state.research.activeCourseId = null;
+      state.research.elapsedSec = 0;
+    }
+    const srvCredits = toFiniteNum(view.credits);
+    if (srvCredits !== null) {
+      state.wallet.credits = Math.max(0, srvCredits);
+    }
+  }
+
+  function syncResearchTimerFromServerClock(): void {
+    const state = mock.getState();
+    if (!activeResearchEnrollment) {
+      state.research.activeCourseId = null;
+      state.research.elapsedSec = 0;
+      return;
+    }
+    const { courseId, enrolledAtMs, completesAtMs, durationMs } = activeResearchEnrollment;
+    const now = Date.now();
+    state.research.activeCourseId = courseId;
+    state.research.elapsedSec = Math.max(0, Math.min(durationMs / 1000, (now - enrolledAtMs) / 1000));
+    if (now >= completesAtMs && !researchSettleInFlight && session.getAccessTokenSync()) {
+      researchSettleInFlight = true;
+      void http
+        .request<ChefResearchResponse>('/research/me')
+        .then((res) => {
+          if (res?.research) {
+            applyResearchView(res.research);
+            mock.notifyExternalHydration();
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          researchSettleInFlight = false;
+        });
+    }
+  }
 
   function resetSlice3State(): void {
     lastClaimedTick = 0;
@@ -1913,6 +2203,29 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     if (profile.offline_hold !== undefined && profile.offline_hold !== null) {
       applyOfflineHold(profile.offline_hold);
     }
+    if (isHunterId(profile.active_hunter_id)) {
+      state.activeHunterId = profile.active_hunter_id;
+      state.account.starterHunterPicked = true;
+    }
+    if (profile.skill_spends && typeof profile.skill_spends === 'object') {
+      applySkillSpends(profile.skill_spends);
+    }
+    const asCharge = toFiniteNum(profile.action_skill_charge);
+    if (asCharge !== null) {
+      state.run.actionSkillCharge = Math.max(0, Math.min(100, Math.floor(asCharge)));
+    }
+    const crTokens = toFiniteNum(profile.cache_rank_tokens);
+    if (crTokens !== null) {
+      state.account.cacheTokens = Math.max(0, Math.trunc(crTokens));
+    }
+    if (profile.cache_rank_spends && typeof profile.cache_rank_spends === 'object') {
+      const perks: Record<string, number> = {};
+      for (const [k, v] of Object.entries(profile.cache_rank_spends)) {
+        const n = toFiniteNum(v);
+        if (n !== null && n >= 0) perks[k] = Math.trunc(n);
+      }
+      state.account.cacheRankPerks = perks;
+    }
   }
 
   function applyItemRow(row: ChefItemRow | null | undefined): GearItem | null {
@@ -2074,14 +2387,18 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       initialBundleSettledForAccount = activeSession.account.id;
     }
 
-    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage, activity log.
-    const [items, activity, snapshot, autoSalvageRes, activityLogPage] = await Promise.all([
-      http.request<ChefItemRow[]>('/runtime/items').catch(() => [] as ChefItemRow[]),
-      http.request<ChefActivityRow | null>('/activity/me').catch(() => null),
-      http.request<ChefSnapshotPayload | null>('/runtime/snapshot').catch(() => null),
-      http.request<ChefAutoSalvageResponse>('/profile/auto-salvage').catch(() => null),
-      http.request<ChefActivityLogPage>('/activity-log/me?limit=40').catch(() => null),
-    ]);
+    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage, activity log, action skill, cache rank, research.
+    const [items, activity, snapshot, autoSalvageRes, activityLogPage, actionSkillRes, cacheRankRes, researchRes] =
+      await Promise.all([
+        http.request<ChefItemRow[]>('/runtime/items').catch(() => [] as ChefItemRow[]),
+        http.request<ChefActivityRow | null>('/activity/me').catch(() => null),
+        http.request<ChefSnapshotPayload | null>('/runtime/snapshot').catch(() => null),
+        http.request<ChefAutoSalvageResponse>('/profile/auto-salvage').catch(() => null),
+        http.request<ChefActivityLogPage>('/activity-log/me?limit=40').catch(() => null),
+        http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null),
+        http.request<ChefCacheRankResponse>('/cache-rank/me').catch(() => null),
+        http.request<ChefResearchResponse>('/research/me').catch(() => null),
+      ]);
 
     const state = mock.getState();
 
@@ -2140,6 +2457,11 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     // 5. Hydrate Vehicles & Gear Inventory (canonical from /api/runtime/items)
     applyItemsList(Array.isArray(items) ? items : []);
+
+    // 5b. Hydrate Slice 4 views: Action Skill, Cache Rank (observe-and-grant), Research (lazy-settled)
+    if (actionSkillRes?.actionSkill) applyActionSkillView(actionSkillRes.actionSkill);
+    if (cacheRankRes?.cacheRank) applyCacheRankView(cacheRankRes.cacheRank);
+    if (researchRes?.research) applyResearchView(researchRes.research);
 
     // 6. Hydrate Active Activity (from /api/activity/me)
     if (activity && activity.active_action) {
@@ -2708,6 +3030,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       lastSnapshotObject = {};
       junkItemIds.clear();
       resetSlice3State();
+      resetSlice4State();
       mock.resetForFreshSession(true);
 
       try {
@@ -2736,6 +3059,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         lastSnapshotObject = {};
         junkItemIds.clear();
         resetSlice3State();
+        resetSlice4State();
         mock.resetForFreshSession(false);
         return { ok: true, message: 'Account data permanently deleted.' };
       } catch (err) {
@@ -3359,6 +3683,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         state.run.tickGainToast = null;
       }
 
+      // Keep server-owned research progress synced to real wall clock on every tick.
+      syncResearchTimerFromServerClock();
+
       // Server-owned death state: reflect countdown only; never clear death locally without POST /api/resurrect.
       if (serverDeathRecord) {
         const remainingSec = (serverDeathRecord.freeReadyAtMs - Date.now()) / 1000;
@@ -3411,7 +3738,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
 
       // Unwired modes (boss, endless, craft, extract, or idle) delegate to MockGameService until Slices 5–6.
+      const prevResearchCompleted = [...state.research.completedIds];
+      const prevJustCompleted = state.research.justCompletedCourseId;
       mock.advanceTime(dtSeconds);
+      // Restore server-owned research state so mock never fabricates research progress or completions.
+      state.research.completedIds = prevResearchCompleted;
+      state.research.justCompletedCourseId = prevJustCompleted;
+      syncResearchTimerFromServerClock();
     },
 
     async resurrectNow(): Promise<ActionResult> {
@@ -3542,6 +3875,292 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         return { ok: true, message: `Used ${stk.name}` };
       } catch (err) {
         return actionErrorResult(err, `Could not use ${stk.name}. Try again.`);
+      }
+    },
+
+    // ---- Slice 4 Wired Methods: Hunters, Skill Trees, Action Skills, Cache Rank & Research ----
+
+    async confirmStarterHunter(hunterId: HunterId): Promise<ActionResult> {
+      if (!isHunterId(hunterId)) return { ok: false, message: 'Unknown Cache Hunter.' };
+      try {
+        const res = await http.request<ChefActionSkillResponse>('/action-skill/set-hunter', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('set-hunter'),
+            hunterId,
+          },
+        });
+        const state = mock.getState();
+        state.activeHunterId = hunterId;
+        state.account.starterHunterPicked = true;
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.actionSkill) applyActionSkillView(res.actionSkill);
+        await refreshItemsFromServer();
+        const name = state.hunters[hunterId]?.name ?? hunterId;
+        return { ok: true, message: `Selected ${name} as Primary Hunter` };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not set starter hunter. Try again.');
+      }
+    },
+
+    async switchHunter(hunterId: HunterId): Promise<ActionResult> {
+      if (!isHunterId(hunterId)) return { ok: false, message: 'Unknown Cache Hunter.' };
+      try {
+        const res = await http.request<ChefActionSkillResponse>('/action-skill/set-hunter', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('set-hunter'),
+            hunterId,
+          },
+        });
+        const state = mock.getState();
+        state.activeHunterId = hunterId;
+        state.account.starterHunterPicked = true;
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.actionSkill) applyActionSkillView(res.actionSkill);
+        await refreshItemsFromServer();
+        const name = state.hunters[hunterId]?.name ?? hunterId;
+        return { ok: true, message: `Fielded ${name}` };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not switch hunter right now. Try again.');
+      }
+    },
+
+    async spendSkillPoint(nodeId: string, count = 1): Promise<ActionResult> {
+      const targetCount = Math.max(1, Math.min(5, Math.floor(count)));
+      const state = mock.getState();
+      const h = state.hunters[state.activeHunterId];
+      const nodeDef = HUNTER_SKILL_TREES[h.id]?.find((n) => n.id === nodeId);
+      let trained = 0;
+      let lastRank = h.skillRanks[nodeId] ?? 0;
+      let lastErr: unknown = null;
+
+      for (let i = 0; i < targetCount; i++) {
+        try {
+          const res = await http.request<ChefOpResponse>('/ops/train-skill', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('train-skill'),
+              node_id: nodeId,
+            },
+          });
+          if (res?.profile) applyProfileSnapshot(res.profile);
+          if (typeof res?.node_points === 'number') lastRank = res.node_points;
+          else lastRank = mock.getState().hunters[state.activeHunterId]?.skillRanks[nodeId] ?? lastRank + 1;
+          trained++;
+        } catch (err) {
+          lastErr = err;
+          break;
+        }
+      }
+
+      if (trained === 0) {
+        return actionErrorResult(lastErr, 'Could not train skill node.');
+      }
+
+      const asRes = await http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null);
+      if (asRes?.actionSkill) applyActionSkillView(asRes.actionSkill);
+      recomputeVitals(mock.getState());
+      mock.notifyExternalHydration();
+
+      const label = nodeDef ? `${nodeDef.name} Rank ${lastRank}/${nodeDef.maxRank}` : `${nodeId} Rank ${lastRank}`;
+      const costPts = (nodeDef?.pointCost ?? 1) * trained;
+      return {
+        ok: true,
+        message: `${label} (-${costPts} pt${costPts > 1 ? 's' : ''})`,
+      };
+    },
+
+    async applyPlannedSkills(plannedRanks: Record<string, number>): Promise<ActionResult> {
+      const state = mock.getState();
+      const h = state.hunters[state.activeHunterId];
+      const tree = HUNTER_SKILL_TREES[h.id] ?? [];
+      const current = h.skillRanks;
+
+      // Validate no reductions & order deltas by tier ascending so prerequisites land first.
+      const steps: Array<{ nodeId: string; tier: number; adds: number }> = [];
+      for (const node of tree) {
+        const curRk = current[node.id] ?? 0;
+        const targetRk = Math.max(0, Math.floor(plannedRanks[node.id] ?? curRk));
+        if (targetRk < curRk) {
+          return { ok: false, message: 'Planner cannot reduce committed ranks without Respec.' };
+        }
+        if (targetRk > node.maxRank) {
+          return { ok: false, message: 'Invalid planned node rank.' };
+        }
+        if (targetRk > curRk) {
+          steps.push({ nodeId: node.id, tier: node.tier, adds: targetRk - curRk });
+        }
+      }
+
+      if (steps.length === 0) {
+        return { ok: false, message: 'No new skill ranks planned.' };
+      }
+
+      steps.sort((a, b) => a.tier - b.tier);
+      let trainedCalls = 0;
+      let lastErr: unknown = null;
+
+      outer: for (const step of steps) {
+        for (let i = 0; i < step.adds; i++) {
+          try {
+            const res = await http.request<ChefOpResponse>('/ops/train-skill', {
+              method: 'POST',
+              body: {
+                nonce: makeNonce('train-plan'),
+                node_id: step.nodeId,
+              },
+            });
+            if (res?.profile) applyProfileSnapshot(res.profile);
+            trainedCalls++;
+          } catch (err) {
+            lastErr = err;
+            break outer;
+          }
+        }
+      }
+
+      const asRes = await http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null);
+      if (asRes?.actionSkill) applyActionSkillView(asRes.actionSkill);
+      recomputeVitals(mock.getState());
+      mock.notifyExternalHydration();
+
+      if (trainedCalls === 0) {
+        return actionErrorResult(lastErr, 'Could not commit skill plan.');
+      }
+      if (lastErr) {
+        return {
+          ok: true,
+          message: `Partially committed ${trainedCalls} rank${trainedCalls > 1 ? 's' : ''} (${mapErrorToPlayerMessage(lastErr, 'stopped early')})`,
+        };
+      }
+      return {
+        ok: true,
+        message: `Committed Skill Plan (+${trainedCalls} rank${trainedCalls > 1 ? 's' : ''})`,
+      };
+    },
+
+    async respecHunterSkills(): Promise<ActionResult> {
+      try {
+        const res = await http.request<ChefOpResponse>('/ops/retrain', {
+          method: 'POST',
+          body: { nonce: makeNonce('retrain') },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        const asRes = await http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null);
+        if (asRes?.actionSkill) applyActionSkillView(asRes.actionSkill);
+        recomputeVitals(mock.getState());
+        mock.notifyExternalHydration();
+        const price = Math.max(0, Number(res?.total_price ?? 0) || 0);
+        return {
+          ok: true,
+          message: price > 0 ? `Respecced skills (-${price.toLocaleString()} Cr)` : 'Respecced skills',
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not respec skills right now.');
+      }
+    },
+
+    async toggleActionSkillSelected(): Promise<ActionResult> {
+      const state = mock.getState();
+      const h = state.hunters[state.activeHunterId];
+      const nextTree: ChefSkillTreeName | null = h.actionSkillSelected ? null : HUNTER_TO_CHEF_TREE[h.id];
+      try {
+        const res = await http.request<ChefActionSkillResponse>('/action-skill/select', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('action-skill-select'),
+            tree: nextTree,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.actionSkill) {
+          applyActionSkillView(res.actionSkill);
+        } else {
+          const fresh = await http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null);
+          if (fresh?.actionSkill) applyActionSkillView(fresh.actionSkill);
+        }
+        mock.notifyExternalHydration();
+        const isNowSelected = mock.getState().hunters[state.activeHunterId]?.actionSkillSelected ?? false;
+        return {
+          ok: true,
+          message: isNowSelected ? `${h.actionSkillName} selected` : 'Action Skill cleared',
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not update Action Skill selection.');
+      }
+    },
+
+    async spendCacheRankToken(perkKey: string): Promise<ActionResult> {
+      const track = CACHE_RANK_TRACKS.find((t) => t.key === perkKey);
+      try {
+        const res = await http.request<ChefCacheRankResponse>('/cache-rank/spend', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('cache-rank-spend'),
+            bonusId: perkKey,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.cacheRank) applyCacheRankView(res.cacheRank);
+        recomputeVitals(mock.getState());
+        mock.notifyExternalHydration();
+        const rankAfter = res?.spent?.rankAfter ?? mock.getState().account.cacheRankPerks[perkKey] ?? 1;
+        const cost = res?.spent?.cost ?? 1;
+        return {
+          ok: true,
+          message: `${track?.name ?? perkKey} Rank ${rankAfter} (-${cost} token${cost > 1 ? 's' : ''})`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not spend Cache Rank token.');
+      }
+    },
+
+    async enrollResearch(courseId: string): Promise<ActionResult> {
+      const course = RESEARCH_COURSES.find((c) => c.id === courseId);
+      try {
+        const res = await http.request<ChefResearchResponse>('/research/enroll', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('research-enroll'),
+            courseId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.research) applyResearchView(res.research);
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: `Enrolled: ${course?.name ?? courseId}`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not enroll in research course.');
+      }
+    },
+
+    async cancelResearch(): Promise<ActionResult> {
+      try {
+        const res = await http.request<ChefResearchResponse>('/research/cancel', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('research-cancel'),
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.research) {
+          applyResearchView(res.research);
+        } else {
+          activeResearchEnrollment = null;
+          mock.getState().research.activeCourseId = null;
+          mock.getState().research.elapsedSec = 0;
+        }
+        mock.notifyExternalHydration();
+        return {
+          ok: true,
+          message: 'Research cancelled (progress and fee forfeited)',
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not cancel research course.');
       }
     },
   };

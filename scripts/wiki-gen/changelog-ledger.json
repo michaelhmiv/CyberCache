@@ -16,6 +16,10 @@
         {
           "number": 676,
           "title": "Wasteland Loot Wire-Up Slice 2: Gear, Loadout, Salvage, Reforge, Presets, Vehicles & Caches"
+        },
+        {
+          "number": 677,
+          "title": "Wasteland Loot Wire-Up Slice 3: Roaming Loop, 3s Tick Claims, Death/Resurrect & Offline Hold-and-Claim"
         }
       ]
     },
