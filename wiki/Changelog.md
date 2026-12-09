@@ -2,6 +2,10 @@
 
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
+## 2026-12-08 — Wasteland Loot lands in the repository
+
+- **The Wasteland Loot client joins the build** — the self-contained Wasteland Loot client (`wl/`) is now landed in the repository and wired into the app's build pipeline (`npm run build` emits the Wasteland Loot bundle and its local assets into `dist/` with zero external network requests). Server logic, migrations, and game balance are untouched; the client currently runs against its local mock service while Slices 1–8 wire it to Chef.
+
 ## 2026-12-05 — The wiki tells the truth
 
 - **Every mechanics page checked against the game** — a full audit of the wiki against the shipped code corrected the pages that had drifted: cache-forged Legendaries do roll legendary effects (from the 8-effect cache-eligible set), there is no free daily cache and no daily cap, the Max HP formula now includes the Cache Rank Thick Skin bonus, the Workshop catalog counts read 90 recipes with 31 consumable recipes and 12 vendor-excluded types, retired materials and names print correctly (Scrap, Tech Fragments, Harrow, the Dune Tyrant), and the [[World Boss]] page now says plainly that the server is live while its in-game screen has not shipped yet. No game mechanics changed — only the words about them.
