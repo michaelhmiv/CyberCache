@@ -481,7 +481,7 @@ describe('world boss routes — JWT identity', () => {
 
   it('rejects a body playerId that disagrees with the token (403)', async () => {
     const { base } = await boot();
-    const tokenA = issueAccessToken(SECRET, A, false, MON_DEC_07);
+    const tokenA = issueAccessToken(SECRET, A, false);
     const res = await fetch(`${base}/api/world-boss/attempt`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenA}` },
@@ -492,7 +492,7 @@ describe('world boss routes — JWT identity', () => {
 
   it('never reads a claimed damage — the server roll lands on the token identity', async () => {
     const { base, worldBossStore } = await boot();
-    const tokenA = issueAccessToken(SECRET, A, false, MON_DEC_07);
+    const tokenA = issueAccessToken(SECRET, A, false);
     const res = await fetch(`${base}/api/world-boss/attempt`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenA}` },
