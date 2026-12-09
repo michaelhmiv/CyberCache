@@ -94,11 +94,11 @@ export async function verifyCrazyGamesToken(
   if (!key) throw new CrazyGamesTokenError('unknown_kid');
   const verifier = createVerify('RSA-SHA256');
   verifier.update(`${headerB64}.${payloadB64}`);
-  let signatureOk = false;
+  let signatureOk: boolean;
   try {
     signatureOk = verifier.verify(key, Buffer.from(signatureB64, 'base64url'));
   } catch {
-    signatureOk = false;
+    throw new CrazyGamesTokenError('bad_signature');
   }
   if (!signatureOk) throw new CrazyGamesTokenError('bad_signature');
 

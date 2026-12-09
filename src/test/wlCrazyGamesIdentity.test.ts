@@ -97,12 +97,12 @@ describe('CrazyGames adapter user module', () => {
   });
 
   it('auth listener maps users and unsubscribes', async () => {
-    let captured: ((user: CrazyGamesUserLike | null) => void) | null = null;
+    const captured: Array<(user: CrazyGamesUserLike | null) => void> = [];
     const removeAuthListener = vi.fn();
     const adapter = new CrazyGamesPlatformAdapter({
       sdk: fakeSdk(null, {
         addAuthListener: (cb) => {
-          captured = cb;
+          captured.push(cb);
         },
         removeAuthListener,
       }),
@@ -110,8 +110,9 @@ describe('CrazyGames adapter user module', () => {
     });
     const seen: unknown[] = [];
     const off = adapter.addPortalAuthListener((user) => seen.push(user));
-    captured?.({ username: 'Mid', profilePictureUrl: 'https://img.example/m.png' });
-    captured?.(null);
+    expect(captured).toHaveLength(1);
+    captured[0]({ username: 'Mid', profilePictureUrl: 'https://img.example/m.png' });
+    captured[0](null);
     expect(seen).toEqual([{ username: 'Mid', avatarUrl: 'https://img.example/m.png' }, null]);
     off();
     expect(removeAuthListener).toHaveBeenCalledTimes(1);
@@ -132,11 +133,12 @@ describe('CrazyGames login surfaces (slice 6)', () => {
     const { renderModal } = await import('../../wl/src/ui/modals');
     const state = { account: { isGuest: true } } as unknown as GameState;
     const res = renderModal({ type: 'authPrompt', reason: 'Sign in to continue.' }, state, statsStub, helpersStub);
-    expect(res.body).toContain('Login with CrazyGames');
-    expect(res.body).toContain('data-link-provider="crazygames"');
-    expect(res.body).not.toContain('Sign in with Google');
-    expect(res.body).not.toContain('Sign in with Apple');
-    expect(res.foot).toContain('Stay as Guest');
+    expect(res).not.toBeNull();
+    expect(res!.body).toContain('Login with CrazyGames');
+    expect(res!.body).toContain('data-link-provider="crazygames"');
+    expect(res!.body).not.toContain('Sign in with Google');
+    expect(res!.body).not.toContain('Sign in with Apple');
+    expect(res!.foot).toContain('Stay as Guest');
   });
 
   it('auth prompt in a normal build keeps Google and Apple', async () => {
@@ -144,9 +146,10 @@ describe('CrazyGames login surfaces (slice 6)', () => {
     const { renderModal } = await import('../../wl/src/ui/modals');
     const state = { account: { isGuest: true } } as unknown as GameState;
     const res = renderModal({ type: 'authPrompt', reason: 'Sign in to continue.' }, state, statsStub, helpersStub);
-    expect(res.body).toContain('Sign in with Google');
-    expect(res.body).toContain('Sign in with Apple');
-    expect(res.body).not.toContain('Login with CrazyGames');
+    expect(res).not.toBeNull();
+    expect(res!.body).toContain('Sign in with Google');
+    expect(res!.body).toContain('Sign in with Apple');
+    expect(res!.body).not.toContain('Login with CrazyGames');
   });
 
   it('Hunter Account door: CrazyGames build hides external logins; linked door shows the portal identity', async () => {
