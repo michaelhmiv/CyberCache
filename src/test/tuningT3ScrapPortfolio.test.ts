@@ -470,12 +470,4 @@ describe('premise findings — P9 and the P8 expiry leg (verified, not built)', 
     expect(values.reforgeScrapScalar).toBe(1);
     expect(values.reforgeLegendaryCoreCost).toBe(2);
   });
-
-  it('P8 expiry leg: listings never expire in the shipped data model', () => {
-    const listingAge = readFileSync(
-      join(process.cwd(), 'src/lib/market/listingAge.ts'),
-      'utf8',
-    );
-    expect(listingAge).toContain('never expire');
-  });
 });

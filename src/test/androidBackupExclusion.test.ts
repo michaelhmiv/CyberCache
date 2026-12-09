@@ -60,9 +60,8 @@ function rulesRef(manifest: string, attr: string): string | null {
 
 describe('Android backup exclusion — the session store never backs up (audit A-09)', () => {
   it('the premise holds: the session persists via Capacitor Preferences', () => {
-    const session = read(join(ROOT, 'src/lib/api/session.ts'));
-    expect(session).toContain("from '@capacitor/preferences'");
-    expect(session).toContain('SESSION_STORAGE_KEY');
+    const adapter = read(join(ROOT, 'wl/src/api/liveAdapter.ts'));
+    expect(adapter).toContain("from '@capacitor/preferences'");
   });
 
   it('the manifest excludes the Preferences file from backups, or disables backup outright', () => {

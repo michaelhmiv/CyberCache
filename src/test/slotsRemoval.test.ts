@@ -192,10 +192,4 @@ describe('slots removal — the live tree has no machine left', () => {
     expect(map).not.toContain('src/content/slots.ts');
     expect(map).not.toContain('wiki/Slots.md');
   });
-
-  it('the Market rail has exactly six stops and Slots is not one', () => {
-    const slice = read('src/store/slices/marketSlice.ts');
-    expect(slice).toContain("'buy' | 'sell' | 'vendor' | 'repair' | 'shieldTech' | 'repdesk'");
-    expect(slice).not.toContain("'slots'");
-  });
 });

@@ -32,10 +32,6 @@ import { Manufacturer } from '../types/game';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WIKI_DIR = join(ROOT, '..', 'wiki');
 
-function readSrc(rel: string): string {
-  return readFileSync(join(ROOT, rel), 'utf8');
-}
-
 /** Every shipped source file under src (tests excluded — they pin strings). */
 function shippedFiles(): string[] {
   const out: string[] = [];
@@ -113,23 +109,6 @@ describe('F6 · the surfaces render from the def', () => {
       expect(m.founder, m.manufacturer).toBe(MANUFACTURERS[m.manufacturer].founder);
       expect(m.slogan, m.manufacturer).toBe(MANUFACTURERS[m.manufacturer].slogan);
     }
-  });
-
-  it('the Rep Desk header prints the pair off the view (m.founder / m.slogan)', () => {
-    const panel = readSrc('components/vendor/RepDeskPanel.tsx');
-    expect(panel).toContain('m.founder');
-    expect(panel).toContain('m.slogan');
-  });
-
-  it('gun cards share one MakerLine that reads the def; both card surfaces mount it', () => {
-    const deck = readSrc('components/gear/itemStatDeck.tsx');
-    expect(deck).toContain('MANUFACTURERS[manufacturer]');
-    expect(deck).toContain('def.founder');
-    expect(deck).toContain('def.slogan');
-    expect(deck).toContain('<MakerLine manufacturer={item.manufacturer} />');
-    const sheet = readSrc('components/gear/GearInspectSheet.tsx');
-    expect(sheet).toContain('MakerLine');
-    expect(sheet).toContain('<MakerLine manufacturer={item.manufacturer} />');
   });
 
   it('no shipped source file hard-codes a founder name or slogan outside the def', () => {

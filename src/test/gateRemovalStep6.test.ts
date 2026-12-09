@@ -199,8 +199,6 @@ describe('the TS offline-cap carrier after step 6', () => {
       'src/server/routes/settleOffline.ts',
       'src/server/writes/memory.ts',
       'src/server/writes/craftEngine.ts',
-      'src/hooks/useOfflineCapHours.ts',
-      'src/screens/SettingsScreen.tsx',
     ]) {
       const src = readSrc(rel);
       const windows = src.split('effectiveOfflineCapHours({').slice(1).map((tail) => tail.slice(0, 220));

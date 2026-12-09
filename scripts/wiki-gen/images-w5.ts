@@ -87,8 +87,10 @@ import {
 } from '../../src/lib/pixel/ordnanceGrammar';
 import { CLASS_MOD_TREE_ORDER, classModGrammar } from '../../src/lib/pixel/classModGrammar';
 import { RELIC_FORM_ROWS, relicGrammar } from '../../src/lib/pixel/relicGrammar';
-import type { ShowcaseItemPayload } from '../../src/lib/api/verifiedOps';
-import { showcaseWeaponInput } from '../../src/lib/pixel/showcaseWeaponInput';
+import {
+  showcaseWeaponInput,
+  type ShowcaseItemPayload,
+} from '../../src/lib/pixel/showcaseWeaponInput';
 import { encodePng } from '../../src/lib/pixel/pngCodec';
 import { DropSource, Element, Rarity } from '../../src/types/game';
 import type { ClassMod, GearItem, Ordnance, Relic, Shield } from '../../src/types/items';
