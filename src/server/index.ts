@@ -10,7 +10,7 @@
  * reachable from the browser bundle.
  */
 
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express from 'express';
 import path from 'node:path';
 import { mountActionSkillRoutes, mountCacheRankRoutes, mountChefHealthRoute, mountContractsRoutes, mountCosmeticsRoutes, mountDispatchRoutes, mountExtractionRoutes, mountGameplayRoutes, mountLoginStreakRoutes, mountMilestonesRoutes, mountResearchRoutes, mountStandingRoutes, mountWorldBossRoutes } from './gameplay/routes';
 import { PgChefGameplayStore } from './gameplay/store';
@@ -28,42 +28,13 @@ import { PgEconomyStore } from './economy/store';
 import { EconomyConfig } from './economy/config';
 import { fcmSenderFromEnv } from './jobs/fcm';
 import { isWebClientEnabled, mountWebClient } from './webClient';
+import { apiCors } from './cors';
 
 const PORT = Number(process.env.PORT) || 3000;
 const DIST_DIR = path.resolve(__dirname, '../../dist');
 
-const NATIVE_API_ORIGINS = new Set([
-  'http://localhost',
-  'https://localhost',
-  'capacitor://localhost',
-  'ionic://localhost',
-]);
-
-function isAllowedApiOrigin(origin?: string): boolean {
-  if (!origin) return false;
-  if (NATIVE_API_ORIGINS.has(origin)) return true;
-  // Hosted browser builds are same-origin, but keeping the production host in
-  // this allow-list makes API smoke tests and future custom-domain moves safe.
-  return /^https:\/\/[a-z0-9-]+\.up\.railway\.app$/i.test(origin);
-}
-
-function apiCors(req: Request, res: Response, next: NextFunction): void {
-  const origin = req.headers.origin;
-  if (typeof origin === 'string' && isAllowedApiOrigin(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
-    res.setHeader('Access-Control-Max-Age', '86400');
-  }
-
-  if (req.method === 'OPTIONS') {
-    res.status(204).end();
-    return;
-  }
-
-  next();
-}
+// API CORS lives in ./cors (native + Railway origins, plus the
+// CHEF_CORS_ORIGINS env allowlist for portal iframes — CrazyGames slice 3).
 
 const app = express();
 app.use('/api', apiCors);
