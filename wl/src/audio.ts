@@ -18,6 +18,7 @@ class AudioEngine {
   public soundEnabled = true;
   public musicEnabled = true;
   public muted = false;
+  private externalMuteOverride = false;
   public masterVolume = 0.75; // 0..1
 
   public unlock(): void {
@@ -52,13 +53,49 @@ class AudioEngine {
     this.startBgmIfEnabled();
   }
 
+  private effectiveMuted(): boolean {
+    return this.muted || this.externalMuteOverride;
+  }
+
+  /**
+   * External-mute override (PLAN.md section 4.8): ORs with the profile
+   * muted flag, so profile sync, the CrazyGames settings listener and ad
+   * mute can never fight. True forces silence regardless of in-game toggles.
+   */
+  public setExternalMuteOverride(muted: boolean): void {
+    this.externalMuteOverride = muted;
+    this.applyEffectiveAudioState();
+  }
+
+  public isExternallyMuted(): boolean {
+    return this.externalMuteOverride;
+  }
+
+  public isEffectivelyMuted(): boolean {
+    return this.effectiveMuted();
+  }
+
+  private applyEffectiveAudioState(): void {
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.effectiveSfxGain(), this.ctx.currentTime, 0.015);
+    }
+    if (this.bgm) {
+      this.bgm.volume = this.effectiveBgmVolume();
+    }
+    if ((this.effectiveMuted() || !this.musicEnabled) && this.bgm) {
+      this.bgm.pause();
+    } else if (!this.effectiveMuted() && this.musicEnabled && this.unlocked) {
+      this.startBgmIfEnabled();
+    }
+  }
+
   private effectiveSfxGain(): number {
-    if (this.muted || !this.soundEnabled) return 0;
+    if (this.effectiveMuted() || !this.soundEnabled) return 0;
     return Math.max(0, Math.min(1, this.masterVolume));
   }
 
   private effectiveBgmVolume(): number {
-    if (this.muted || !this.musicEnabled) return 0;
+    if (this.effectiveMuted() || !this.musicEnabled) return 0;
     return Math.max(0, Math.min(1, this.masterVolume)) * 0.28;
   }
 
@@ -71,21 +108,11 @@ class AudioEngine {
     if (typeof muted === 'boolean') {
       this.muted = muted;
     }
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.effectiveSfxGain(), this.ctx.currentTime, 0.015);
-    }
-    if (this.bgm) {
-      this.bgm.volume = this.effectiveBgmVolume();
-    }
-    if ((this.muted || !music) && this.bgm) {
-      this.bgm.pause();
-    } else if (!this.muted && music && this.unlocked) {
-      this.startBgmIfEnabled();
-    }
+    this.applyEffectiveAudioState();
   }
 
   private startBgmIfEnabled(): void {
-    if (this.muted || !this.musicEnabled || !this.unlocked) return;
+    if (this.effectiveMuted() || !this.musicEnabled || !this.unlocked) return;
     if (!this.bgm) {
       this.bgm = new Audio('assets/audio/bgm_wasteland.wav');
       this.bgm.loop = true;
@@ -99,7 +126,7 @@ class AudioEngine {
   }
 
   private ensureCtx(): { ctx: AudioContext; out: AudioNode } | null {
-    if (this.muted || !this.soundEnabled || !this.unlocked || !this.ctx || !this.masterGain) return null;
+    if (this.effectiveMuted() || !this.soundEnabled || !this.unlocked || !this.ctx || !this.masterGain) return null;
     if (this.masterVolume <= 0.001) return null;
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();

@@ -15,6 +15,13 @@ export interface RewardedAdResult {
 export interface PlatformAdapter {
   readonly name: string;
   getPlatform(): PlatformKind;
+  /**
+   * Optional lifecycle hooks (PLAN.md section 4.3). Adapters that do not
+   * implement them (web, native) are unaffected. Implementations fire SDK
+   * events only on transitions, so per-frame sync calls are harmless.
+   */
+  onLoadingStart?(): void;
+  syncPlayableState?(playing: boolean): void;
   showRewardedAd(placement: string): Promise<RewardedAdResult>;
   cloudSave<T>(key: string, data: T): Promise<boolean>;
   cloudLoad<T>(key: string): Promise<T | null>;

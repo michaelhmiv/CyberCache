@@ -10,3 +10,5 @@ supabase/.temp/
 
 # Written by the wiki publish workflow at publish time; never committed.
 wiki/.sync-sha
+dist-crazygames/
+cybercache-crazygames.zip

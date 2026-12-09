@@ -25,6 +25,7 @@ import {
   type SkillTemplateId,
 } from './data/catalog';
 import { getPlatformAdapter, loadSavedJson, registerAutoSave, saveJson } from './platform';
+import { installCrazyGamesPlatformAdapterIfAvailable } from './platform.crazygames';
 import { installNativePlatformAdapterIfAvailable } from './platform.native';
 import { audio } from './audio';
 import { icon } from './ui/icons';
@@ -232,7 +233,15 @@ class CyberCacheApp {
   }
 
   public async boot(): Promise<void> {
-    installNativePlatformAdapterIfAvailable();
+    // Order: CrazyGames, then native, then web (PLAN.md section 4.1). The
+    // CrazyGames installer awaits SDK init with a bounded wait and fires
+    // loadingStart on success, before service creation and session restore
+    // below; on disabled/timeout/error it leaves the web adapter active
+    // and shows the player nothing, and native may still install.
+    const crazyGamesInstalled = await installCrazyGamesPlatformAdapterIfAvailable();
+    if (!crazyGamesInstalled) {
+      installNativePlatformAdapterIfAvailable();
+    }
     this.api = createGameService();
     const topEl = document.getElementById('top-bar');
     if (topEl) topEl.innerHTML = renderTopBar(this.api.getState(), this.api.getComputedStats(), this.activeTab, true);
@@ -374,6 +383,29 @@ class CyberCacheApp {
       mode: st.run.activeMode,
       tab: this.activeTab,
     };
+    // Single lifecycle choke point (PLAN.md section 4.3): playable means a
+    // started, hydrated session with no death overlay up. The adapter fires
+    // SDK events only on transitions; nothing fires on focus change.
+    const playable = st.account.started && !this.isHydrating && st.run.deathOverlaySec <= 0;
+    getPlatformAdapter().syncPlayableState?.(playable);
+  }
+
+  /**
+   * Pause + block UI around a rewarded ad request (PLAN.md section 4.4):
+   * sets the simulation pause flag and the click handler in-flight guard
+   * before the request, clears both in a finally, then re-renders. Audio
+   * ducking itself lives in the platform adapter (adStarted/adFinished).
+   */
+  private async withRewardedAdPause<T>(run: () => Promise<T>): Promise<T> {
+    this.paused = true;
+    this.actionInFlight = true;
+    try {
+      return await run();
+    } finally {
+      this.paused = false;
+      this.actionInFlight = false;
+      this.renderAll();
+    }
   }
 
   private renderTitleOverlay(): void {
@@ -1553,15 +1585,14 @@ class CyberCacheApp {
         return;
       }
       if (d.bankAdBench) {
-        void getPlatformAdapter()
-          .showRewardedAd('bench_time_bank_1h')
-          .then((adRes) => {
-            if (adRes.rewarded) {
-              this.handleResult(this.api.bankAdBenchTime(adRes.adUnitId));
-            } else {
-              showToast(adRes.reason ?? 'Rewarded ad skipped.', 'amber');
-            }
-          });
+        void this.withRewardedAdPause(async () => {
+          const adRes = await getPlatformAdapter().showRewardedAd('bench_time_bank_1h');
+          if (adRes.rewarded) {
+            this.handleResult(this.api.bankAdBenchTime(adRes.adUnitId));
+          } else {
+            showToast(adRes.reason ?? 'Rewarded ad skipped.', 'amber');
+          }
+        });
         return;
       }
       if (d.claimCraft) {
@@ -2423,20 +2454,19 @@ class CyberCacheApp {
         };
 
         if (d.doCrack === 'ad') {
-          void getPlatformAdapter()
-            .showRewardedAd('ad_cache_crack')
-            .then(async (adRes) => {
-              if (!adRes.rewarded) {
-                showToast(adRes.reason ?? 'Rewarded ad skipped.', 'amber');
-                return;
-              }
-              const res = await this.api.crackCache(true, adRes.adUnitId);
-              if (res.ok && res.data) {
-                launchCrackReveal(res.data);
-              } else {
-                this.handleResult(res);
-              }
-            });
+          void this.withRewardedAdPause(async () => {
+            const adRes = await getPlatformAdapter().showRewardedAd('ad_cache_crack');
+            if (!adRes.rewarded) {
+              showToast(adRes.reason ?? 'Rewarded ad skipped.', 'amber');
+              return;
+            }
+            const res = await this.api.crackCache(true, adRes.adUnitId);
+            if (res.ok && res.data) {
+              launchCrackReveal(res.data);
+            } else {
+              this.handleResult(res);
+            }
+          });
           return;
         }
         const res = await (d.doCrack === 'five' ? this.api.crackCacheBatch(5) : this.api.crackCache(false));
