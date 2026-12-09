@@ -60,6 +60,10 @@
         {
           "number": 687,
           "title": "chore: remove retired React/Vite client"
+        },
+        {
+          "number": 688,
+          "title": "docs: capture 2026-12-09 owner rulings in DESIGN §12"
         }
       ]
     },
