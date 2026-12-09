@@ -1381,6 +1381,13 @@ export function renderModal(
               ${(['common', 'uncommon', 'rare'] as Rarity[]).map((r) => `<option value="${r}" ${state.settings.autoSalvageBelow === r ? 'selected' : ''}>&le; ${RARITY_LABELS[r]}</option>`).join('')}
             </select>
           </div>
+          <div class="panel-hi row-between">
+            <span>Offline Away Cap Limiter</span>
+            <select class="sel" data-set-offline-cap="1" style="width:130px">
+              <option value="auto" ${state.settings.offlineCapHours == null ? 'selected' : ''}>Earned Max</option>
+              ${[1, 2, 4, 6, 8, 12, 16, 24].map((h) => `<option value="${h}" ${state.settings.offlineCapHours === h ? 'selected' : ''}>${h}h</option>`).join('')}
+            </select>
+          </div>
           <div class="panel stack" style="gap:4px">
             <div class="section-title">Push & Local Alerts</div>
             <div class="row-between" style="font-size:11px"><span>Low Fuel (&lt;10u) / Worn (&lt;55%)</span><button class="btn btn-xs ${state.settings.pushLowFuelCondition ? 'btn-green' : ''}" data-toggle-push="pushLowFuelCondition">${state.settings.pushLowFuelCondition ? 'ON' : 'OFF'}</button></div>
@@ -1413,7 +1420,7 @@ export function renderModal(
           </div>
           ${
             modal.showSupport
-              ? `<div class="panel-hi stack" style="gap:4px"><div style="font-size:11px;font-weight:700">Support Diagnostics</div><div style="font-size:10px;color:var(--text-dim)">Build: ${APP_VERSION} · Handle: @${escHtml(state.account.handle)} · Platform: ${escHtml(adapter.getPlatform())} (${escHtml(adapter.name)})</div></div>`
+              ? `<div class="panel-hi stack" style="gap:4px"><div style="font-size:11px;font-weight:700">Support Diagnostics</div><div style="font-size:10px;color:var(--text-dim)">Build: ${APP_VERSION} · Handle: @${escHtml(state.account.handle)}${state.account.id ? ` · Account: ${escHtml(state.account.id)}` : ''} · Platform: ${escHtml(adapter.getPlatform())} (${escHtml(adapter.name)})</div></div>`
               : ''
           }
           <div style="font-size:10px;color:var(--text-muted);text-align:center;padding-top:4px">CyberCache ${APP_VERSION} · Terms of Salvage · Privacy Policy</div>

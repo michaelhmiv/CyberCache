@@ -663,9 +663,11 @@ export interface CombatTickLogEntry {
 export interface GameState {
   schemaVersion: number;
   account: {
+    id?: string;
+    email?: string | null;
     handle: string;
     isGuest: boolean;
-    authProvider: 'guest' | 'google' | 'apple';
+    authProvider: 'guest' | 'google' | 'apple' | 'email';
     started: boolean;
     starterHunterPicked: boolean;
     level: number;
@@ -786,6 +788,7 @@ export interface GameState {
     masterVolume: number; // 0..100
     muted: boolean;
     autoSalvageBelow: Rarity | 'none';
+    offlineCapHours?: number | null;
     compactInventory: boolean;
     reducedMotion: boolean;
     pushDispatchReady: boolean;

@@ -69,10 +69,15 @@ export interface IGameService {
   comparePresets(presetAId: string, presetBId: string): { statsA: ComputedStats; statsB: ComputedStats } | null;
 
   // Boot / Account
+  restoreSession?(): Promise<boolean>;
   startSession(hunterId?: HunterId, deferredPick?: boolean): AsyncActionResult;
   confirmStarterHunter(hunterId: HunterId): AsyncActionResult;
   dismissStarterBanner(): AsyncActionResult;
-  linkAccount(handle: string, provider: 'google' | 'apple'): AsyncActionResult;
+  linkAccount(
+    handle: string,
+    provider: 'google' | 'apple' | 'register',
+    credentials?: { idToken?: string; email?: string; password?: string },
+  ): AsyncActionResult;
   setUsername(handle: string): AsyncActionResult;
   signOutToGuest(): AsyncActionResult;
   deleteAccountData(): AsyncActionResult;
