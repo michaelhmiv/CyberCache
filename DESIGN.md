@@ -3901,3 +3901,43 @@ function) are now applied and verified live. There is no boot-time
 migration runner; a merge that carries a migration is not done until the
 migration is verified present in production (probe:
 `scripts/probe-migrations.mjs`).
+
+### 2026-12-09 — Guided Milestones backend built (owner-ruled)
+
+The owner directed the Guided Milestones checklist to become a real
+server-backed feature, superseding the device-local checklist-only
+treatment recorded earlier in this section. As built (PR #685,
+migration 0109, live on production 2026-12-09):
+
+1. **All 9 milestones verify against existing server profile data.** No
+   new tracking was added; progress is read from state the server
+   already holds.
+2. **Claims pay the prototype catalog's exact rewards atomically with
+   the claim record.** A double-claim is refused — each milestone pays
+   exactly once per player.
+3. **Two predicate readings stand as implemented behavior.** Equipping
+   a vehicle also satisfies the equip milestone (`ms_equip_upgrade`),
+   and queueing a bench repair/shield job also satisfies the craft
+   milestone (`ms_craft_item`).
+
+### 2026-12-09 — Retired React client removed (owner-ruled)
+
+The owner directed removal of the old React client source, retired
+from the build path since the Wasteland Loot client shipped — the
+removal the 2026-12-08/09 entry above left as a separate future
+decision. Removed in PR #687 (1,190 files):
+
+1. **The React app goes.** Its client-only libraries and tests go with
+   it, and so do the workflows that existed only to exercise it.
+2. **The Wasteland Loot client (`wl/`) is the only client.** The Chef
+   server and the shared constants/content it imports remain.
+
+### 2026-12-09 — Sound approved for Wasteland Loot (owner-ruled)
+
+The owner approved sound for this product: the prototype's background
+music and sound effects stand.
+
+1. **Sound is in for Wasteland Loot.** The prototype's background music
+   and sound effects stand as shipped.
+2. **The former closed "no sound" position is superseded for the
+   Wasteland Loot product.**
