@@ -5,6 +5,7 @@ Per-release notes for CyberCache, newest first. Entries are written by hand in t
 ## 2026-12-09 — Wasteland Loot live wiring: Slices 1–8 complete & Mock Retirement
 - **CrazyGames channel approved** — DESIGN.md §12 now records the owner's adoption of all ten recommendations in "CrazyGames submission + SDK plan, 2026-12-09" (held outside this repo): CyberCache ships on CrazyGames as a third, hosted channel in two stages (Basic Launch with ads platform-disabled, then Full Launch on invitation), the rewarded-only law stands (the two existing rewarded placements are the only ads; no midgame or banners), Chef remains the only system of record, and there are no in-game purchases at launch on this channel.
 - **CrazyGames packaging (slice 1)** — the build can now produce a separate CrazyGames package (`VITE_BUILD_FLAVOUR=crazygames npm run build`): it writes `dist-crazygames/` plus `cybercache-crazygames.zip` with `index.html` at the archive root (38 files, 20,127,056 zip bytes measured), injects the CrazyGames SDK v3 script into that copy of `index.html` only, refuses a non-live (mock) backend, and warns when `VITE_CHEF_URL` is not set and the bundle would fall back to the production Chef default. Packaging only — no adapter or lifecycle wiring yet — and the normal `dist/` output is byte-for-byte unchanged.
+- **CrazyGames platform adapter (slice 5)** — the CrazyGames flavour now has its platform adapter behind the Wasteland Loot boot seam (CrazyGames first, then native, then web): SDK init is bounded so a non-CrazyGames domain falls back to plain web behaviour instead of stalling boot, the two existing rewarded placements run through the SDK rewarded request and grant only once the ad finishes (returning the `crazygames-rewarded:<placement>` sentinel — server acceptance of that sentinel is slice 4, so end-to-end proof lands when both merge), every ad error code settles as a plain unavailable message with no reward and no raw SDK text, the game pauses while an ad is in flight, audio ducks only while an ad plays, the CrazyGames `muteAudio` setting overrides the in-game toggle, and loading/gameplay lifecycle events fire on state transitions from the per-frame sync point (including around the death overlay). Normal builds are unchanged: without the CrazyGames flavour define the adapter never installs.
 - **The compliance pages answer again** — the privacy policy, data deletion, and support pages (and the ads file at `/app-ads.txt`) stopped answering on the production service when the Wasteland Loot build replaced the old one: the new build never copied them into the shipped bundle, so the privacy URL the store listing points at 404'd and the open-testing release was rejected for it. The build now copies all four files from `public/` into `dist/`, byte for byte, so they answer at their usual addresses again. They are plain documents — the game page itself stays retired and the service is still app-only; nothing else about the web surface changed.
 - Docs: DESIGN.md §12 decision capture for the 2026-12-09 owner rulings — Guided Milestones backend built (PR #685, migration 0109); retired React client removed (PR #687); sound approved for Wasteland Loot (background music and sound effects stand).
 - **Retired React client removed from tree** — removed the pre-Wasteland React/Vite client (`src/App.tsx`, `src/main.tsx`, `src/screens/`, `src/components/`, `src/auth/`, `src/hooks/`, `src/store/`, `src/harness/`, `src/vendor/pixelfx/`, `src/assets/icons/`, root dev harnesses, `vite.config.ts`, old-client-only tests, retired client workflows, and unused React/Vite/Pixi/Tailwind/Zustand/Firebase dependencies). Chef server (`src/server/**`), Wasteland Loot (`wl/**`), shared gameplay content/constants, migrations, and wiki generation are untouched in behavior.
@@ -519,9 +520,9 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 401 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 403 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-09** — 16 merges
+**2026-12-09** — 18 merges
 
 - #674 — Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration
 - #675 — Fix account deletion: migration 0108 restores cc_delete_account
@@ -539,6 +540,8 @@ _Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merge
 - #687 — chore: remove retired React/Vite client
 - #688 — docs: capture 2026-12-09 owner rulings in DESIGN §12
 - #689 — fix(build): copy compliance pages + app-ads.txt into WL dist
+- #690 — docs(design): §12 capture — CrazyGames channel rulings (2026-12-09)
+- #691 — feat(build): CrazyGames flavour packaging (slice 1)
 
 **2026-12-08** — 2 merges
 
