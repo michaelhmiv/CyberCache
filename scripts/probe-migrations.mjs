@@ -47,6 +47,8 @@ try {
     '0106 profiles.last_roaming_claim_at': await col('profiles', 'last_roaming_claim_at'),
     '0107 world_boss_cycles table': await tbl('world_boss_cycles'),
     '0107 world_boss_contributions table': await tbl('world_boss_contributions'),
+    '0110 auth_identities.username': await col('auth_identities', 'username'),
+    '0110 auth_identities.avatar_url': await col('auth_identities', 'avatar_url'),
   };
   for (const [k, v] of Object.entries(markers)) console.log(`RESULT MARKER ${v ? 'PRESENT' : 'MISSING'} ${k}`);
 
