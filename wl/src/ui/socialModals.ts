@@ -1,3 +1,5 @@
+import { isLiveBackendMode } from '../data/featureFlags';
+import type { PublicProfileSnapshot } from '../api/service';
 import type {
   ActivityLogEntry,
   ArenaDuelResult,
@@ -43,7 +45,67 @@ export function renderRichProfileModal(
   handle: string,
   state: GameState,
   stats: ComputedStats,
+  liveProfile?: PublicProfileSnapshot | null,
+  loading?: boolean,
 ): { title: string; body: string; foot?: string } {
+  if (isLiveBackendMode()) {
+    const displayHandle = liveProfile?.username ? `@${liveProfile.username}` : handle;
+    if (loading) {
+      return {
+        title: `Hunter Profile · ${displayHandle}`,
+        body: `<div class="panel-hi" style="text-align:center;padding:16px;font-size:11px;color:var(--text-dim)">Loading live Hunter Profile from Chef...</div>`,
+      };
+    }
+    if (!liveProfile) {
+      return {
+        title: `Hunter Profile · ${displayHandle}`,
+        body: `<div class="panel-hi" style="text-align:center;padding:14px;font-size:11px;color:var(--text-dim)">Public profile data is not available for ${escHtml(displayHandle)}.</div>`,
+      };
+    }
+    const pinnedSet = new Set(liveProfile.showcase.pinnedItemIds);
+    return {
+      title: `Hunter Profile · ${displayHandle}`,
+      body: `
+        <div class="panel-hi stack" style="gap:6px;border-color:var(--cyan)">
+          <div class="row-between">
+            <strong style="font-size:14px;color:var(--amber)">${escHtml(displayHandle)}</strong>
+            <span class="tag cyan">Lv.${liveProfile.level}</span>
+          </div>
+          <div class="grid-3" style="gap:4px">
+            <div class="stat-cell"><div class="k">Kills</div><div class="v">${fmtNum(liveProfile.totalKills)}</div></div>
+            <div class="stat-cell"><div class="k">Boss Tier</div><div class="v">#${liveProfile.highestBossTier}</div></div>
+            <div class="stat-cell"><div class="k">Endless</div><div class="v">D-${liveProfile.showcase.bestEndlessDepth}</div></div>
+            <div class="stat-cell"><div class="k">Proofs</div><div class="v">${liveProfile.showcase.collectionsDiscovered}/81</div></div>
+            <div class="stat-cell"><div class="k">Cache Rk</div><div class="v">${liveProfile.showcase.cacheRankTotalRanks}</div></div>
+            <div class="stat-cell"><div class="k">Legendaries</div><div class="v">${fmtNum(liveProfile.legendaryItems)}</div></div>
+          </div>
+        </div>
+        <div class="panel stack" style="gap:4px">
+          <div class="row-between">
+            <span class="section-title" style="color:var(--cyan)">Trophy Shelf (${liveProfile.showcase.topWeapons.length})</span>
+            <span class="tag" style="font-size:8.5px">Pinned: ${liveProfile.showcase.pinnedItemIds.length}/3</span>
+          </div>
+          ${
+            liveProfile.showcase.topWeapons.length === 0
+              ? '<div style="font-size:10.5px;color:var(--text-muted)">No showcase weapons yet.</div>'
+              : liveProfile.showcase.topWeapons
+                  .map(
+                    (w) => `
+                  <div class="row-between" style="padding:4px 6px;background:var(--panel-lo);border:1px solid ${pinnedSet.has(w.id) ? 'var(--cyan)' : 'var(--border)'};border-radius:3px;gap:6px">
+                    <div style="min-width:0;flex:1">
+                      <div class="${rarityClass(w.rarity)}" style="font-size:11px;font-weight:700">${pinnedSet.has(w.id) ? '★ ' : ''}${escHtml(w.name)}</div>
+                      <div style="font-size:9.5px;color:var(--text-dim)">Lv.${w.level} · ${w.stats.power} PWR · ${w.element.toUpperCase()}</div>
+                    </div>
+                    ${rarityBadge(w.rarity)}
+                  </div>
+                `,
+                  )
+                  .join('')
+          }
+        </div>
+      `,
+    };
+  }
   const p = getRichProfile(
     handle,
     state,

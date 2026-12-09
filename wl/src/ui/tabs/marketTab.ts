@@ -1,4 +1,5 @@
 import type { ElementType, GameState, ManufacturerId, Rarity, SharedBackendSnapshot, ShieldBehavior } from '../../types';
+import { FEATURE_FLAGS } from '../../data/featureFlags';
 import {
   COSMETIC_SKINS,
   ELEMENT_LABELS,
@@ -84,7 +85,9 @@ export function renderMarketTab(state: GameState, ui: MarketUiState, sharedSnaps
   ];
 
   const tickerItems = sharedSnapshot.market.ticker.slice(0, 3);
-  const ticker = `
+  const ticker =
+    tickerItems.length > 0
+      ? `
     <div class="row-between" style="gap:4px">
       <div class="ticker-strip" style="flex:1;min-width:0" title="Relay Exchange Ticker · ${escHtml(sharedSnapshot.regionLabel)}">
         <span class="tag amber" style="font-size:8px">${sharedSnapshot.mode === 'remote-http' ? 'LIVE' : 'SYNC'}</span>
@@ -99,7 +102,8 @@ export function renderMarketTab(state: GameState, ui: MarketUiState, sharedSnaps
         ${icon('wrench', 10)} Auto
       </button>
     </div>
-  `;
+  `
+      : '';
 
   const nav = `
     <div class="seg-grid-4">
@@ -143,31 +147,35 @@ function renderBuyLane(state: GameState, ui: MarketUiState): string {
     `;
   }
 
-  const buyOrders = state.social.buyOrders ?? [];
-  const haggles = state.social.haggleOffers ?? [];
+  const buyOrders = FEATURE_FLAGS.marketExtensions ? (state.social.buyOrders ?? []) : [];
+  const haggles = FEATURE_FLAGS.marketExtensions ? (state.social.haggleOffers ?? []) : [];
   const auctionsCount = state.market.listings.filter((l) => !l.isMine && l.listingKind === 'auction').length;
   const bundlesCount = state.market.listings.filter((l) => !l.isMine && l.listingKind === 'bundle').length;
 
-  const subBar = `
+  const subBar = FEATURE_FLAGS.marketExtensions
+    ? `
     <div class="seg-grid-4">
       <button class="seg-btn ${buySub === 'all' ? 'active' : ''}" data-buy-sub="all">Listings</button>
       <button class="seg-btn ${buySub === 'auctions' ? 'active' : ''}" data-buy-sub="auctions">Auctions (${auctionsCount})</button>
       <button class="seg-btn ${buySub === 'wtb' ? 'active' : ''}" data-buy-sub="wtb">WTB (${buyOrders.length})</button>
       <button class="seg-btn ${buySub === 'bundles' ? 'active' : ''}" data-buy-sub="bundles">Bundles (${bundlesCount})</button>
     </div>
-  `;
+  `
+    : '';
 
-  // Live Order Book / Bid-Ask Spread snapshot
+  // Live Order Book / Bid-Ask Spread snapshot (gated behind marketExtensions)
   const topBid = buyOrders[0]?.unitPriceCr ?? 310;
   const lowAsk = Math.min(...state.market.listings.filter((l) => !l.isMine).map((l) => l.unitPriceCr), 360);
   const spreadPct = Math.max(2, Math.round((Math.abs(lowAsk - topBid) / Math.max(1, topBid)) * 100));
-  const orderBookHtml = `
+  const orderBookHtml = FEATURE_FLAGS.marketExtensions
+    ? `
     <div class="panel-hi row-between" style="font-size:9.5px;padding:4px 6px">
       <span>Bid <strong style="color:var(--green)">${fmtNum(topBid)}</strong></span>
       <span>Ask <strong style="color:var(--amber)">${fmtNum(lowAsk)}</strong></span>
       <span class="tag cyan" style="font-size:8.5px">${spreadPct}% Spread</span>
     </div>
-  `;
+  `
+    : '';
 
   // Active Counter-Offers from Haggling
   const counterOffersHtml =
@@ -899,8 +907,8 @@ function renderRepDesk(state: GameState, ui: MarketUiState, sharedSnapshot: Shar
     .sort((a, b) => b.pts - a.pts);
   const maxWarPts = warStandings[0]?.pts ?? 1;
 
-  return `
-    <div class="panel stack">
+  const syndicateWarHtml = FEATURE_FLAGS.syndicateWars
+    ? `
       <div class="panel-hi stack" style="border-color:var(--amber);gap:4px">
         <div class="row-between">
           <span class="section-title" style="color:var(--amber)">Syndicate Wars</span>
@@ -933,6 +941,12 @@ function renderRepDesk(state: GameState, ui: MarketUiState, sharedSnapshot: Shar
           </button>
         </div>
       </div>
+    `
+    : '';
+
+  return `
+    <div class="panel stack">
+      ${syndicateWarHtml}
 
       <div class="grid-2">
         <button class="btn btn-sm ${rank >= 4 ? 'btn-primary' : ''}" data-open-rank4-crate="${active.id}" ${rank >= 4 ? '' : 'disabled'}>

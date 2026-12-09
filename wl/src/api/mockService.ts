@@ -35,7 +35,7 @@ import {
   createLiveBackendAdapter,
   type ILiveSharedBackendAdapter,
   type LiveBackendConfig,
-} from './liveAdapter';
+} from './mockBackendAdapter';
 import {
   APP_VERSION,
   BOSS_DROP_RATES,
@@ -4786,7 +4786,7 @@ export class MockGameService implements IGameService {
     return { ok: true, message: `Weekly Set Bonus: +1 Key & +${weeklyContractCr} Cr!` };
   }
 
-  public rerollContractSet(kind: 'daily' | 'weekly'): ActionResult {
+  public rerollContractSet(kind: 'daily' | 'weekly', _instanceId?: string): ActionResult {
     const freeUsed = kind === 'daily' ? this.state.claimables.dailyRerollFreeUsed : this.state.claimables.weeklyRerollFreeUsed;
     const cost = freeUsed ? (kind === 'daily' ? 100 : 400) : 0;
     if (this.state.wallet.scrap < cost) return { ok: false, message: `Need ${cost} Scrap to reroll.` };
@@ -6064,7 +6064,9 @@ export class MockGameService implements IGameService {
     return { ok: true, message: `${track.name} Rank ${curRank + 1} (-${cost} token)` };
   }
 
-  public togglePinnedProof(proofIdx: number): ActionResult {
+  public togglePinnedProof(proofIdxOrWeaponId: number | string): ActionResult {
+    const proofIdx = typeof proofIdxOrWeaponId === 'number' ? proofIdxOrWeaponId : Number(proofIdxOrWeaponId);
+    if (!Number.isFinite(proofIdx)) return { ok: false, message: 'Invalid proof index.' };
     if (!this.state.collections.includes(proofIdx)) {
       return { ok: false, message: 'Unlock this proof first to pin it to your Trophy Shelf.' };
     }

@@ -259,7 +259,8 @@ export interface HunterState {
   masteryRanks: Record<string, number>;
   equippedSkinId: string | null;
   equippedTintId: TintId;
-  pinnedTrophies?: number[]; // up to 3 proof indices
+  pinnedTrophies?: number[]; // up to 3 proof indices (legacy/mock)
+  pinnedWeaponIds?: string[]; // up to 3 owned weapon UUIDs (Chef /api/profile/showcase-pins)
 }
 
 export interface CraftJob {
@@ -762,11 +763,26 @@ export interface GameState {
     dailyClaimedToday: boolean;
     dailyFreshGrant: boolean;
     lastLoginUtcDay: string;
+    loginStreakCurrent?: number;
+    loginStreakLongest?: number;
+    loginStreakTier?: number;
+    loginStreakLadder?: Array<{
+      cycleDay: number;
+      tier: number;
+      credits: number;
+      cacheKeys: number;
+      state: 'earned' | 'today' | 'earned-today' | 'upcoming';
+    }>;
     contracts: ContractOrder[];
     dailySetBonusClaimed: boolean;
     weeklySetBonusClaimed: boolean;
+    dailySetBonusCredits?: number;
+    weeklySetBonusCredits?: number;
+    weeklySetBonusKeys?: number;
     dailyRerollFreeUsed: boolean;
     weeklyRerollFreeUsed: boolean;
+    dailyRerollCostScrap?: number;
+    weeklyRerollCostScrap?: number;
     offlineRecap: {
       awayMinutes: number;
       rawAwayMinutes?: number;
@@ -780,6 +796,20 @@ export interface GameState {
     weeklyEarningsReadyCr: number;
   };
   collections: number[]; // unlocked proof indices 0..80
+  showcaseTopWeapons?: GearItem[];
+  liveLeaderboards?: Record<
+    string,
+    Array<{
+      rank: number;
+      playerId: string;
+      handle: string;
+      value: number;
+      previousValue: number | null;
+      trend: number;
+    }>
+  >;
+  livePlayerIdByHandle?: Record<string, string>;
+  liveHunterLooks?: Record<string, { activeHunterId: string | null; headVariant: string | null }>;
   ownedSkins: string[];
   ownedTints: TintId[];
   recentDrops: GearItem[];

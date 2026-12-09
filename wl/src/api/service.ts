@@ -124,7 +124,7 @@ export interface IGameService {
   claimDailyStreak(): AsyncActionResult;
   claimContract(contractId: string): AsyncActionResult;
   claimContractSetBonus(kind: 'daily' | 'weekly'): AsyncActionResult;
-  rerollContractSet(kind: 'daily' | 'weekly'): AsyncActionResult;
+  rerollContractSet(kind: 'daily' | 'weekly', instanceId?: string): AsyncActionResult;
   claimOfflineRecap(): AsyncActionResult;
   claimWeeklyEarnings(): AsyncActionResult;
 
@@ -202,7 +202,7 @@ export interface IGameService {
   enrollResearch(courseId: string): AsyncActionResult;
   cancelResearch(): AsyncActionResult;
   spendCacheRankToken(perkKey: string): AsyncActionResult;
-  togglePinnedProof(proofIdx: number): AsyncActionResult;
+  togglePinnedProof(proofIdxOrWeaponId: number | string): AsyncActionResult;
   buyOrToggleSkin(skinId: string): AsyncActionResult;
   setHunterTint(tintId: TintId): AsyncActionResult;
   crackCache(useAd: boolean, adUnitId?: string): AsyncActionResult<GearItem[]>;
@@ -270,4 +270,35 @@ export interface IGameService {
     keysEarned: number;
   }>;
   getSkinUnlockProgress(skinId: string): { unlocked: boolean; readyToClaim: boolean; current: number; target: number; label: string };
+  fetchPublicProfile?(playerId: string): Promise<PublicProfileSnapshot | null>;
+  fetchLeaderboard?(metric: string, period?: 'all_time' | 'weekly' | 'daily'): Promise<boolean>;
+}
+
+export interface PublicProfileSnapshot {
+  playerId: string;
+  username: string | null;
+  displayName: string | null;
+  level: number;
+  xp: number;
+  netWorth: number;
+  totalKills: number;
+  totalDeaths: number;
+  kdr: number | null;
+  highestBossTier: number;
+  totalMasteryXp: number;
+  highestMasteryLevel: number;
+  legendaryItems: number;
+  totalItems: number;
+  weaponsOwned: number;
+  highestItemLevel: number;
+  joinedAt: string;
+  lastActiveAt: string;
+  showcase: {
+    topWeapons: GearItem[];
+    pinnedItemIds: string[];
+    bestEndlessDepth: number;
+    cacheRankTokens: number;
+    cacheRankTotalRanks: number;
+    collectionsDiscovered: number;
+  };
 }

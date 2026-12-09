@@ -20,6 +20,21 @@ async function main() {
   rmSync(distDir, { recursive: true, force: true });
   mkdirSync(distDir, { recursive: true });
 
+  const backendMode = (process.env.VITE_BACKEND_MODE ?? 'live').trim().toLowerCase();
+  const excludeMockPlugin = {
+    name: 'exclude-mock-in-live-build',
+    setup(build) {
+      build.onResolve({ filter: /^\.\/(mockService|mockBackendAdapter)(\.ts)?$/ }, (args) => ({
+        path: args.path,
+        namespace: 'live-mock-excluded',
+      }));
+      build.onLoad({ filter: /.*/, namespace: 'live-mock-excluded' }, () => ({
+        contents: `export class MockGameService { constructor() { throw new Error('MockGameService is excluded from live builds.'); } }`,
+        loader: 'js',
+      }));
+    },
+  };
+
   const bundlePath = join(distDir, 'bundle.js');
   await build({
     entryPoints: [join(wlDir, 'src', 'main.ts')],
@@ -28,9 +43,10 @@ async function main() {
     platform: 'browser',
     target: ['es2022'],
     minify: true,
+    plugins: backendMode === 'mock' ? [] : [excludeMockPlugin],
     define: {
       __WL_CHEF_URL__: JSON.stringify(process.env.VITE_CHEF_URL ?? ''),
-      __WL_BACKEND_MODE__: JSON.stringify(process.env.VITE_BACKEND_MODE ?? 'live'),
+      __WL_BACKEND_MODE__: JSON.stringify(backendMode),
       __WL_GOOGLE_WEB_CLIENT_ID__: JSON.stringify(process.env.VITE_GOOGLE_WEB_CLIENT_ID ?? ''),
     },
     outfile: bundlePath,

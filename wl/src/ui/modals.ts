@@ -1,3 +1,5 @@
+import { FEATURE_FLAGS } from '../data/featureFlags';
+import type { PublicProfileSnapshot } from '../api/service';
 import type {
   ActivityLogTag,
   AreaDuelPreview,
@@ -157,7 +159,7 @@ export type ModalSpec =
   | { type: 'hunterSwitchConfirm'; hunterId: HunterId }
   | { type: 'shareBuild' }
   | { type: 'whatsNew' }
-  | { type: 'profileCard'; handle: string }
+  | { type: 'profileCard'; handle: string; playerId?: string; liveProfile?: PublicProfileSnapshot | null; loading?: boolean }
   | { type: 'arenaDuel'; result: ArenaDuelResult }
   | { type: 'notifications' }
   | { type: 'crew' }
@@ -401,7 +403,7 @@ export function renderModal(
               ${dealPct >= 18 ? `<span class="tag green">ARB +${dealPct}%</span>` : `<span style="color:var(--text-muted)">Median ~${fmtNum(median)} Cr</span>`}
             </div>
             ${
-              !listing.isMine && listing.haggleAllowed
+              FEATURE_FLAGS.marketExtensions && !listing.isMine && listing.haggleAllowed
                 ? `
               <div class="row" style="border-top:1px solid var(--border);padding-top:5px;gap:4px">
                 <input class="inp" id="haggle-offer-inp" type="number" min="50" value="${defaultOffer}" style="width:92px;padding:3px 6px;font-size:11px" />
@@ -1205,55 +1207,93 @@ export function renderModal(
     }
     case 'dailyStreak': {
       const localRollover = getLocalRolloverLabel();
-      const multForDay = (d: number) => (d >= 7 ? '×3.0' : d >= 5 ? '×2.0' : d >= 3 ? '×1.5' : '×1.0');
+      const ladder =
+        state.claimables.loginStreakLadder && state.claimables.loginStreakLadder.length > 0
+          ? state.claimables.loginStreakLadder
+          : [100, 150, 200, 250, 300, 400, 500].map((cr, i) => ({
+              cycleDay: i + 1,
+              tier: state.claimables.loginStreakTier ?? 1,
+              credits: cr,
+              cacheKeys: i === 6 ? 1 : 0,
+              state:
+                i + 1 < state.claimables.dailyStreakDay
+                  ? ('earned' as const)
+                  : i + 1 === state.claimables.dailyStreakDay
+                    ? state.claimables.dailyClaimedToday
+                      ? ('earned-today' as const)
+                      : ('today' as const)
+                    : ('upcoming' as const),
+            }));
+      const curStreak = state.claimables.loginStreakCurrent ?? state.claimables.dailyStreakDay;
+      const longestStreak = state.claimables.loginStreakLongest ?? curStreak;
+      const tier = state.claimables.loginStreakTier ?? 1;
+      const claimedToday = state.claimables.dailyClaimedToday;
       return {
-        title: '7-Day Login Streak',
+        title: `7-Day Login Streak${curStreak > 0 ? ` · ${curStreak}d` : ''}`,
         body: `
-          <div style="font-size:10.5px;color:var(--cyan)">08:00 UTC Rollover (Your local: ${escHtml(localRollover)}) · Streak Ladder ×1→×3</div>
+          <div style="font-size:10.5px;color:var(--cyan)">08:00 UTC Rollover (Your local: ${escHtml(localRollover)}) · Tier ${tier} · Best ${longestStreak}d</div>
           <div class="grid-4">
-            ${[1, 2, 3, 4, 5, 6, 7]
-              .map((d) => {
-                const cur = d === state.claimables.dailyStreakDay;
-                const claimedTodayCell = cur && state.claimables.dailyClaimedToday;
-                const past = d < state.claimables.dailyStreakDay || claimedTodayCell;
+            ${ladder
+              .map((cell) => {
+                const isToday = cell.state === 'today' || cell.state === 'earned-today';
+                const isEarned = cell.state === 'earned' || cell.state === 'earned-today';
                 return `
-                  <div class="stat-cell" style="text-align:center;border-color:${cur ? 'var(--amber)' : past ? 'var(--green)' : 'var(--border)'}">
-                    <div class="k">Day ${d} ${past ? '✓' : ''}</div>
-                    <div class="v" style="font-size:10px">${d * 400} Cr</div>
-                    <div style="font-size:8.5px;color:var(--amber)">${multForDay(d)}</div>
-                    ${d === 3 || d === 7 ? '<div style="font-size:8.5px;color:var(--cyan)">+1 Key</div>' : ''}
-                    ${claimedTodayCell ? '<div style="font-size:8.5px;color:var(--green);font-weight:700">CLAIMED</div>' : ''}
+                  <div class="stat-cell" style="text-align:center;border-color:${isToday ? (isEarned ? 'var(--green)' : 'var(--amber)') : isEarned ? 'var(--green)' : 'var(--border)'}">
+                    <div class="k">Day ${cell.cycleDay} ${isEarned ? '✓' : ''}</div>
+                    <div class="v" style="font-size:10px">${fmtNum(cell.credits)} Cr</div>
+                    ${cell.cacheKeys > 0 ? `<div style="font-size:8.5px;color:var(--cyan)">+${cell.cacheKeys} Key</div>` : ''}
+                    ${cell.state === 'earned-today' ? '<div style="font-size:8.5px;color:var(--green);font-weight:700">CLAIMED</div>' : ''}
                   </div>
                 `;
               })
               .join('')}
           </div>
+          ${
+            claimedToday
+              ? `<div style="font-size:10.5px;color:var(--text-dim);text-align:center;padding-top:4px">Today's streak reward is claimed. Next streak day opens at ${escHtml(localRollover)} local (08:00 UTC).</div>`
+              : ''
+          }
         `,
-        foot: `<button class="btn btn-primary" style="width:100%" data-claim-daily="1" ${state.claimables.dailyClaimedToday ? 'disabled' : ''}>${state.claimables.dailyClaimedToday ? 'Checked In & Claimed Today ✓' : `Claim Day ${state.claimables.dailyStreakDay}`}</button>`,
+        foot: claimedToday
+          ? `<div style="font-size:11px;color:var(--green);text-align:center;font-weight:700;padding:4px 0">Checked In &amp; Claimed Today ✓</div>`
+          : `<button class="btn btn-primary" style="width:100%" data-claim-daily="1">Claim Day ${state.claimables.dailyStreakDay}</button>`,
       };
     }
     case 'contracts': {
       const dailies = state.claimables.contracts.filter((c) => c.kind === 'daily');
       const weeklies = state.claimables.contracts.filter((c) => c.kind === 'weekly');
       const events = state.claimables.contracts.filter((c) => c.kind === 'event');
-      const dailyAllClaimed = dailies.length > 0 && dailies.every((c) => c.claimed);
-      const weeklyAllClaimed = weeklies.length > 0 && weeklies.every((c) => c.claimed);
+      const dailyBonusCr = state.claimables.dailySetBonusCredits ?? 30;
+      const weeklyBonusCr = state.claimables.weeklySetBonusCredits ?? 500;
+      const weeklyBonusKeys = state.claimables.weeklySetBonusKeys ?? 1;
+      const dailyRerollCost = state.claimables.dailyRerollCostScrap ?? 100;
+      const weeklyRerollCost = state.claimables.weeklyRerollCostScrap ?? 400;
 
       const renderRow = (c: GameState['claimables']['contracts'][number]) => {
         const ready = !c.claimed && c.progress >= c.target;
+        const canReroll = !c.claimed && !ready && (c.kind === 'daily' || c.kind === 'weekly');
+        const freeUsed = c.kind === 'daily' ? state.claimables.dailyRerollFreeUsed : state.claimables.weeklyRerollFreeUsed;
+        const cost = c.kind === 'daily' ? dailyRerollCost : weeklyRerollCost;
         return `
-          <div class="panel-hi row-between">
-            <div>
+          <div class="panel-hi row-between" style="gap:6px">
+            <div style="min-width:0;flex:1">
               <div style="font-weight:700;font-size:12px">${escHtml(c.title)}</div>
               <div style="font-size:10px;color:var(--text-dim)">${c.progress}/${c.target} · ${escHtml(c.rewardText)}</div>
             </div>
-            ${
-              c.claimed
-                ? '<span class="tag green">Claimed</span>'
-                : ready
-                  ? `<button class="btn btn-primary btn-xs" data-claim-contract="${c.id}">${state.account.isGuest ? icon('lock', 10) + ' Link' : 'Claim'}</button>`
-                  : '<span class="tag">Active</span>'
-            }
+            <div class="row" style="gap:4px;flex-shrink:0">
+              ${
+                canReroll
+                  ? `<button class="btn btn-xs" data-reroll-contracts="${c.kind}:${c.id}" title="Reroll this contract">${freeUsed ? `↻ ${cost} Sc` : '↻ Free'}</button>`
+                  : ''
+              }
+              ${
+                c.claimed
+                  ? '<span class="tag green">Claimed</span>'
+                  : ready
+                    ? `<button class="btn btn-primary btn-xs" data-claim-contract="${c.id}">${state.account.isGuest ? icon('lock', 10) + ' Link' : 'Claim'}</button>`
+                    : '<span class="tag">Active</span>'
+              }
+            </div>
           </div>
         `;
       };
@@ -1268,21 +1308,15 @@ export function renderModal(
           }
           ${events.length > 0 ? `<div class="section-title" style="color:var(--amber)">Field Event Contracts</div>${events.map(renderRow).join('')}` : ''}
           <div class="row-between">
-            <span class="section-title">Daily Set (3 · +30 Cr Bonus)</span>
-            <div class="row" style="gap:4px">
-              <button class="btn btn-xs" data-reroll-contracts="daily">${state.claimables.dailyRerollFreeUsed ? 'Reroll (100 Scrap)' : 'Free Reroll'}</button>
-              <button class="btn btn-xs ${dailyAllClaimed && !state.claimables.dailySetBonusClaimed ? 'btn-primary' : ''}" data-claim-set-bonus="daily" ${dailyAllClaimed && !state.claimables.dailySetBonusClaimed ? '' : 'disabled'}>${state.claimables.dailySetBonusClaimed ? 'Bonus ✓' : '+30 Cr Bonus'}</button>
-            </div>
+            <span class="section-title">Daily Set (${dailies.length} · +${fmtNum(dailyBonusCr)} Cr Auto-Bonus)</span>
+            <span class="tag ${state.claimables.dailySetBonusClaimed ? 'green' : ''}" style="font-size:9px">${state.claimables.dailySetBonusClaimed ? 'Set Bonus Paid ✓' : 'Auto-paid on 3/3'}</span>
           </div>
-          ${dailies.map(renderRow).join('')}
+          ${dailies.length > 0 ? dailies.map(renderRow).join('') : '<div style="font-size:10.5px;color:var(--text-muted)">No daily contracts loaded yet.</div>'}
           <div class="row-between" style="margin-top:4px">
-            <span class="section-title">Weekly Set (5 · +1 Key & Cr)</span>
-            <div class="row" style="gap:4px">
-              <button class="btn btn-xs" data-reroll-contracts="weekly">${state.claimables.weeklyRerollFreeUsed ? 'Reroll (400 Scrap)' : 'Free Reroll'}</button>
-              <button class="btn btn-xs ${weeklyAllClaimed && !state.claimables.weeklySetBonusClaimed ? 'btn-primary' : ''}" data-claim-set-bonus="weekly" ${weeklyAllClaimed && !state.claimables.weeklySetBonusClaimed ? '' : 'disabled'}>${state.claimables.weeklySetBonusClaimed ? 'Bonus ✓' : 'Set Bonus'}</button>
-            </div>
+            <span class="section-title">Weekly Set (${weeklies.length} · ${weeklyBonusKeys > 0 ? `+${weeklyBonusKeys} Key & ` : ''}+${fmtNum(weeklyBonusCr)} Cr)</span>
+            <span class="tag ${state.claimables.weeklySetBonusClaimed ? 'green' : ''}" style="font-size:9px">${state.claimables.weeklySetBonusClaimed ? 'Set Bonus Paid ✓' : 'Auto-paid on 5/5'}</span>
           </div>
-          ${weeklies.map(renderRow).join('')}
+          ${weeklies.length > 0 ? weeklies.map(renderRow).join('') : '<div style="font-size:10.5px;color:var(--text-muted)">No weekly contracts loaded yet.</div>'}
         `,
       };
     }
@@ -2033,7 +2067,7 @@ export function renderModal(
       };
     }
     case 'profileCard': {
-      return renderRichProfileModal(modal.handle, state, stats);
+      return renderRichProfileModal(modal.handle, state, stats, modal.liveProfile, modal.loading);
     }
     case 'courseDetail': {
       const c = RESEARCH_COURSES.find((x) => x.id === modal.courseId);
@@ -2211,7 +2245,7 @@ function renderItemInspect(
       : `
       <div class="stack" style="width:100%;gap:5px">
         ${
-          listing.haggleAllowed && !isAuction
+          FEATURE_FLAGS.marketExtensions && listing.haggleAllowed && !isAuction
             ? `
           <div class="row" style="gap:4px">
             <input class="inp" id="haggle-offer-inp" type="number" min="50" value="${defaultOffer}" style="width:92px;padding:3px 6px;font-size:11px" />
@@ -2896,13 +2930,21 @@ function renderInfoPillModal(
 }
 
 function renderMilestonesModal(state: GameState): { title: string; body: string; foot: string } {
-  const claimedCount = state.milestones.claimedIds.length;
+  const canClaimMilestones = FEATURE_FLAGS.milestonesClaim;
+  const enriched = GUIDED_MILESTONES.map((m) => {
+    const claimed = canClaimMilestones ? state.milestones.claimedIds.includes(m.id) : false;
+    const prog = getMilestoneProgress(state, m.id);
+    const done = canClaimMilestones ? claimed : prog.ready;
+    return { m, claimed, done, prog };
+  });
+
+  const doneCount = enriched.filter((x) => x.done).length;
   const total = GUIDED_MILESTONES.length;
-  const barPct = Math.round((claimedCount / Math.max(1, total)) * 100);
+  const barPct = Math.round((doneCount / Math.max(1, total)) * 100);
   const readyContracts = state.claimables.contracts.filter((c) => !c.claimed && c.progress >= c.target).length;
 
   let starterHtml = '';
-  if (state.onboarding.active && !state.onboarding.completed && !state.onboarding.skipped) {
+  if (FEATURE_FLAGS.onboardingClaim && state.onboarding.active && !state.onboarding.completed && !state.onboarding.skipped) {
     const stepDef = ONBOARDING_STEPS[state.onboarding.step];
     if (stepDef) {
       const ready = isOnboardingStepReady(state, stepDef.step);
@@ -2934,35 +2976,29 @@ function renderMilestonesModal(state: GameState): { title: string; body: string;
     }
   }
 
-  const enriched = GUIDED_MILESTONES.map((m) => {
-    const claimed = state.milestones.claimedIds.includes(m.id);
-    const prog = getMilestoneProgress(state, m.id);
-    return { m, claimed, prog };
-  });
-
-  const readyList = enriched.filter((x) => !x.claimed && x.prog.ready);
-  const pendingList = enriched.filter((x) => !x.claimed && !x.prog.ready);
-  const completedList = enriched.filter((x) => x.claimed);
+  const readyList = canClaimMilestones ? enriched.filter((x) => !x.claimed && x.prog.ready) : [];
+  const pendingList = enriched.filter((x) => !x.done && !(canClaimMilestones && x.prog.ready));
+  const completedList = enriched.filter((x) => x.done);
 
   const renderRow = (entry: (typeof enriched)[number]) => {
-    const { m, claimed, prog } = entry;
-    const borderCol = claimed ? 'var(--green)' : prog.ready ? 'var(--amber)' : 'var(--border)';
+    const { m, claimed, done, prog } = entry;
+    const borderCol = done ? 'var(--green)' : prog.ready ? 'var(--amber)' : 'var(--border)';
     return `
-      <div class="panel-hi row-between" style="gap:8px;border-left:3px solid ${borderCol};opacity:${claimed ? '0.72' : '1'}">
+      <div class="panel-hi row-between" style="gap:8px;border-left:3px solid ${borderCol};opacity:${done ? '0.72' : '1'}">
         <div style="min-width:0;flex:1">
           <div class="row" style="gap:5px">
-            <span class="tag ${claimed ? 'green' : prog.ready ? 'amber' : ''}" style="font-size:8px">#${m.step}</span>
-            <strong style="font-size:11.5px;color:${claimed ? 'var(--green)' : 'var(--text)'}">${escHtml(m.title)}</strong>
+            <span class="tag ${done ? 'green' : prog.ready ? 'amber' : ''}" style="font-size:8px">#${m.step}</span>
+            <strong style="font-size:11.5px;color:${done ? 'var(--green)' : 'var(--text)'}">${escHtml(m.title)}</strong>
           </div>
           <div style="font-size:10px;color:var(--text-dim);margin-top:1px">${escHtml(m.goalText)}</div>
-          <div style="font-size:9.5px;font-family:var(--font-mono);color:${claimed ? 'var(--green)' : prog.ready ? 'var(--green)' : 'var(--amber)'};margin-top:2px">
-            ${claimed ? 'Completed' : escHtml(prog.label)} · ${escHtml(m.rewardLabel)}
+          <div style="font-size:9.5px;font-family:var(--font-mono);color:${done ? 'var(--green)' : prog.ready ? 'var(--green)' : 'var(--amber)'};margin-top:2px">
+            ${done ? 'Completed' : escHtml(prog.label)}${canClaimMilestones ? ` · ${escHtml(m.rewardLabel)}` : ''}
           </div>
         </div>
         ${
-          claimed
-            ? `<span class="tag green" style="flex-shrink:0">✓ Claimed</span>`
-            : prog.ready
+          done
+            ? `<span class="tag green" style="flex-shrink:0">${canClaimMilestones && claimed ? '✓ Claimed' : '✓ Done'}</span>`
+            : canClaimMilestones && prog.ready
               ? `<button class="btn btn-xs btn-green pulse-new" data-claim-milestone="${m.id}" style="flex-shrink:0">Claim ✓</button>`
               : `<button class="btn btn-xs btn-primary" data-go-milestone="${m.goAction}" style="flex-shrink:0">${escHtml(m.goLabel)} →</button>`
         }
@@ -2971,15 +3007,15 @@ function renderMilestonesModal(state: GameState): { title: string; body: string;
   };
 
   return {
-    title: `Missions & Milestones (${claimedCount}/${total})`,
+    title: `Missions & Milestones (${doneCount}/${total})`,
     body: `
       ${starterHtml}
       <div class="panel stack" style="gap:4px">
         <div class="row-between">
-          <span class="section-title">${icon('target', 12, 'var(--amber)')} Guided Milestones</span>
-          <span style="font-family:var(--font-mono);font-size:10px;color:${claimedCount >= total ? 'var(--green)' : 'var(--amber)'}">${claimedCount}/${total} Complete</span>
+          <span class="section-title">${icon('target', 12, 'var(--amber)')} Guided Milestones${canClaimMilestones ? '' : ' (Checklist)'}</span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:${doneCount >= total ? 'var(--green)' : 'var(--amber)'}">${doneCount}/${total} Complete</span>
         </div>
-        <div class="mini-bar" style="height:5px;margin:0"><div class="mini-bar-fill" style="width:${barPct}%;background:${claimedCount >= total ? 'var(--green)' : 'var(--amber)'}"></div></div>
+        <div class="mini-bar" style="height:5px;margin:0"><div class="mini-bar-fill" style="width:${barPct}%;background:${doneCount >= total ? 'var(--green)' : 'var(--amber)'}"></div></div>
       </div>
 
       ${

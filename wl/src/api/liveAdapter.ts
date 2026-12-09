@@ -1,64 +1,19 @@
-// Chef Live Adapter — Slices 1–7: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline + Hunters/Skills/Action Skills/Cache Rank/Research + Bosses/Endless/World Boss + Crafting Workshop/Extraction/Dispatch + Player Market/Vendor/Service Boards/Manufacturer Standing
+// Chef Live Adapter — Slices 1–8 (100% Live Chef, Mock Retired)
 //
-// Slice 1 (Wired):
-//   - restoreSession, startSession, linkAccount, setUsername, signOutToGuest,
-//     deleteAccountData, updateSettings (auto-salvage, offline-cap, runtime snapshot)
-// Slice 2 (Wired):
-//   - equipItem (POST /api/ops/equip-item)
-//   - unequipSlot (POST /api/ops/unequip-slot)
-//   - toggleLockItem (POST /api/ops/item-lock)
-//   - toggleJunkItem (client-local tag persisted in /api/runtime/snapshot)
-//   - salvageItem (POST /api/ops/recycle-item)
-//   - bulkSalvage (POST /api/ops/recycle-batch)
-//   - salvageAllJunk (sequential POST /api/ops/recycle-item)
-//   - reforgeItem (POST /api/ops/reforge-item with chosen affix_id)
-//   - savePreset / createPreset / renamePreset / deletePreset (snapshot-persisted)
-//   - loadPreset (POST /api/ops/apply-build)
-//   - equipVehicle (POST /api/ops/equip-item | /api/ops/unequip-slot)
-//   - refuelVehicle (POST /api/ops/refuel-vehicle)
-//   - crackCache (POST /api/ops/make-item, payment: 'ad' | 'key')
-//   - crackCacheBatch (sequential POST /api/ops/make-item, payment: 'key')
-// Slice 3 (Wired):
-//   - startMode('roam') (POST /api/activity/set, activity_kind: 'roaming_loot')
-//   - stopActiveMode (POST /api/activity/clear)
-//   - resumeLastAction (re-enters startMode('roam' | 'endless' | 'craft' | 'extract'))
-//   - selectRoamArea (POST /api/activity/set when roaming)
-//   - advanceTime (3s Chef claim scheduler, boss playback, endless encounter pacing, workshop/extraction heartbeat + settle polls, parallel research/dispatch wall-clock timers)
-//   - getServerTickIntervalSec (returns 3 — Chef authoritative tick cadence, OD-3)
-//   - getResurrectFee (derived from server death record areaId, matching resurrectionCostForArea)
-//   - resurrectNow (POST /api/resurrect, 'free' | 'paid', server death state authority)
-//   - claimOfflineRecap (POST /api/settle-offline on boot + POST /api/claim-offline hold-and-claim)
-//   - useBeltSlot / useStackItem (POST /api/ops/consume-consumable)
-//   - GET /api/activity-log/me + real-time claim feedEvents feeding state.activityLog
-// Slice 4 (Wired):
-//   - confirmStarterHunter, switchHunter (POST /api/action-skill/set-hunter + GET /api/runtime/items)
-//   - spendSkillPoint (POST /api/ops/train-skill), applyPlannedSkills, respecHunterSkills (POST /api/ops/retrain)
-//   - toggleActionSkillSelected (POST /api/action-skill/select, GET /api/action-skill/me)
-//   - spendCacheRankToken (GET /api/cache-rank/me, POST /api/cache-rank/spend)
-//   - enrollResearch, cancelResearch (GET /api/research/me, POST /api/research/enroll, POST /api/research/cancel)
-// Slice 5 (Wired):
-//   - startMode('boss') (POST /api/verify-boss with prepared consumables, risk, fireActionSkill), leaveBossFight (playback skip only)
-//   - startMode('endless') (GET /api/endless/me, POST /api/endless/start, POST /api/endless/encounter), bankEndlessAndLeave (POST /api/endless/bank)
-//   - attackWorldBoss (GET /api/world-boss/current, POST /api/world-boss/attempt, GET /api/world-boss/history), syncSharedBackend('worldBoss')
-//   - triggerActionSkill (arms fireActionSkill intent consumed by boss/endless calls)
-//   - getBossEntryFee, getEndlessEntryFee, selectBoss, setRiskSetting
-// Slice 6 (Wired):
-//   - Crafting: startMode('craft'), workBenchInstead, workServiceJob, queueCraftRecipe, repeatLastCraft,
-//     cancelCraftJob, claimReadyCraftJobs (GET /api/workshop/me auto-settle), bankAdBenchTime,
-//     triggerFixerOverclock (POST /api/action-skill/fire-workshop), queueVehicleRepairBench,
-//     repairVehicleSelf (timed repair-enqueue), queueShieldRecalBench, recalibrateShield (timed shieldtech-enqueue)
-//   - Extraction: startMode('extract'), setExtractConfig, resumeExtract, abandonExtract (GET /api/extraction/state + activity/set|clear)
-//   - Dispatch: startDispatchMission, cancelDispatchMission, claimDispatchMission (GET /api/dispatch/me auto-settle), redealDispatchOffers
-// Slice 7 (Wired):
-//   - syncSharedBackend('market') (GET /api/market/listings, GET /api/market/price-stats, GET /api/repair/board, GET /api/shieldtech/board, GET /api/standing/me)
-//   - Market: buyMarketListing, listItemOnMarket, listStackOnMarket, listScrapOnMarket, listCoreOnMarket, listSkinOnMarket, cancelMyListing, relistLastCanceled
-//   - Vendor: buyVendorStaple, buyVendorToCap, buyVendorDaily, buyVendorRotating, vendorBuybackItem, vendorSellStack, vendorSellAllStacks, sellAllJunk
-//   - Service boards: postServiceTicket, postServiceTicketWithTip, cancelServiceTicket, reclaimExpiredTicket, acceptAndDeliverTicket (2-step accept -> workshop_service -> finish)
-//   - Standing: turnInRepGear, rankUpManufacturer, buyRepShelfItem, openRank4Crate, claimWeeklySignatureOrder
-//
-// Deliberately left mock (Slice 8): login streak, contracts, collections, weekly leaderboards, public profiles.
-// Those methods delegate to the internal MockGameService instance (hybrid pattern)
-// and are tagged with the slice that will wire them in SLICE_MAP.
+// Slice 1–7 (Wired): Auth/Hydration, Gear/Vehicles/Caches, Roaming/3s Claims/Death/Offline,
+//   Hunters/Skills/Action Skills/Cache Rank/Research, Bosses/Endless/World Boss,
+//   Crafting Workshop/Extraction/Dispatch, Player Market/Vendor/Service Boards/Standing.
+// Slice 8 (Wired):
+//   - claimDailyStreak (GET /api/login-streak/me, POST /api/login-streak/claim)
+//   - claimContract (POST /api/contracts/claim), claimContractSetBonus (auto-paid),
+//     rerollContractSet (POST /api/contracts/reroll per-contract instanceId)
+//   - syncSharedBackend('standings') (GET /api/leaderboard/weekly, GET /api/leaderboard,
+//     GET /api/mastery/summary, GET /api/cosmetics/looks), fetchLeaderboard, claimWeeklyEarnings
+//   - togglePinnedProof (POST /api/profile/showcase-pins with weapon UUIDs)
+//   - GET /api/collections/me, GET /api/profile/stats, GET /api/players/:id/public-profile,
+//     GET /api/cosmetics/me, GET /api/cosmetics/looks, POST /api/push/register|disable
+//   - Mock retirement: zero MockGameService or LocalMockBackendAdapter imports/delegation.
+//     Cut/deferred §2 methods fail plainly with player-safe messages.
 
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
@@ -70,6 +25,8 @@ import type {
   ActivityMode,
   AffixRoll,
   AffixTier,
+  ArenaDuelResult,
+  CommendationKind,
   CraftJob,
   DispatchMission,
   ElementType,
@@ -80,23 +37,32 @@ import type {
   LoadoutPreset,
   ManufacturerId,
   MarketListing,
-  MarketTickerEntry,
+  PinnedGoal,
   Rarity,
   RiskSetting,
+  RivalBounty,
+  SavedInvPreset,
+  SectorMutatorId,
   ServiceTicket,
   SharedBackendSnapshot,
   ShieldBehavior,
-  SyncTickBatch,
+  TintId,
   Vehicle,
   WeaponType,
   WorldBossChassisId,
   WorldBossHistorySummary,
   WorldBossLiveState,
 } from '../types';
-import type { ActionResult, IGameService } from './service';
-import { MockGameService } from './mockService';
+import type { StageFxEvent } from '../data/stateHelpers';
+import type { ActionResult, IGameService, PublicProfileSnapshot } from './service';
+import {
+  ClientStateStore,
+  buildEmptyLiveWorldBossLiveState,
+  getStreakUtcDay,
+} from './clientStateStore';
 import {
   ALL_LEGENDARY_EFFECTS,
+  APP_VERSION,
   BOSSES,
   CACHE_RANK_TRACKS,
   CHEF_VENDOR_MATERIALS,
@@ -104,27 +70,18 @@ import {
   EXTRACT_SITES,
   HUNTER_IDS,
   HUNTER_SKILL_TREES,
+  PROOF_CATALOG,
   RARITY_ORDER,
   REP_SHELF_ITEMS,
   RESEARCH_COURSES,
   ROAM_AREAS,
   VENDOR_STAPLES,
   getChefVendorDailyStock,
-  WEEKLY_RACES,
   WORLD_BOSS_CHASSIS,
   WORLD_BOSS_MODIFIERS,
   WORLD_BOSS_RULES,
   xpToNextLevel,
 } from '../data/catalog';
-import {
-  GLOBAL_DROP_TICKER,
-  LIVE_BOSS_ATTEMPTS,
-  MASTER_CRAFTER_BOARD,
-  PUBLIC_SERVICE_HISTORY,
-  SYNDICATE_WAR_BASE,
-  type GlobalDropTickerEntry,
-  type LiveBossAttemptEntry,
-} from '../data/social';
 
 // Build-time defines injected by scripts/build-wl.mjs (safe in Node/test contexts too).
 declare const __WL_CHEF_URL__: string | undefined;
@@ -2205,9 +2162,7 @@ export class NotWiredYetError extends Error {
 }
 
 /**
- * Documents which slice owns each IGameService method.
- * Slice 1 methods are live on Chef; Slices 2-8 deliberately delegate to the
- * internal MockGameService until their slice lands.
+ * Documents which slice owns each IGameService method (Slices 1–8 all live on Chef).
  */
 export const SLICE_MAP: Record<string, string> = {
   // Slice 1: Auth, Session Lifecycle & Boot Hydration (WIRED)
@@ -2317,14 +2272,16 @@ export const SLICE_MAP: Record<string, string> = {
   buyRepShelfItem: 'Slice 7 (Wired)',
   openRank4Crate: 'Slice 7 (Wired)',
   claimWeeklySignatureOrder: 'Slice 7 (Wired)',
-  // Slice 8: Login Streak, Contracts, Collections, Standings, Profile Stats & Mock Retirement (MOCK)
-  claimDailyStreak: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
-  claimContract: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
-  claimContractSetBonus: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
-  rerollContractSet: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
-  claimWeeklyEarnings: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
-  togglePinnedProof: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
-  syncSharedBackend: 'Slice 7 (Wired — worldBoss, market; standings remain mock until Slice 8)',
+  // Slice 8: Login Streak, Contracts, Collections, Standings, Profile Stats & Mock Retirement (WIRED)
+  claimDailyStreak: 'Slice 8 (Wired)',
+  claimContract: 'Slice 8 (Wired)',
+  claimContractSetBonus: 'Slice 8 (Wired — auto-paid on final contract claim)',
+  rerollContractSet: 'Slice 8 (Wired)',
+  claimWeeklyEarnings: 'Slice 8 (Wired — settled automatically by server heartbeat)',
+  togglePinnedProof: 'Slice 8 (Wired — owned weapon UUIDs via /api/profile/showcase-pins)',
+  fetchPublicProfile: 'Slice 8 (Wired — GET /api/players/:id/public-profile)',
+  fetchLeaderboard: 'Slice 8 (Wired — GET /api/leaderboard)',
+  syncSharedBackend: 'Slice 8 (Wired — market, worldBoss, standings)',
 };
 
 export interface LiveGameServiceConfig {
@@ -2339,17 +2296,16 @@ export type LiveGameServiceHandle = IGameService & {
 };
 
 /**
- * Creates the hybrid LiveGameService (Slice 1 wired to Chef; Slices 2-8
- * delegate to MockGameService while preserving real Chef-hydrated state).
+ * Creates the 100% live Chef-backed LiveGameService (mock retired in Slice 8).
  */
 export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveGameServiceHandle {
   const baseUrl = config.baseUrl ?? resolveChefBase();
   const session = new ChefSessionStore({ baseUrl, storage: config.storage });
   const http = new ChefHttpClient({ baseUrl, session });
-  const mock = new MockGameService(null);
+  const store = new ClientStateStore();
   // In live mode, the session is not started until restoreSession() finds a
   // stored Chef session or the player starts via startSession() (Play as Guest).
-  mock.getState().account.started = false;
+  store.getState().account.started = false;
 
   let initialBundleSettledForAccount: string | null = null;
   let snapshotSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2533,7 +2489,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     rows: ChefMarketListingRow[],
     priceStatsMap?: Record<string, ChefPriceStatsEntry>,
   ): void {
-    const state = mock.getState();
+    const state = store.getState();
     const myId = session.getSessionSync()?.account.id ?? state.account.id;
     listingTotalPriceById.clear();
     listingMetaById.clear();
@@ -2617,7 +2573,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyRepairBoardView(board: ChefRepairBoardView | null | undefined): void {
     if (!board) return;
-    const state = mock.getState();
+    const state = store.getState();
     const myId = session.getSessionSync()?.account.id ?? state.account.id;
     const combined = [...(board.mine ?? []), ...(board.work ?? []), ...(board.open ?? [])];
     const seen = new Set<string>();
@@ -2669,7 +2625,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyShieldTechBoardView(board: ChefShieldTechBoardView | null | undefined): void {
     if (!board) return;
-    const state = mock.getState();
+    const state = store.getState();
     const myId = session.getSessionSync()?.account.id ?? state.account.id;
     const combined = [...(board.mine ?? []), ...(board.work ?? []), ...(board.open ?? [])];
     const seen = new Set<string>();
@@ -2723,7 +2679,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   function applyStandingView(view: ChefStandingStateView | null | undefined): void {
     if (!view) return;
     lastStandingView = view;
-    const state = mock.getState();
+    const state = store.getState();
     let anySigAvailable = false;
     for (const m of view.manufacturers ?? []) {
       const id = fromChefManufacturer(m.manufacturer);
@@ -2765,7 +2721,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (shieldBoardRes) applyShieldTechBoardView(shieldBoardRes);
       if (standingRes?.standing) applyStandingView(standingRes.standing);
       lastMarketSyncedAtMs = Date.now();
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return true;
     } catch {
       // Never swallow a market outage into an empty listing list.
@@ -2821,7 +2777,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyWorkshopView(view: ChefWorkshopStateResponse | null | undefined): void {
     if (!view || typeof view !== 'object') return;
-    const state = mock.getState();
+    const state = store.getState();
     const rawJobs = Array.isArray(view.jobs) ? view.jobs : [];
     // Active / non-terminal jobs appear in the bench queue (completed jobs auto-settled into inventory/stacks)
     state.craft.jobs = rawJobs
@@ -2871,7 +2827,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (alsoRefreshProfile) {
         await refreshProfileAndItems();
       }
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return res;
     } catch {
       return null;
@@ -2883,7 +2839,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   function applyExtractionView(res: ChefExtractionStateResponse | null | undefined): void {
     const ext = res?.extraction;
     if (!ext || typeof ext !== 'object') return;
-    const state = mock.getState();
+    const state = store.getState();
     const passMs = Math.max(60_000, toFiniteNum(ext.passMs) ?? 600_000);
     const accruedMs = Math.max(0, toFiniteNum(ext.accruedMs) ?? 0);
     serverExtractionActive = Boolean(ext.active);
@@ -2928,7 +2884,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         const profile = await http.request<ChefProfileRow>('/profile/me').catch(() => null);
         if (profile) applyProfileSnapshot(profile);
       }
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return res;
     } catch {
       return null;
@@ -2955,7 +2911,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyDispatchView(view: ChefDispatchStateView | null | undefined): void {
     if (!view || typeof view !== 'object') return;
-    const state = mock.getState();
+    const state = store.getState();
     const now = Date.now();
     dispatchMissionClocks.clear();
 
@@ -3039,7 +2995,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (alsoRefreshItems) {
         await refreshProfileAndItems();
       }
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return res;
     } catch {
       return null;
@@ -3050,7 +3006,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function syncDispatchTimersFromServerClock(): void {
     if (dispatchMissionClocks.size === 0) return;
-    const state = mock.getState();
+    const state = store.getState();
     const now = Date.now();
     let anyDue = false;
     for (const m of state.dispatch) {
@@ -3110,7 +3066,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   }
 
   function collectPreparedBeltConsumables(): Record<string, number> {
-    const state = mock.getState();
+    const state = store.getState();
     const prepared: Record<string, number> = {};
     const beltStackIds = [state.belt.pre, state.belt.mid, state.belt.emergency];
     for (const stackId of beltStackIds) {
@@ -3126,7 +3082,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   }
 
   function consumeFireActionSkillIntent(): boolean {
-    const state = mock.getState();
+    const state = store.getState();
     const h = state.hunters[state.activeHunterId];
     const ready = Boolean(h?.actionSkillSelected) && state.run.actionSkillCharge >= 100;
     const shouldFire = ready && (actionSkillArmed || state.run.actionSkillAutoFire);
@@ -3139,7 +3095,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyBossStateFromProfile(bossState: Record<string, unknown> | null | undefined): void {
     if (!bossState || typeof bossState !== 'object') return;
-    const state = mock.getState();
+    const state = store.getState();
     const unlockedIds = Array.isArray(bossState.unlockedBossIds)
       ? bossState.unlockedBossIds.filter((id): id is string => typeof id === 'string')
       : [];
@@ -3166,7 +3122,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   }
 
   function applyEndlessRunRow(run: ChefEndlessRunRow | null | undefined): void {
-    const state = mock.getState();
+    const state = store.getState();
     if (!run || (run.status && run.status !== 'active')) {
       endlessActiveRunId = null;
       return;
@@ -3192,7 +3148,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyEndlessMeView(res: ChefEndlessMeResponse | null | undefined): void {
     if (!res) return;
-    const state = mock.getState();
+    const state = store.getState();
     const today = utcDayKeyNow();
     endlessDayKey = today;
     const runsToday = toFiniteNum(res.runsStartedToday) ?? toFiniteNum(res.intel?.entryFee?.runsStartedToday);
@@ -3219,7 +3175,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     history?: ChefWorldBossHistoryRow[] | null,
   ): void {
     if (!res?.cycle) return;
-    const state = mock.getState();
+    const state = store.getState();
     const cycle = res.cycle;
     const chassisId = normalizeWorldBossChassisId(res.chassis?.id ?? cycle.chassisId);
     const modDetails = Array.isArray(res.modifiers)
@@ -3298,7 +3254,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       ]);
       if (currentRes?.cycle) {
         applyWorldBossCurrent(currentRes, historyRes?.history ?? null);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return true;
       }
       return false;
@@ -3309,7 +3265,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   async function advanceEndlessEncounter(): Promise<void> {
     if (endlessEncounterInFlight || !endlessActiveRunId || !session.getAccessTokenSync()) return;
-    const state = mock.getState();
+    const state = store.getState();
     if (state.run.activeMode !== 'endless' || !state.run.running) return;
     endlessEncounterInFlight = true;
     endlessLastEncounterMs = Date.now();
@@ -3345,7 +3301,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         const freshItems = await http.request<ChefItemRow[]>('/runtime/items').catch(() => null);
         if (Array.isArray(freshItems)) {
           applyItemsList(freshItems);
-          const newlyAdded = mock.getState().inventory.filter((it) => !prevIds.has(it.id));
+          const newlyAdded = store.getState().inventory.filter((it) => !prevIds.has(it.id));
           if (newlyAdded.length > 0) {
             state.run.endlessEscrowItems = [...newlyAdded, ...state.run.endlessEscrowItems].slice(0, 12);
           }
@@ -3364,13 +3320,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       } else {
         const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
         const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
-        mock.emitExternalFx({
+        store.emitExternalFx({
           kind: res?.victory ? 'kill' : 'shot',
           element: primary?.element ?? 'kinetic',
           rarity: primary?.rarity ?? 'common',
         });
       }
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
@@ -3383,7 +3339,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             .request<ChefEndlessMeResponse>('/endless/me')
             .then((me) => {
               applyEndlessMeView(me);
-              mock.notifyExternalHydration();
+              store.notifyExternalHydration();
             })
             .catch(() => {});
         }
@@ -3395,7 +3351,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applySkillSpends(spends: Record<string, number> | null | undefined): void {
     if (!spends || typeof spends !== 'object') return;
-    const state = mock.getState();
+    const state = store.getState();
     const byHunter: Record<HunterId, Record<string, number>> = {
       vesper: {},
       silas: {},
@@ -3417,7 +3373,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyActionSkillView(view: ChefActionSkillView | null | undefined): void {
     if (!view || typeof view !== 'object') return;
-    const state = mock.getState();
+    const state = store.getState();
     const charge = toFiniteNum(view.charge);
     if (charge !== null) {
       state.run.actionSkillCharge = Math.max(0, Math.min(100, Math.floor(charge)));
@@ -3435,7 +3391,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyCacheRankView(view: ChefCacheRankView | null | undefined): void {
     if (!view || typeof view !== 'object') return;
-    const state = mock.getState();
+    const state = store.getState();
     const tokens = toFiniteNum(view.tokens);
     if (tokens !== null) state.account.cacheTokens = Math.max(0, Math.trunc(tokens));
     const lvl = toFiniteNum(view.level);
@@ -3457,7 +3413,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyResearchView(view: ChefResearchView | null | undefined): void {
     if (!view || typeof view !== 'object') return;
-    const state = mock.getState();
+    const state = store.getState();
     const prevActiveId = state.research.activeCourseId;
     if (Array.isArray(view.courses)) {
       const completed = view.courses
@@ -3506,7 +3462,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   }
 
   function syncResearchTimerFromServerClock(): void {
-    const state = mock.getState();
+    const state = store.getState();
     if (!activeResearchEnrollment) {
       state.research.activeCourseId = null;
       state.research.elapsedSec = 0;
@@ -3523,7 +3479,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         .then((res) => {
           if (res?.research) {
             applyResearchView(res.research);
-            mock.notifyExternalHydration();
+            store.notifyExternalHydration();
           }
         })
         .catch(() => {})
@@ -3551,7 +3507,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   }
 
   function applyDeathRecord(record: ChefDeathRecord | null): void {
-    const state = mock.getState();
+    const state = store.getState();
     serverDeathRecord = record;
     if (!record) {
       state.run.deathOverlaySec = 0;
@@ -3566,7 +3522,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     const forensics = state.social.deathForensics ?? [];
     if (!forensics.some((f) => f.ts === record.diedAtMs)) {
       const areaName = ROAM_AREAS.find((a) => a.id === record.areaId)?.name ?? record.areaId;
-      const stats = mock.getComputedStats();
+      const stats = store.getComputedStats();
       forensics.unshift({
         id: `df_${record.diedAtMs}`,
         ts: record.diedAtMs,
@@ -3597,7 +3553,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     const itemCount = Math.max(0, extra?.itemCount ?? toFiniteNum(hold.item_count) ?? 0);
     const elapsedMs = Math.max(0, extra?.elapsedMs ?? toFiniteNum(hold.elapsed_ms) ?? ticks * CHEF_SERVER_TICK_MS);
     const hasHold = ticks > 0 || credits > 0 || scrap > 0 || xp > 0 || itemCount > 0;
-    const state = mock.getState();
+    const state = store.getState();
     if (!hasHold) {
       if (offlineHoldIsRoam) {
         state.claimables.offlineRecap = null;
@@ -3620,7 +3576,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function prependFeedEvents(events: Array<Record<string, unknown>> | null | undefined): void {
     if (!Array.isArray(events) || events.length === 0) return;
-    const state = mock.getState();
+    const state = store.getState();
     const existingIds = new Set(state.activityLog.map((e) => e.id));
     const additions: ActivityLogEntry[] = [];
     for (let i = events.length - 1; i >= 0; i--) {
@@ -3647,8 +3603,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         .map((rec, idx) => mapChefActivityRecord(rec, idx))
         .filter((e): e is ActivityLogEntry => e !== null);
       if (mapped.length > 0) {
-        mock.getState().activityLog = mapped.slice(0, 100);
-        mock.notifyExternalHydration();
+        store.getState().activityLog = mapped.slice(0, 100);
+        store.notifyExternalHydration();
       }
     } catch {
       // Non-fatal: keep existing feed entries
@@ -3662,12 +3618,12 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     ]);
     if (profile) applyProfileSnapshot(profile);
     if (Array.isArray(items)) applyItemsList(items);
-    recomputeVitals(mock.getState());
-    mock.notifyExternalHydration();
+    recomputeVitals(store.getState());
+    store.notifyExternalHydration();
   }
 
   function setVisualAreaEnemy(areaId: string): void {
-    const state = mock.getState();
+    const state = store.getState();
     const area = ROAM_AREAS.find((a) => a.id === areaId) ?? ROAM_AREAS[0];
     if (!area) return;
     state.run.enemyName = area.enemyPool[0] ?? `${area.name} Hostile`;
@@ -3714,7 +3670,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     snapshotSaveTimer = setTimeout(() => {
       snapshotSaveTimer = null;
       if (!session.getAccessTokenSync()) return;
-      const st = mock.getState();
+      const st = store.getState();
       const nextSnapshot: ChefSnapshotPayload = {
         ...lastSnapshotObject,
         wlPrefs: pickDisplayPrefs(st.settings),
@@ -3735,7 +3691,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   }
 
   function recomputeVitals(state: GameState): void {
-    const stats = mock.getComputedStats();
+    const stats = store.getComputedStats();
     state.run.maxHp = stats.maxHp;
     state.run.hp = Math.min(state.run.hp || stats.maxHp, stats.maxHp);
     state.run.maxShield = stats.maxShield;
@@ -3753,7 +3709,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyProfileSnapshot(profile: ChefProfileRow | null | undefined): void {
     if (!profile) return;
-    const state = mock.getState();
+    const state = store.getState();
     const level = toFiniteNum(profile.player_level);
     if (level !== null) {
       state.account.level = Math.max(1, level);
@@ -3860,7 +3816,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyItemRow(row: ChefItemRow | null | undefined): GearItem | null {
     if (!row || !row.id) return null;
-    const state = mock.getState();
+    const state = store.getState();
     const removed =
       row.runtime_state === 'consumed' ||
       row.runtime_state === 'salvaged' ||
@@ -3907,7 +3863,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   function applyLoadoutSnapshot(loadout: Record<string, string | null> | null | undefined): void {
     if (!loadout || typeof loadout !== 'object') return;
-    const state = mock.getState();
+    const state = store.getState();
     const nextSlots: Partial<Record<GearSlot, string>> = {};
     for (const slot of VALID_GEAR_SLOTS) {
       const id = loadout[slot];
@@ -3934,13 +3890,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (mapped) primaryGear = mapped;
     }
     applyLoadoutSnapshot(res.loadout);
-    recomputeVitals(mock.getState());
-    mock.notifyExternalHydration();
+    recomputeVitals(store.getState());
+    store.notifyExternalHydration();
     return primaryGear;
   }
 
   function applyItemsList(rows: ChefItemRow[]): void {
-    const state = mock.getState();
+    const state = store.getState();
     const serverVehicles: Vehicle[] = [];
     const serverGear: GearItem[] = [];
     let equippedVehicleId: string | null = null;
@@ -3976,8 +3932,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   async function refreshItemsFromServer(): Promise<void> {
     const items = await http.request<ChefItemRow[]>('/runtime/items');
     applyItemsList(Array.isArray(items) ? items : []);
-    recomputeVitals(mock.getState());
-    mock.notifyExternalHydration();
+    recomputeVitals(store.getState());
+    store.notifyExternalHydration();
   }
 
   async function ensureInitialBundle(accountId: string, profileBefore?: ChefProfileRow | null): Promise<void> {
@@ -4003,6 +3959,655 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     }
   }
 
+  // ---- Slice 8: Login Streak, Contracts, Collections, Profile Stats, Cosmetics, Mastery, Leaderboards & Push ----
+
+  interface ChefLoginStreakView {
+    currentStreak?: number;
+    longestStreak?: number;
+    tier?: number;
+    cycleDay?: number;
+    todayState?: 'earned' | 'pending';
+    todayClaimable?: boolean;
+    todayReward?: { cycleDay: number; tier: number; credits: number; cacheKeys: number } | null;
+    nextReward?: { cycleDay: number; tier: number; credits: number; cacheKeys: number } | null;
+    ladder?: Array<{
+      cycleDay: number;
+      tier: number;
+      credits: number;
+      cacheKeys: number;
+      state: 'earned' | 'today' | 'earned-today' | 'upcoming';
+    }>;
+    missRule?: string;
+  }
+
+  interface ChefLoginStreakResponse {
+    verified?: boolean;
+    loginStreak?: ChefLoginStreakView;
+    granted?: {
+      alreadyClaimed?: boolean;
+      claimable?: boolean;
+      streakLength?: number | null;
+      cycleDay?: number | null;
+      tier?: number | null;
+      creditsAwarded?: number;
+      cacheKeysAwarded?: number;
+    };
+    profile?: ChefProfileRow | null;
+  }
+
+  interface ChefContractInstanceView {
+    id: string;
+    slot?: number;
+    templateId?: string;
+    title?: string;
+    family?: string;
+    target?: number;
+    progress?: number;
+    complete?: boolean;
+    status?: 'active' | 'claimed' | 'expired';
+    reward?: { credits?: number };
+    progressLine?: string;
+    claimByLabel?: string;
+  }
+
+  interface ChefContractSetView {
+    periodKind?: 'daily' | 'weekly';
+    periodKey?: string;
+    band?: string;
+    contracts?: ChefContractInstanceView[];
+    claimedCount?: number;
+    setSize?: number;
+    setBonus?: { credits?: number; cacheKeys?: number; earned?: boolean };
+    setBonusLine?: string;
+    freeRerollAvailable?: boolean;
+    rerollCostScrap?: number;
+  }
+
+  interface ChefContractsBoardView {
+    canClaim?: boolean;
+    daily?: ChefContractSetView;
+    weekly?: ChefContractSetView;
+  }
+
+  interface ChefContractsResponse {
+    verified?: boolean;
+    contracts?: ChefContractsBoardView | null;
+    claimed?: {
+      instanceId?: string;
+      creditsAwarded?: number;
+      setBonus?: { credits?: number; cacheKeys?: number; creditsAwarded?: number; cacheKeysAwarded?: number } | null;
+    };
+    rerolled?: {
+      instanceId?: string;
+      replacedInstanceId?: string;
+      scrapCharged?: number;
+      freeReroll?: boolean;
+    };
+    profile?: ChefProfileRow | null;
+  }
+
+  interface ChefCollectionsResponse {
+    legendary_cores?: number;
+    discoveries?: Array<{
+      family: string;
+      entry_key: string;
+      source?: string;
+      discovered_at?: string;
+    }>;
+  }
+
+  interface ChefProfileStatsResponse {
+    kills?: {
+      roaming?: number;
+      by_area?: Record<string, number>;
+      by_weapon_type?: Record<string, number>;
+      by_element?: Record<string, number>;
+      elites?: number;
+      named_elites_downed?: number;
+    };
+    deaths?: number;
+    credits?: { earned?: number; spent?: number; since?: string | null };
+    bosses?: { attempts?: number; victories?: number; by_boss?: Record<string, number>; downed?: number };
+    endless?: { runs?: number; best_depth?: number; deaths?: number; banked?: number; abandoned?: number };
+    legendaries?: {
+      salvaged?: number;
+      cores_minted?: number;
+      cores_spent?: number;
+      cores_balance?: number;
+      discoveries_by_source?: Record<string, number>;
+    };
+    caches?: { opened?: number; rewarded_keys?: number };
+    crafting?: { total_units?: number; units_by_kind?: Record<string, number> };
+    repair?: { board_points_restored?: number; board_jobs_completed?: number; board_credits_earned?: number };
+    dispatch?: { completed?: number; foot?: number; courier?: number; credits_earned?: number };
+    extraction?: { passes?: number; xp_awarded?: number };
+    market?: { sales?: number; sales_volume?: number; fees_paid?: number; purchases?: number; purchases_volume?: number };
+    collections?: { discovered?: number; by_family?: Record<string, number> };
+    showcase?: {
+      top_weapons?: ChefItemRow[];
+      pinned_item_ids?: string[];
+      best_endless_depth?: number;
+      cache_rank_tokens?: number;
+      cache_rank_total_ranks?: number;
+      collections_discovered?: number;
+    };
+  }
+
+  interface ChefWeeklyRaceBoard {
+    id: string;
+    label: string;
+    unit: string;
+    blurb: string;
+    min_qualifying_value?: number;
+    entries: Array<{
+      rank: number;
+      player_id: string;
+      username: string | null;
+      value: number;
+      reached_at?: string;
+    }>;
+    participant_count?: number;
+    me?: { rank: number; value: number } | null;
+    my_reward?: {
+      rank: number;
+      cache_keys: number;
+      buff_bonus: number;
+      buff_hours: number;
+      buff_expires_at: string | null;
+    } | null;
+  }
+
+  interface ChefWeeklyLeaderboardsResponse {
+    week?: { key: string; start: string; ends_at: string };
+    races?: ChefWeeklyRaceBoard[];
+    previous_week?: {
+      key: string;
+      settled?: boolean;
+      settled_at?: string | null;
+      races?: ChefWeeklyRaceBoard[];
+    };
+    my_drop_buff?: { bonus: number; expires_at: string } | null;
+  }
+
+  interface ChefLeaderboardEntry {
+    rank: number;
+    player_id: string;
+    username: string | null;
+    value: number;
+    previous_value: number | null;
+    trend: number;
+  }
+
+  interface ChefMasterySummaryRow {
+    mastery_id: string;
+    category: string;
+    label: string;
+    mastery_xp: number;
+    mastery_level: number;
+    rank: number;
+  }
+
+  interface ChefPublicProfileRow {
+    player_id: string;
+    username: string | null;
+    display_name: string | null;
+    level: number;
+    xp: number;
+    net_worth: number;
+    total_kills: number;
+    total_deaths: number;
+    kill_death_ratio: number | null;
+    highest_boss_tier: number;
+    total_mastery_xp: number;
+    highest_mastery_level: number;
+    legendary_items: number;
+    total_items: number;
+    weapons_owned: number;
+    highest_item_level: number;
+    joined_at: string;
+    last_active_at: string;
+    showcase?: {
+      top_weapons?: ChefItemRow[];
+      pinned_item_ids?: string[];
+      best_endless_depth?: number;
+      cache_rank_tokens?: number;
+      cache_rank_total_ranks?: number;
+      collections_discovered?: number;
+    };
+  }
+
+  interface ChefCosmeticsMeResponse {
+    verified?: boolean;
+    cosmetics?: Record<string, unknown> | null;
+  }
+
+  interface ChefHunterLooksResponse {
+    verified?: boolean;
+    looks?: Record<string, Record<string, unknown>>;
+  }
+
+  let liveWeeklyRaces: SharedBackendSnapshot['standings']['races'] = [];
+  let lastStandingsSyncedAtMs = 0;
+  let lastPreviousWeekSettledRewards: Array<{ raceLabel: string; rank: number; cacheKeys: number; buffBonus: number; buffHours: number }> = [];
+  let registeredPushToken: string | null = null;
+  const PROOF_INDEX_BY_KEY = new Map<string, number>(
+    PROOF_CATALOG.filter((p) => p.family && p.entryKey).map((p) => [`${p.family}:${p.entryKey}`, p.index]),
+  );
+
+  function applyLoginStreakView(view: ChefLoginStreakView | null | undefined): void {
+    if (!view) return;
+    const state = store.getState();
+    const cycleDay = Math.max(1, Math.min(7, Math.trunc(toFiniteNum(view.cycleDay) ?? 1)));
+    const claimable = view.todayClaimable === true;
+    state.claimables.dailyStreakDay = cycleDay;
+    state.claimables.dailyClaimedToday = !claimable;
+    state.claimables.dailyFreshGrant = claimable;
+    state.claimables.lastLoginUtcDay = getStreakUtcDay();
+    state.claimables.loginStreakCurrent = Math.max(0, Math.trunc(toFiniteNum(view.currentStreak) ?? 0));
+    state.claimables.loginStreakLongest = Math.max(0, Math.trunc(toFiniteNum(view.longestStreak) ?? 0));
+    state.claimables.loginStreakTier = Math.max(1, Math.trunc(toFiniteNum(view.tier) ?? 1));
+    if (Array.isArray(view.ladder)) {
+      state.claimables.loginStreakLadder = view.ladder.map((cell) => ({
+        cycleDay: Math.max(1, Math.trunc(toFiniteNum(cell.cycleDay) ?? 1)),
+        tier: Math.max(1, Math.trunc(toFiniteNum(cell.tier) ?? 1)),
+        credits: Math.max(0, Math.trunc(toFiniteNum(cell.credits) ?? 0)),
+        cacheKeys: Math.max(0, Math.trunc(toFiniteNum(cell.cacheKeys) ?? 0)),
+        state: cell.state,
+      }));
+    }
+  }
+
+  function applyContractsBoard(board: ChefContractsBoardView | null | undefined): void {
+    if (!board) return;
+    const state = store.getState();
+    const mapSet = (set: ChefContractSetView | undefined, kind: 'daily' | 'weekly') =>
+      (set?.contracts ?? []).map((c) => {
+        const cr = Math.max(0, Math.trunc(toFiniteNum(c.reward?.credits) ?? 0));
+        return {
+          id: c.id,
+          kind,
+          title: c.title ?? c.progressLine ?? 'Contract',
+          progress: Math.max(0, Math.trunc(toFiniteNum(c.progress) ?? 0)),
+          target: Math.max(1, Math.trunc(toFiniteNum(c.target) ?? 1)),
+          rewardText: `${cr.toLocaleString()} Cr`,
+          rewardCr: cr,
+          rewardScrap: 0,
+          claimed: c.status === 'claimed',
+        };
+      });
+
+    state.claimables.contracts = [...mapSet(board.daily, 'daily'), ...mapSet(board.weekly, 'weekly')];
+    state.claimables.dailySetBonusClaimed = board.daily?.setBonus?.earned === true;
+    state.claimables.weeklySetBonusClaimed = board.weekly?.setBonus?.earned === true;
+    state.claimables.dailySetBonusCredits = Math.max(0, Math.trunc(toFiniteNum(board.daily?.setBonus?.credits) ?? 0));
+    state.claimables.weeklySetBonusCredits = Math.max(0, Math.trunc(toFiniteNum(board.weekly?.setBonus?.credits) ?? 0));
+    state.claimables.weeklySetBonusKeys = Math.max(0, Math.trunc(toFiniteNum(board.weekly?.setBonus?.cacheKeys) ?? 0));
+    state.claimables.dailyRerollFreeUsed = board.daily ? board.daily.freeRerollAvailable === false : false;
+    state.claimables.weeklyRerollFreeUsed = board.weekly ? board.weekly.freeRerollAvailable === false : false;
+    state.claimables.dailyRerollCostScrap = Math.max(0, Math.trunc(toFiniteNum(board.daily?.rerollCostScrap) ?? 100));
+    state.claimables.weeklyRerollCostScrap = Math.max(0, Math.trunc(toFiniteNum(board.weekly?.rerollCostScrap) ?? 400));
+  }
+
+  function applyCollectionsData(data: ChefCollectionsResponse | null | undefined): void {
+    if (!data) return;
+    const state = store.getState();
+    const cores = toFiniteNum(data.legendary_cores);
+    if (cores !== null) {
+      state.wallet.legendaryCores = Math.max(0, Math.trunc(cores));
+    }
+    if (Array.isArray(data.discoveries)) {
+      const idxSet = new Set<number>();
+      for (const d of data.discoveries) {
+        const idx = PROOF_INDEX_BY_KEY.get(`${d.family}:${d.entry_key}`);
+        if (idx !== undefined) idxSet.add(idx);
+      }
+      state.collections = [...idxSet].sort((a, b) => a - b);
+    }
+  }
+
+  function applyProfileStats(stats: ChefProfileStatsResponse | null | undefined): void {
+    if (!stats) return;
+    const state = store.getState();
+    if (stats.kills) {
+      const roaming = toFiniteNum(stats.kills.roaming);
+      if (roaming !== null) state.lifetime.totalKills = Math.max(0, Math.trunc(roaming));
+      if (stats.kills.by_weapon_type && typeof stats.kills.by_weapon_type === 'object') {
+        state.lifetime.killsByWeaponType = { ...stats.kills.by_weapon_type };
+      }
+      if (stats.kills.by_element && typeof stats.kills.by_element === 'object') {
+        const mappedEl: Record<string, number> = {};
+        for (const [k, v] of Object.entries(stats.kills.by_element)) {
+          mappedEl[k.toLowerCase()] = Math.max(0, Math.trunc(Number(v) || 0));
+        }
+        state.lifetime.killsByElement = mappedEl;
+      }
+    }
+    if (stats.bosses) {
+      const vic = toFiniteNum(stats.bosses.victories);
+      if (vic !== null) state.lifetime.bossesCleared = Math.max(0, Math.trunc(vic));
+    }
+    if (stats.credits) {
+      const earned = toFiniteNum(stats.credits.earned);
+      if (earned !== null) state.lifetime.creditsEarned = Math.max(0, Math.trunc(earned));
+    }
+    if (stats.endless) {
+      const depth = toFiniteNum(stats.endless.best_depth);
+      if (depth !== null) state.lifetime.bestEndlessDepth = Math.max(0, Math.trunc(depth));
+      const runs = toFiniteNum(stats.endless.runs);
+      if (runs !== null) state.milestones.endlessRunsStarted = Math.max(0, Math.trunc(runs));
+    }
+    if (stats.crafting) {
+      const units = toFiniteNum(stats.crafting.total_units);
+      if (units !== null) state.lifetime.itemsCrafted = Math.max(0, Math.trunc(units));
+    }
+    if (stats.market) {
+      const sales = Math.max(0, Math.trunc(toFiniteNum(stats.market.sales) ?? 0));
+      const purchases = Math.max(0, Math.trunc(toFiniteNum(stats.market.purchases) ?? 0));
+      state.lifetime.tradesCompleted = sales + purchases;
+      state.milestones.marketActionCount = sales + purchases;
+    }
+    if (stats.repair) {
+      const jobs = toFiniteNum(stats.repair.board_jobs_completed);
+      if (jobs !== null) state.lifetime.servicesDone = Math.max(0, Math.trunc(jobs));
+    }
+    if (stats.legendaries?.discoveries_by_source) {
+      const totalLeg = Object.values(stats.legendaries.discoveries_by_source).reduce(
+        (sum, v) => sum + (Number(v) || 0),
+        0,
+      );
+      state.lifetime.legendariesFound = Math.max(0, Math.trunc(totalLeg));
+    }
+    if (stats.caches) {
+      const opened = toFiniteNum(stats.caches.opened);
+      if (opened !== null) state.milestones.cachesCracked = Math.max(0, Math.trunc(opened));
+    }
+    if (stats.dispatch) {
+      const completed = Math.max(0, Math.trunc(toFiniteNum(stats.dispatch.completed) ?? 0));
+      const activeCount = state.dispatch.filter((d) => d.status === 'active').length;
+      state.milestones.dispatchStartedCount = Math.max(state.milestones.dispatchStartedCount, completed + activeCount);
+    }
+    // Sync remaining milestone checklist progress signals from real server state
+    const h = state.hunters[state.activeHunterId];
+    const eqCount = Object.values(h.loadout).filter(Boolean).length;
+    state.milestones.equippedCount = Math.max(state.milestones.equippedCount, eqCount);
+    state.milestones.craftQueuedCount = Math.max(
+      state.milestones.craftQueuedCount,
+      state.lifetime.itemsCrafted + state.craft.jobs.length,
+    );
+    if (stats.showcase) {
+      const totalRanks = toFiniteNum(stats.showcase.cache_rank_total_ranks);
+      if (totalRanks !== null) state.milestones.cacheTokensSpent = Math.max(0, Math.trunc(totalRanks));
+      if (Array.isArray(stats.showcase.top_weapons)) {
+        state.showcaseTopWeapons = stats.showcase.top_weapons
+          .map((row) => mapServerRowToGear(row, junkItemIds))
+          .filter((g): g is GearItem => g !== null);
+      }
+      if (Array.isArray(stats.showcase.pinned_item_ids)) {
+        const pinned = stats.showcase.pinned_item_ids.filter((id): id is string => typeof id === 'string');
+        for (const hid of HUNTER_IDS) {
+          state.hunters[hid].pinnedWeaponIds = [...pinned];
+        }
+      }
+    }
+  }
+
+  function applyMasterySummary(rows: ChefMasterySummaryRow[] | null | undefined): void {
+    if (!Array.isArray(rows)) return;
+    const state = store.getState();
+    const rankMap: Record<string, number> = {};
+    for (const row of rows) {
+      if (!row?.mastery_id) continue;
+      rankMap[row.mastery_id] = Math.max(0, Math.trunc(toFiniteNum(row.mastery_level) ?? 0));
+      if (row.mastery_id.startsWith('area.')) {
+        const areaId = row.mastery_id.slice('area.'.length);
+        if (state.areaMastery[areaId]) {
+          state.areaMastery[areaId] = {
+            xp: Math.max(0, Math.trunc(toFiniteNum(row.mastery_xp) ?? 0)),
+            rank: Math.max(0, Math.trunc(toFiniteNum(row.mastery_level) ?? 0)),
+          };
+        }
+      }
+    }
+    for (const hid of HUNTER_IDS) {
+      state.hunters[hid].masteryRanks = { ...rankMap };
+    }
+  }
+
+  async function fetchHunterLooks(playerIds: string[]): Promise<void> {
+    const unique = [...new Set(playerIds.filter((id) => typeof id === 'string' && id.length > 0))].slice(0, 50);
+    if (unique.length === 0) return;
+    try {
+      const res = await http.request<ChefHunterLooksResponse>(
+        `/cosmetics/looks?ids=${encodeURIComponent(unique.join(','))}`,
+      );
+      if (res?.looks && typeof res.looks === 'object') {
+        const state = store.getState();
+        const nextLooks = { ...(state.liveHunterLooks ?? {}) };
+        for (const [pid, look] of Object.entries(res.looks)) {
+          nextLooks[pid] = {
+            activeHunterId: typeof look?.activeHunterId === 'string' ? look.activeHunterId : null,
+            headVariant: typeof look?.headVariant === 'string' ? look.headVariant : null,
+          };
+        }
+        state.liveHunterLooks = nextLooks;
+      }
+    } catch {
+      // Looks are purely decorative; never fail standings read.
+    }
+  }
+
+  function applyWeeklyLeaderboards(data: ChefWeeklyLeaderboardsResponse | null | undefined): string[] {
+    if (!data) return [];
+    const state = store.getState();
+    const collectedIds: string[] = [];
+    const handleMap = { ...(state.livePlayerIdByHandle ?? {}) };
+
+    if (Array.isArray(data.races)) {
+      liveWeeklyRaces = data.races.map((race) => {
+        const rankings = (race.entries ?? []).map((e) => {
+          const handle = e.username && e.username.trim() ? `@${e.username.trim()}` : `@Hunter_${e.player_id.slice(0, 6)}`;
+          collectedIds.push(e.player_id);
+          handleMap[handle] = e.player_id;
+          const reward =
+            e.rank === 1
+              ? '3 Keys'
+              : e.rank === 2
+                ? '2 Keys'
+                : e.rank === 3
+                  ? '1 Key'
+                  : e.rank <= 10
+                    ? '+Drop Luck Buff'
+                    : '—';
+          return {
+            rank: e.rank,
+            handle,
+            value: `${Math.max(0, Math.trunc(toFiniteNum(e.value) ?? 0)).toLocaleString()} ${race.unit}`,
+            reward,
+          };
+        });
+        const top = rankings[0];
+        return {
+          id: race.id,
+          name: race.label,
+          metric: race.unit,
+          leader: top?.handle ?? '—',
+          leaderVal: top?.value ?? '0',
+          yourRank: race.me?.rank ?? 0,
+          rankDelta: 0,
+          yourVal: race.me ? `${Math.max(0, Math.trunc(toFiniteNum(race.me.value) ?? 0)).toLocaleString()} ${race.unit}` : '0',
+          rankings,
+        };
+      });
+    }
+
+    state.livePlayerIdByHandle = handleMap;
+
+    // Sync active server drop-luck buff from weekly leaderboard rewards
+    if (data.my_drop_buff && data.my_drop_buff.expires_at) {
+      const remSec = Math.max(0, Math.floor((Date.parse(data.my_drop_buff.expires_at) - Date.now()) / 1000));
+      state.run.dropLuckBuffSec = remSec;
+      state.run.dropLuckBuffPct = remSec > 0 ? Math.round((Number(data.my_drop_buff.bonus) || 0) * 100) : 0;
+    } else {
+      state.run.dropLuckBuffSec = 0;
+      state.run.dropLuckBuffPct = 0;
+    }
+
+    // Track previous week's auto-settled rewards (Chef heartbeat settles them automatically)
+    const rewards: typeof lastPreviousWeekSettledRewards = [];
+    for (const prevRace of data.previous_week?.races ?? []) {
+      if (prevRace.my_reward) {
+        rewards.push({
+          raceLabel: prevRace.label,
+          rank: prevRace.my_reward.rank,
+          cacheKeys: prevRace.my_reward.cache_keys ?? 0,
+          buffBonus: prevRace.my_reward.buff_bonus ?? 0,
+          buffHours: prevRace.my_reward.buff_hours ?? 0,
+        });
+      }
+    }
+    lastPreviousWeekSettledRewards = rewards;
+    state.claimables.weeklyEarningsReadyCr = 0;
+    lastStandingsSyncedAtMs = Date.now();
+    return collectedIds;
+  }
+
+  async function refreshLeaderboardMetric(
+    metric: string,
+    period: 'all_time' | 'weekly' | 'daily' = 'all_time',
+  ): Promise<boolean> {
+    try {
+      const rows = await http.request<ChefLeaderboardEntry[]>(
+        `/leaderboard?metric=${encodeURIComponent(metric)}&period=${encodeURIComponent(period)}&limit=25`,
+      );
+      if (!Array.isArray(rows)) return false;
+      const state = store.getState();
+      const handleMap = { ...(state.livePlayerIdByHandle ?? {}) };
+      const playerIds: string[] = [];
+      const mapped = rows.map((r) => {
+        const handle = r.username && r.username.trim() ? `@${r.username.trim()}` : `@Hunter_${r.player_id.slice(0, 6)}`;
+        handleMap[handle] = r.player_id;
+        playerIds.push(r.player_id);
+        return {
+          rank: r.rank,
+          playerId: r.player_id,
+          handle,
+          value: Number(r.value) || 0,
+          previousValue: r.previous_value ?? null,
+          trend: Number(r.trend) || 0,
+        };
+      });
+      state.liveLeaderboards = { ...(state.liveLeaderboards ?? {}), [metric]: mapped };
+      state.livePlayerIdByHandle = handleMap;
+      await fetchHunterLooks(playerIds);
+      store.notifyExternalHydration();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function refreshStandingsFromServer(): Promise<boolean> {
+    try {
+      const [weeklyRes, levelRes, killsRes, masteryRes] = await Promise.all([
+        http.request<ChefWeeklyLeaderboardsResponse>('/leaderboard/weekly').catch(() => null),
+        http.request<ChefLeaderboardEntry[]>('/leaderboard?metric=level&period=all_time&limit=25').catch(() => null),
+        http.request<ChefLeaderboardEntry[]>('/leaderboard?metric=total_kills&period=all_time&limit=25').catch(() => null),
+        http.request<ChefMasterySummaryRow[]>('/mastery/summary').catch(() => null),
+      ]);
+      const lookIds: string[] = [];
+      if (weeklyRes) lookIds.push(...applyWeeklyLeaderboards(weeklyRes));
+      if (masteryRes) applyMasterySummary(masteryRes);
+
+      const state = store.getState();
+      const handleMap = { ...(state.livePlayerIdByHandle ?? {}) };
+      const nextBoards = { ...(state.liveLeaderboards ?? {}) };
+      for (const [metricKey, rows] of [
+        ['level', levelRes],
+        ['total_kills', killsRes],
+      ] as const) {
+        if (!Array.isArray(rows)) continue;
+        nextBoards[metricKey] = rows.map((r) => {
+          const handle = r.username && r.username.trim() ? `@${r.username.trim()}` : `@Hunter_${r.player_id.slice(0, 6)}`;
+          handleMap[handle] = r.player_id;
+          lookIds.push(r.player_id);
+          return {
+            rank: r.rank,
+            playerId: r.player_id,
+            handle,
+            value: Number(r.value) || 0,
+            previousValue: r.previous_value ?? null,
+            trend: Number(r.trend) || 0,
+          };
+        });
+      }
+      state.liveLeaderboards = nextBoards;
+      state.livePlayerIdByHandle = handleMap;
+      if (lookIds.length > 0) await fetchHunterLooks(lookIds);
+      lastStandingsSyncedAtMs = Date.now();
+      store.notifyExternalHydration();
+      return Boolean(weeklyRes || levelRes || killsRes || masteryRes);
+    } catch {
+      return false;
+    }
+  }
+
+  async function syncPushRegistration(enabled: boolean): Promise<void> {
+    if (!session.getAccessTokenSync()) return;
+    if (!enabled) {
+      if (registeredPushToken) {
+        const token = registeredPushToken;
+        registeredPushToken = null;
+        await http.request('/push/disable', { method: 'POST', body: { token } }).catch(() => {});
+      }
+      return;
+    }
+    // On native Capacitor, obtain the device push token if PushNotifications is available.
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const { PushNotifications } = await import('@capacitor/push-notifications');
+        const perm = await PushNotifications.requestPermissions();
+        if (perm.receive === 'granted') {
+          await PushNotifications.register();
+          const token = await new Promise<string | null>((resolve) => {
+            const timer = setTimeout(() => resolve(null), 5000);
+            PushNotifications.addListener('registration', (t) => {
+              clearTimeout(timer);
+              resolve(t.value);
+            });
+            PushNotifications.addListener('registrationError', () => {
+              clearTimeout(timer);
+              resolve(null);
+            });
+          });
+          if (token) {
+            registeredPushToken = token;
+            await http.request('/push/register', {
+              method: 'POST',
+              body: {
+                token,
+                platform: Capacitor.getPlatform(),
+                app_version: APP_VERSION,
+              },
+            });
+          }
+        }
+      } catch {
+        // Push plugin unavailable or user denied; preference remains saved in snapshot.
+      }
+    } else if (registeredPushToken) {
+      await http
+        .request('/push/register', {
+          method: 'POST',
+          body: {
+            token: registeredPushToken,
+            platform: 'web',
+            app_version: APP_VERSION,
+          },
+        })
+        .catch(() => {});
+    }
+  }
+
   async function hydrateFromChef(): Promise<void> {
     const activeSession = session.getSessionSync() ?? (await session.loadStoredSession());
     if (!activeSession) return;
@@ -4017,7 +4622,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       initialBundleSettledForAccount = activeSession.account.id;
     }
 
-    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage, activity log, action skill, cache rank, research, endless, world boss, workshop, extraction, dispatch.
+    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage, activity log,
+    //    action skill, cache rank, research, endless, world boss, workshop, extraction, dispatch,
+    //    login streak, contracts, collections, profile stats, cosmetics, mastery summary, weekly leaderboards.
     const [
       items,
       activity,
@@ -4032,6 +4639,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       workshopRes,
       extractionRes,
       dispatchRes,
+      loginStreakRes,
+      contractsRes,
+      collectionsRes,
+      profileStatsRes,
+      cosmeticsRes,
+      masteryRes,
+      weeklyBoardsRes,
     ] = await Promise.all([
       http.request<ChefItemRow[]>('/runtime/items').catch(() => [] as ChefItemRow[]),
       http.request<ChefActivityRow | null>('/activity/me').catch(() => null),
@@ -4046,9 +4660,16 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       http.request<ChefWorkshopStateResponse>('/workshop/me').catch(() => null),
       http.request<ChefExtractionStateResponse>('/extraction/state').catch(() => null),
       http.request<ChefDispatchResponse>('/dispatch/me').catch(() => null),
+      http.request<ChefLoginStreakResponse>('/login-streak/me').catch(() => null),
+      http.request<ChefContractsResponse>('/contracts/me').catch(() => null),
+      http.request<ChefCollectionsResponse>('/collections/me').catch(() => null),
+      http.request<ChefProfileStatsResponse>('/profile/stats').catch(() => null),
+      http.request<ChefCosmeticsMeResponse>('/cosmetics/me').catch(() => null),
+      http.request<ChefMasterySummaryRow[]>('/mastery/summary').catch(() => null),
+      http.request<ChefWeeklyLeaderboardsResponse>('/leaderboard/weekly').catch(() => null),
     ]);
 
-    const state = mock.getState();
+    const state = store.getState();
 
     // 3. Hydrate Account (canonical from session + /api/profile/me)
     const acct = activeSession.account;
@@ -4188,8 +4809,21 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         rule.enabled === false ? 'none' : fromChefRarity(rule.maxRarity ?? 'Common');
     }
 
+    // 8. Hydrate Slice 8 domain reads (login streak, contracts, collections, profile stats, cosmetics, mastery, weekly standings)
+    if (loginStreakRes?.loginStreak) applyLoginStreakView(loginStreakRes.loginStreak);
+    if (contractsRes?.contracts) applyContractsBoard(contractsRes.contracts);
+    if (collectionsRes) applyCollectionsData(collectionsRes);
+    if (profileStatsRes) applyProfileStats(profileStatsRes);
+    if (masteryRes) applyMasterySummary(masteryRes);
+    if (weeklyBoardsRes) {
+      const lookIds = applyWeeklyLeaderboards(weeklyBoardsRes);
+      if (lookIds.length > 0) void fetchHunterLooks(lookIds);
+    }
+    // cosmeticsRes (/api/cosmetics/me) is read-only server state; 12 milestone whole skins stay device-local (OD-11).
+    void cosmeticsRes;
+
     // Recompute combat vitals from hydrated state (respecting server-persisted survival & death state)
-    const stats = mock.getComputedStats();
+    const stats = store.getComputedStats();
     state.run.maxHp = stats.maxHp;
     state.run.maxShield = stats.maxShield;
     if (serverDeathRecord) {
@@ -4269,11 +4903,11 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       console.warn('[liveAdapter] boot settle-offline failed:', err);
     }
 
-    mock.notifyExternalHydration();
+    store.notifyExternalHydration();
   }
 
   function applyRoamingClaimResponse(res: ChefClaimResponse, sentTicks: number, sentTickCount: number): void {
-    const state = mock.getState();
+    const state = store.getState();
     lastClaimedTick = Math.max(lastClaimedTick, sentTickCount);
     pendingServerTicks = Math.max(0, pendingServerTicks - sentTicks);
     firstClaimDoneSinceStart = true;
@@ -4303,7 +4937,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     // Sync server-authoritative survival HP/shield/death
     if (res.survival) {
-      const stats = mock.getComputedStats();
+      const stats = store.getComputedStats();
       state.run.maxHp = stats.maxHp;
       state.run.maxShield = stats.maxShield;
       const curHp = toFiniteNum(res.survival.currentHp);
@@ -4332,7 +4966,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             : null
         );
         if (parsedDeath) applyDeathRecord(parsedDeath);
-        mock.emitExternalFx({ kind: 'death' });
+        store.emitExternalFx({ kind: 'death' });
       }
     } else if (res.death) {
       const parsedDeath = parseChefDeathState(res.death);
@@ -4388,7 +5022,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       state.run.kills += kills;
       state.lifetime.totalKills += kills;
       state.run.killedSinceLastDeath = true;
-      mock.emitExternalFx({ kind: 'kill' });
+      store.emitExternalFx({ kind: 'kill' });
     }
     if (cr > 0 || sc > 0 || xp > 0) {
       state.run.tickGainToast = { cr, scrap: sc, xp, ts: Date.now() };
@@ -4411,7 +5045,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     if (Array.isArray(res.items) && res.items.length > 0) {
       for (const rawItem of res.items) {
         const rarity = typeof rawItem.rarity === 'string' ? fromChefRarity(rawItem.rarity) : 'common';
-        mock.emitExternalFx({ kind: 'loot', rarity });
+        store.emitExternalFx({ kind: 'loot', rarity });
       }
       void refreshItemsFromServer().catch(() => {});
     }
@@ -4421,14 +5055,14 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       prependFeedEvents(res.feedEvents);
     }
 
-    mock.notifyExternalHydration();
+    store.notifyExternalHydration();
     void refreshActivityLogFromServer(false);
   }
 
   async function flushRoamingClaim(): Promise<void> {
     if (claimInFlight) return;
     const activeSession = session.getSessionSync();
-    const state = mock.getState();
+    const state = store.getState();
     if (!activeSession || !roamingActivityConfirmed || state.run.activeMode !== 'roam' || !state.run.running || serverDeathRecord) {
       return;
     }
@@ -4501,10 +5135,10 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
               state.run.running = false;
               state.run.activeMode = mapChefActivityToMode(act?.active_action);
             }
-            mock.notifyExternalHydration();
+            store.notifyExternalHydration();
           } catch {
             state.run.running = false;
-            mock.notifyExternalHydration();
+            store.notifyExternalHydration();
           }
           return;
         }
@@ -4522,7 +5156,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
   // ---- Slice 1 Wired Methods ----
 
-  const slice1Overrides: Partial<LiveGameServiceHandle> = {
+  const liveService: LiveGameServiceHandle = {
     http,
     session,
     hydrateFromChef,
@@ -4558,10 +5192,10 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           await session.setSession(guestBody);
           active = guestBody;
         }
-        if (hunterId && mock.getState().hunters[hunterId]) {
-          mock.getState().activeHunterId = hunterId;
+        if (hunterId && store.getState().hunters[hunterId]) {
+          store.getState().activeHunterId = hunterId;
         }
-        mock.getState().account.starterHunterPicked = !deferredPick;
+        store.getState().account.starterHunterPicked = !deferredPick;
         await hydrateFromChef();
         return { ok: true };
       } catch (err) {
@@ -4662,8 +5296,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           };
         }
         const confirmed = (res.username && res.username.trim()) || trimmed;
-        mock.getState().account.handle = confirmed;
-        mock.notifyExternalHydration();
+        store.getState().account.handle = confirmed;
+        store.notifyExternalHydration();
         return { ok: true, message: `Handle updated: @${confirmed}` };
       } catch (err) {
         return {
@@ -4695,7 +5329,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       resetSlice5State();
       resetSlice6State();
       resetSlice7State();
-      mock.resetForFreshSession(true);
+      store.resetForFreshSession(true);
 
       try {
         const guestBody = await http.request<ChefSession>('/auth/guest', {
@@ -4706,7 +5340,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         await hydrateFromChef();
         return { ok: true, message: 'Signed out to a fresh Guest session.' };
       } catch (err) {
-        mock.resetForFreshSession(false);
+        store.resetForFreshSession(false);
         return {
           ok: false,
           message: mapErrorToPlayerMessage(err, 'Signed out, but could not start a new guest session.'),
@@ -4727,7 +5361,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       resetSlice5State();
       resetSlice6State();
       resetSlice7State();
-        mock.resetForFreshSession(false);
+        store.resetForFreshSession(false);
         return { ok: true, message: 'Account data permanently deleted.' };
       } catch (err) {
         return {
@@ -4738,7 +5372,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async updateSettings(patch: Partial<GameState['settings']>): Promise<ActionResult> {
-      mock.updateSettings(patch);
+      store.updateLocalSettings(patch);
 
       if (!session.getAccessTokenSync()) {
         return { ok: true };
@@ -4781,6 +5415,10 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           }
         }
 
+        if (patch.notificationsEnabled !== undefined) {
+          await syncPushRegistration(patch.notificationsEnabled);
+        }
+
         // Persist display-only preferences to runtime snapshot (debounced, fire-and-forget).
         scheduleSnapshotSave();
         return { ok: true };
@@ -4795,7 +5433,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     // ---- Slice 2 Wired Methods: Gear, Loadout, Salvage, Reforge, Presets, Vehicles & Caches ----
 
     async equipItem(itemId: string, slotOverride?: GearSlot): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const item = state.inventory.find((i) => i.id === itemId);
       if (!item) {
         await refreshItemsFromServer().catch(() => {});
@@ -4839,7 +5477,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async toggleLockItem(itemId: string): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const gear = state.inventory.find((i) => i.id === itemId);
       if (!gear) {
         await refreshItemsFromServer().catch(() => {});
@@ -4871,7 +5509,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     toggleJunkItem(itemId: string): ActionResult {
-      const state = mock.getState();
+      const state = store.getState();
       const item = state.inventory.find((i) => i.id === itemId);
       if (!item) return { ok: false, message: 'Item not found.' };
       if (item.locked) return { ok: false, message: 'Unlock this item before tagging it as Junk.' };
@@ -4880,12 +5518,12 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (nextJunk) junkItemIds.add(itemId);
       else junkItemIds.delete(itemId);
       scheduleSnapshotSave();
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return { ok: true, message: nextJunk ? `Tagged ${item.name} as Junk` : `Cleared Junk tag` };
     },
 
     async salvageItem(itemId: string): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const item = state.inventory.find((i) => i.id === itemId);
       if (item?.locked) {
         return { ok: false, message: 'Unlock this item before salvaging it.' };
@@ -4941,7 +5579,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async salvageAllJunk(): Promise<ActionResult<{ count: number; scrap: number }>> {
-      const state = mock.getState();
+      const state = store.getState();
       const equippedIds = new Set(
         Object.values(state.hunters[state.activeHunterId].loadout).filter((id): id is string => Boolean(id)),
       );
@@ -4986,7 +5624,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async reforgeItem(itemId: string, affixId?: string): Promise<ActionResult<GearItem>> {
-      const state = mock.getState();
+      const state = store.getState();
       const item = state.inventory.find((i) => i.id === itemId);
       if (!item) {
         await refreshItemsFromServer().catch(() => {});
@@ -5016,7 +5654,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             affix_id: targetAffix.id,
           },
         });
-        const updated = syncOpResult(res) ?? mock.getState().inventory.find((i) => i.id === itemId);
+        const updated = syncOpResult(res) ?? store.getState().inventory.find((i) => i.id === itemId);
         const newLabel = res.new_affix?.displayText ?? res.new_affix?.label;
         const scrapCharged = Math.max(0, Number(res.scrap_charged ?? 0) || 0);
         const coresCharged = Math.max(0, Number(res.cores_charged ?? 0) || 0);
@@ -5036,31 +5674,31 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     savePreset(presetId: string): ActionResult {
-      const res = mock.savePreset(presetId);
+      const res = store.savePreset(presetId);
       if (res.ok) scheduleSnapshotSave();
       return res;
     },
 
     createPreset(name: string): ActionResult {
-      const res = mock.createPreset(name);
+      const res = store.createPreset(name);
       if (res.ok) scheduleSnapshotSave();
       return res;
     },
 
     renamePreset(presetId: string, name: string): ActionResult {
-      const res = mock.renamePreset(presetId, name);
+      const res = store.renamePreset(presetId, name);
       if (res.ok) scheduleSnapshotSave();
       return res;
     },
 
     deletePreset(presetId: string): ActionResult {
-      const res = mock.deletePreset(presetId);
+      const res = store.deletePreset(presetId);
       if (res.ok) scheduleSnapshotSave();
       return res;
     },
 
     async loadPreset(presetId: string): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const hunter = state.hunters[state.activeHunterId];
       const preset = hunter.presets.find((p) => p.id === presetId);
       if (!preset) return { ok: false, message: 'Preset not found.' };
@@ -5087,7 +5725,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         syncOpResult(res);
         if (res.applied) {
           hunter.activePresetId = preset.id;
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
           return { ok: true, message: `Loaded preset "${preset.name}"` };
         }
         const attn = Math.max(0, Number(res.attention_count ?? 0) || 0);
@@ -5133,7 +5771,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async refuelVehicle(_vehicleId: string): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const genericCell = state.stacks.find((s) => s.id === 'GenericFuelCell' && s.qty >= 1);
       const craftedCell = state.stacks.find((s) => s.id === 'FuelCell' && s.qty >= 1);
       const itemKey = genericCell ? 'GenericFuelCell' : craftedCell ? 'FuelCell' : 'GenericFuelCell';
@@ -5148,7 +5786,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         syncOpResult(res);
         const added = Math.max(0, Number(res.fuel_units_added ?? 100) || 100);
-        const tank = Math.max(0, Number(res.vehicle_fuel ?? mock.getState().wallet.vehicleFuel) || 0);
+        const tank = Math.max(0, Number(res.vehicle_fuel ?? store.getState().wallet.vehicleFuel) || 0);
         return { ok: true, message: `Loaded +${added}u into vehicle tank (${tank}u)` };
       } catch (err) {
         return actionErrorResult(err, 'Could not refuel vehicle. Buy Generic Fuel Cells at the Vendor first.');
@@ -5168,8 +5806,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         const granted = syncOpResult(res);
         if (useAd) {
-          mock.getState().market.adCacheReadyAt = Date.now() + 25_000;
-          mock.notifyExternalHydration();
+          store.getState().market.adCacheReadyAt = Date.now() + 25_000;
+          store.notifyExternalHydration();
         }
         if (!granted) {
           await refreshItemsFromServer().catch(() => {});
@@ -5229,12 +5867,12 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (serverDeathRecord && Date.now() >= serverDeathRecord.freeReadyAtMs) {
         return 0;
       }
-      const areaId = serverDeathRecord?.areaId ?? mock.getState().run.roamAreaId;
+      const areaId = serverDeathRecord?.areaId ?? store.getState().run.roamAreaId;
       return resurrectionCostForChefArea(areaId);
     },
 
     getBossEntryFee(bossId: string): number {
-      const state = mock.getState();
+      const state = store.getState();
       const boss = BOSSES.find((b) => b.id === bossId) ?? BOSSES[0];
       const defeated = state.run.bossFirstClearedIds.includes(boss.id);
       if (!defeated) {
@@ -5251,7 +5889,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     getEndlessEntryFee(): number {
-      const state = mock.getState();
+      const state = store.getState();
       const today = utcDayKeyNow();
       if (endlessDayKey !== today) {
         endlessDayKey = today;
@@ -5264,27 +5902,27 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     selectBoss(bossId: string): ActionResult {
       const idx = BOSSES.findIndex((b) => b.id === bossId);
       if (idx < 0) return { ok: false, message: 'Unknown boss.' };
-      const state = mock.getState();
+      const state = store.getState();
       const boss = BOSSES[idx];
       if (idx > state.run.unlockedBossIdx && !state.run.bossFirstClearedIds.includes(boss.id)) {
         return { ok: false, message: `${boss.name} is locked. Defeat the previous boss to unlock it.` };
       }
       state.run.preppedBossId = boss.id;
       state.run.viewMode = 'boss';
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return { ok: true, message: `Prepped: ${boss.name}` };
     },
 
     setRiskSetting(risk: RiskSetting): ActionResult {
-      const state = mock.getState();
+      const state = store.getState();
       state.run.riskSetting = risk;
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return { ok: true, message: `Risk stance: ${risk}` };
     },
 
     async startMode(mode: ActivityMode): Promise<ActionResult> {
       if (mode === 'craft') {
-        const state = mock.getState();
+        const state = store.getState();
         try {
           await http.request('/activity/set', {
             method: 'POST',
@@ -5303,7 +5941,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.bossFightActive = false;
           lastActivityHeartbeatMs = Date.now();
           await refreshWorkshopFromServer(false);
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
           return { ok: true, message: 'Workshop Bench active' };
         } catch (err) {
           return actionErrorResult(err, 'Could not start Workshop Bench right now.');
@@ -5311,7 +5949,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
 
       if (mode === 'extract') {
-        const state = mock.getState();
+        const state = store.getState();
         const site = EXTRACT_SITES.find((s) => s.id === state.run.extractSiteId) ?? EXTRACT_SITES[0];
         const method: 'surface' | 'deep' = state.run.extractMethod === 'deep' ? 'deep' : 'surface';
         if (!site) return { ok: false, message: 'Select a valid extraction area first.' };
@@ -5336,7 +5974,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.bossFightActive = false;
           lastActivityHeartbeatMs = Date.now();
           await refreshExtractionFromServer(false);
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
           return { ok: true, message: `Extracting in ${site.name} (${method === 'deep' ? 'Deep Delve' : 'Surface'})` };
         } catch (err) {
           return actionErrorResult(err, 'Could not start extraction right now.');
@@ -5349,7 +5987,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         }
         const activeSession = session.getSessionSync();
         if (!activeSession) return { ok: false, message: 'Sign in first to challenge a boss.' };
-        const state = mock.getState();
+        const state = store.getState();
         const boss = BOSSES.find((b) => b.id === state.run.preppedBossId) ?? BOSSES[0];
         const preparedConsumables = collectPreparedBeltConsumables();
         const fireIntent = consumeFireActionSkillIntent();
@@ -5391,7 +6029,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             const freshItems = await http.request<ChefItemRow[]>('/runtime/items').catch(() => null);
             if (Array.isArray(freshItems)) {
               applyItemsList(freshItems);
-              const added = mock.getState().inventory.filter((it) => !prevIds.has(it.id));
+              const added = store.getState().inventory.filter((it) => !prevIds.has(it.id));
               bestDrop =
                 added.find((it) => it.rarity === 'legendary') ??
                 added.find((it) => it.rarity === 'epic') ??
@@ -5435,7 +6073,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             ? { cr: creditsReward, scrap: scrapAwarded, xp: xpAwarded, ts: Date.now() }
             : null;
 
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
           void refreshActivityLogFromServer(true);
 
           const unlockedName = res?.unlockedBossId
@@ -5465,7 +6103,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
 
       if (mode === 'endless') {
-        const state = mock.getState();
+        const state = store.getState();
         try {
           // Check server state first so a paused active run can be resumed cleanly.
           const me = await http.request<ChefEndlessMeResponse>('/endless/me').catch(() => null);
@@ -5491,7 +6129,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
               state.run.bossFightActive = false;
               endlessLastEncounterMs = 0;
               endlessBackoffUntilMs = 0;
-              mock.notifyExternalHydration();
+              store.notifyExternalHydration();
               return { ok: true, message: `Resumed Chaos Chamber at D-${state.run.endlessDepth}` };
             } catch {
               // Fall through to start a fresh run
@@ -5525,7 +6163,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.endlessEscrowItems = [];
           endlessLastEncounterMs = 0;
           endlessBackoffUntilMs = 0;
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
 
           // Trigger the first encounter immediately (server allows encounter right after start)
           void advanceEndlessEncounter();
@@ -5543,7 +6181,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         }
       }
 
-      const state = mock.getState();
+      const state = store.getState();
       const area = ROAM_AREAS.find((a) => a.id === state.run.roamAreaId) ?? ROAM_AREAS[0];
       if (!area) return { ok: false, message: 'Select a valid roaming area first.' };
       try {
@@ -5569,7 +6207,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         lastTickWallMs = Date.now();
         firstClaimDoneSinceStart = false;
         setVisualAreaEnemy(area.id);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: `Roaming ${area.name}` };
       } catch (err) {
         return actionErrorResult(err, 'Could not start roaming right now. Try again.');
@@ -5577,7 +6215,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async stopActiveMode(): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const prev = state.run.activeMode;
       // Boss playback is local-only (server result already stands)
       if (prev === 'boss') {
@@ -5585,7 +6223,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         state.run.bossFightActive = false;
         state.run.running = false;
         state.run.activeMode = null;
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: 'Skipped boss playback' };
       }
       try {
@@ -5606,7 +6244,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         } else if (prev === 'extract') {
           await refreshExtractionFromServer(true);
         }
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message:
@@ -5624,16 +6262,16 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async resumeLastAction(): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const mode = state.run.lastInterruptedMode ?? 'roam';
       state.run.lastInterruptedMode = null;
-      return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)(mode);
+      return (liveService.startMode as (m: ActivityMode) => Promise<ActionResult>)(mode);
     },
 
     async selectRoamArea(areaId: string): Promise<ActionResult> {
       const area = ROAM_AREAS.find((a) => a.id === areaId);
       if (!area) return { ok: false, message: 'Unknown roaming area.' };
-      const state = mock.getState();
+      const state = store.getState();
       const wasRoaming = state.run.activeMode === 'roam' && state.run.running;
       if (wasRoaming) {
         try {
@@ -5659,13 +6297,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
       state.run.roamAreaId = area.id;
       setVisualAreaEnemy(area.id);
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return { ok: true, message: wasRoaming ? `Relocated to ${area.name}` : `Selected ${area.name}` };
     },
 
     advanceTime(dtSeconds: number): void {
       if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) return;
-      const state = mock.getState();
+      const state = store.getState();
 
       // Clear transient tick gain toast after 1.6s
       if (state.run.tickGainToast && Date.now() - state.run.tickGainToast.ts > 1600) {
@@ -5682,7 +6320,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         state.run.deathOverlaySec = Math.max(0.01, remainingSec);
         if (remainingSec <= 0 && autoFreeResurrectAttemptedForDiedAt !== serverDeathRecord.diedAtMs) {
           autoFreeResurrectAttemptedForDiedAt = serverDeathRecord.diedAtMs;
-          void (slice1Overrides.resurrectNow as () => Promise<ActionResult>)();
+          void (liveService.resurrectNow as () => Promise<ActionResult>)();
         }
         return;
       }
@@ -5698,7 +6336,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.tickProgress = state.run.tickProgress % 1;
           const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
           const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
-          mock.emitExternalFx({
+          store.emitExternalFx({
             kind: 'shot',
             element: primary?.element ?? 'kinetic',
             rarity: primary?.rarity ?? 'common',
@@ -5746,7 +6384,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.tickProgress = state.run.tickProgress % 0.7;
           const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
           const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
-          mock.emitExternalFx({
+          store.emitExternalFx({
             kind: frac >= 1 && bossPlayback.victory ? 'kill' : 'shot',
             element: primary?.element ?? 'kinetic',
             rarity: primary?.rarity ?? 'common',
@@ -5757,7 +6395,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.bossFightActive = false;
           state.run.running = false;
           state.run.activeMode = null;
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
         }
         return;
       }
@@ -5772,7 +6410,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.tickProgress = state.run.tickProgress % 1;
           const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
           const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
-          mock.emitExternalFx({
+          store.emitExternalFx({
             kind: 'shot',
             element: primary?.element ?? 'kinetic',
             rarity: primary?.rarity ?? 'common',
@@ -5852,15 +6490,15 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         }
         applyDeathRecord(null);
         if (res.profile) applyProfileSnapshot(res.profile);
-        const state = mock.getState();
-        const stats = mock.getComputedStats();
+        const state = store.getState();
+        const stats = store.getComputedStats();
         state.run.maxHp = stats.maxHp;
         state.run.hp = stats.maxHp;
         state.run.maxShield = stats.maxShield;
         state.run.shield = stats.maxShield;
         state.run.shieldBroken = false;
         state.run.novaArmed = true;
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         void refreshActivityLogFromServer(true);
         const charged = Math.max(0, Number(res.creditsCharged ?? 0) || 0);
         return {
@@ -5871,7 +6509,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (err instanceof ApiError && err.status === 409 && err.body?.reason === 'no_death_recorded') {
           applyDeathRecord(null);
           void refreshProfileAndItems();
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
           return { ok: true, message: 'Hunter is already recovered.' };
         }
         return actionErrorResult(err, 'Could not recover your hunter right now. Try again.');
@@ -5879,13 +6517,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async claimOfflineRecap(): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       if (!state.claimables.offlineRecap) {
         return { ok: false, message: 'No offline haul waiting to claim.' };
       }
       if (!offlineHoldIsRoam) {
         state.claimables.offlineRecap = null;
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: 'Return summary acknowledged.' };
       }
       try {
@@ -5903,7 +6541,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (!res?.claimed) {
           state.claimables.offlineRecap = null;
           offlineHoldIsRoam = false;
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
           return { ok: false, message: 'Offline haul was already claimed.' };
         }
         if (Array.isArray(res.feedEvents) && res.feedEvents.length > 0) {
@@ -5914,7 +6552,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         }
         state.claimables.offlineRecap = null;
         offlineHoldIsRoam = false;
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         void refreshActivityLogFromServer(true);
         const cr = Math.max(0, Math.round(toFiniteNum(res.rewards?.creditsAwarded) ?? 0));
         const sc = Math.max(0, Math.round(toFiniteNum(res.rewards?.scrapAwarded) ?? 0));
@@ -5929,13 +6567,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async useBeltSlot(role: 'pre' | 'mid' | 'emergency'): Promise<ActionResult> {
-      const stackId = mock.getState().belt[role];
+      const stackId = store.getState().belt[role];
       if (!stackId) return { ok: false, message: 'No consumable assigned to that belt slot.' };
-      return (slice1Overrides.useStackItem as (id: string) => Promise<ActionResult>)(stackId);
+      return (liveService.useStackItem as (id: string) => Promise<ActionResult>)(stackId);
     },
 
     async useStackItem(stackId: string): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const stk = state.stacks.find((s) => s.id === stackId);
       if (!stk) return { ok: false, message: 'Consumable not found.' };
       if (stk.category !== 'consumable') {
@@ -5976,7 +6614,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             hunterId,
           },
         });
-        const state = mock.getState();
+        const state = store.getState();
         state.activeHunterId = hunterId;
         state.account.starterHunterPicked = true;
         if (res?.profile) applyProfileSnapshot(res.profile);
@@ -5999,7 +6637,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             hunterId,
           },
         });
-        const state = mock.getState();
+        const state = store.getState();
         state.activeHunterId = hunterId;
         state.account.starterHunterPicked = true;
         if (res?.profile) applyProfileSnapshot(res.profile);
@@ -6014,7 +6652,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async spendSkillPoint(nodeId: string, count = 1): Promise<ActionResult> {
       const targetCount = Math.max(1, Math.min(5, Math.floor(count)));
-      const state = mock.getState();
+      const state = store.getState();
       const h = state.hunters[state.activeHunterId];
       const nodeDef = HUNTER_SKILL_TREES[h.id]?.find((n) => n.id === nodeId);
       let trained = 0;
@@ -6032,7 +6670,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           });
           if (res?.profile) applyProfileSnapshot(res.profile);
           if (typeof res?.node_points === 'number') lastRank = res.node_points;
-          else lastRank = mock.getState().hunters[state.activeHunterId]?.skillRanks[nodeId] ?? lastRank + 1;
+          else lastRank = store.getState().hunters[state.activeHunterId]?.skillRanks[nodeId] ?? lastRank + 1;
           trained++;
         } catch (err) {
           lastErr = err;
@@ -6046,8 +6684,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
       const asRes = await http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null);
       if (asRes?.actionSkill) applyActionSkillView(asRes.actionSkill);
-      recomputeVitals(mock.getState());
-      mock.notifyExternalHydration();
+      recomputeVitals(store.getState());
+      store.notifyExternalHydration();
 
       const label = nodeDef ? `${nodeDef.name} Rank ${lastRank}/${nodeDef.maxRank}` : `${nodeId} Rank ${lastRank}`;
       const costPts = (nodeDef?.pointCost ?? 1) * trained;
@@ -6058,7 +6696,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async applyPlannedSkills(plannedRanks: Record<string, number>): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const h = state.hunters[state.activeHunterId];
       const tree = HUNTER_SKILL_TREES[h.id] ?? [];
       const current = h.skillRanks;
@@ -6108,8 +6746,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
       const asRes = await http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null);
       if (asRes?.actionSkill) applyActionSkillView(asRes.actionSkill);
-      recomputeVitals(mock.getState());
-      mock.notifyExternalHydration();
+      recomputeVitals(store.getState());
+      store.notifyExternalHydration();
 
       if (trainedCalls === 0) {
         return actionErrorResult(lastErr, 'Could not commit skill plan.');
@@ -6135,8 +6773,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (res?.profile) applyProfileSnapshot(res.profile);
         const asRes = await http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null);
         if (asRes?.actionSkill) applyActionSkillView(asRes.actionSkill);
-        recomputeVitals(mock.getState());
-        mock.notifyExternalHydration();
+        recomputeVitals(store.getState());
+        store.notifyExternalHydration();
         const price = Math.max(0, Number(res?.total_price ?? 0) || 0);
         return {
           ok: true,
@@ -6148,7 +6786,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async toggleActionSkillSelected(): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const h = state.hunters[state.activeHunterId];
       const nextTree: ChefSkillTreeName | null = h.actionSkillSelected ? null : HUNTER_TO_CHEF_TREE[h.id];
       try {
@@ -6166,8 +6804,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           const fresh = await http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null);
           if (fresh?.actionSkill) applyActionSkillView(fresh.actionSkill);
         }
-        mock.notifyExternalHydration();
-        const isNowSelected = mock.getState().hunters[state.activeHunterId]?.actionSkillSelected ?? false;
+        store.notifyExternalHydration();
+        const isNowSelected = store.getState().hunters[state.activeHunterId]?.actionSkillSelected ?? false;
         return {
           ok: true,
           message: isNowSelected ? `${h.actionSkillName} selected` : 'Action Skill cleared',
@@ -6189,9 +6827,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
         if (res?.cacheRank) applyCacheRankView(res.cacheRank);
-        recomputeVitals(mock.getState());
-        mock.notifyExternalHydration();
-        const rankAfter = res?.spent?.rankAfter ?? mock.getState().account.cacheRankPerks[perkKey] ?? 1;
+        recomputeVitals(store.getState());
+        store.notifyExternalHydration();
+        const rankAfter = res?.spent?.rankAfter ?? store.getState().account.cacheRankPerks[perkKey] ?? 1;
         const cost = res?.spent?.cost ?? 1;
         return {
           ok: true,
@@ -6214,7 +6852,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
         if (res?.research) applyResearchView(res.research);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: `Enrolled: ${course?.name ?? courseId}`,
@@ -6237,10 +6875,10 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           applyResearchView(res.research);
         } else {
           activeResearchEnrollment = null;
-          mock.getState().research.activeCourseId = null;
-          mock.getState().research.elapsedSec = 0;
+          store.getState().research.activeCourseId = null;
+          store.getState().research.elapsedSec = 0;
         }
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: 'Research cancelled (progress and fee forfeited)',
@@ -6252,19 +6890,19 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     // ---- Slice 5: Boss playback skip, Action Skill arming, Endless bank, World Boss ----
     leaveBossFight(): ActionResult {
-      const state = mock.getState();
+      const state = store.getState();
       bossPlayback = null;
       state.run.bossFightActive = false;
       if (state.run.activeMode === 'boss') {
         state.run.running = false;
         state.run.activeMode = null;
       }
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return { ok: true, message: 'Skipped playback (server fight result already stands).' };
     },
 
     triggerActionSkill(): ActionResult {
-      const state = mock.getState();
+      const state = store.getState();
       const h = state.hunters[state.activeHunterId];
       if (!h?.actionSkillSelected) {
         return { ok: false, message: 'Select an Action Skill on the Hunter tab first.' };
@@ -6277,7 +6915,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
       actionSkillArmed = !actionSkillArmed;
       state.run.actionSkillArmed = actionSkillArmed;
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return {
         ok: true,
         message: actionSkillArmed
@@ -6287,7 +6925,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async bankEndlessAndLeave(): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       try {
         const res = await http.request<ChefEndlessBankResponse>('/endless/bank', {
           method: 'POST',
@@ -6306,7 +6944,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (depthReached !== null && depthReached > state.lifetime.bestEndlessDepth) {
           state.lifetime.bestEndlessDepth = Math.trunc(depthReached);
         }
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         void refreshActivityLogFromServer(true);
         const cr = Math.max(0, Math.trunc(toFiniteNum(res?.payout?.credits) ?? 0));
         const sc = Math.max(0, Math.trunc(toFiniteNum(res?.payout?.scrap) ?? 0));
@@ -6324,7 +6962,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.endlessEscrowScrap = 0;
           state.run.endlessEscrowXp = 0;
           state.run.endlessEscrowItems = [];
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
           return { ok: false, message: 'No active Chaos Chamber run to bank.' };
         }
         return actionErrorResult(err, 'Could not bank Chaos Chamber run right now.');
@@ -6332,15 +6970,56 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     getSharedSnapshot(): SharedBackendSnapshot {
-      const snap = mock.getSharedSnapshot();
+      const state = store.getState();
+      const wb = state.worldBoss;
+      const chassis = wb
+        ? WORLD_BOSS_CHASSIS.find((c) => c.id === wb.chassisId) ?? WORLD_BOSS_CHASSIS[0]
+        : WORLD_BOSS_CHASSIS[0];
+      const modNames = wb
+        ? wb.modifierIds
+            .map((id) => WORLD_BOSS_MODIFIERS.find((m) => m.id === id)?.name)
+            .filter((x): x is string => Boolean(x))
+        : [];
+      const liveWb: WorldBossLiveState = wb
+        ? {
+            bossId: wb.chassisId,
+            chassisId: wb.chassisId,
+            bossName: `${chassis.name} [T${wb.currentTier} WORLD BOSS]`,
+            tier: wb.currentTier,
+            modifiers: modNames,
+            hpRemaining: wb.tierHpRemaining,
+            hpMax: wb.tierHpMax,
+            activeHunters: wb.participants,
+            endsInLabel: wb.weekKey || '—',
+            yourContributionDmg: wb.personalDamage,
+          }
+        : buildEmptyLiveWorldBossLiveState();
+
       return {
-        ...snap,
         mode: 'remote-http',
         regionLabel: 'Chef Live',
-        lastSyncedAt: lastMarketSyncedAtMs || snap.lastSyncedAt,
+        lastSyncedAt: Math.max(lastMarketSyncedAtMs, lastStandingsSyncedAtMs) || Date.now(),
         market: {
-          ...snap.market,
-          listingsCount: mock.getState().market.listings.length,
+          ticker: [],
+          listingsCount: state.market.listings.length,
+          masterCrafters: [],
+          serviceHistory: [],
+          syndicatePoints: {
+            redline: 0,
+            ironwood: 0,
+            blastforge: 0,
+            prismatek: 0,
+            throwtech: 0,
+            helixworks: 0,
+          },
+        },
+        worldBoss: {
+          ...liveWb,
+          recentAttempts: [],
+        },
+        standings: {
+          races: liveWeeklyRaces,
+          globalDrops: [],
         },
       };
     },
@@ -6356,8 +7035,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         const ok = await refreshMarketAndBoardsFromServer();
         return { ok, syncedAt: Date.now(), source: 'remote-http' };
       }
-      // Standings remain mock until Slice 8.
-      return mock.syncSharedBackend(scope);
+      const ok = await refreshStandingsFromServer();
+      return { ok, syncedAt: Date.now(), source: 'remote-http' };
     },
 
     async attackWorldBoss(): Promise<
@@ -6375,7 +7054,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (worldBossAttemptInFlight) {
         return { ok: false, message: 'World Boss strike already in flight.' };
       }
-      const state = mock.getState();
+      const state = store.getState();
       worldBossAttemptInFlight = true;
       try {
         const prevMilestones = new Set(state.worldBoss.claimedPersonalMilestones);
@@ -6426,11 +7105,11 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         // Refresh full current view so server personalMilestone & attemptsToday stay exact
         await refreshWorldBossFromServer();
 
-        const milestonesHit = mock
+        const milestonesHit = store
           .getState()
           .worldBoss.claimedPersonalMilestones.filter((idx) => !prevMilestones.has(idx));
 
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const tierNote = tiersCleared > 0 ? ` · ${tiersCleared} Tier${tiersCleared === 1 ? '' : 's'} Cleared!` : '';
         return {
           ok: true,
@@ -6470,7 +7149,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     // =========================================================================
 
     setViewMode(mode: ActivityMode): void {
-      mock.setViewMode(mode);
+      store.setViewMode(mode);
       const now = Date.now();
       if (mode === 'craft' && now - lastWorkshopPollMs > 8_000 && session.getAccessTokenSync()) {
         void refreshWorkshopFromServer(false);
@@ -6480,7 +7159,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     getCraftQueueEtaSec(): number {
-      const state = mock.getState();
+      const state = store.getState();
       let total = 0;
       for (const j of state.craft.jobs) {
         if (j.status === 'ready') continue;
@@ -6491,7 +7170,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     getBenchQueueLimits(): { maxRunning: number; maxTotal: number } {
-      const state = mock.getState();
+      const state = store.getState();
       const wide = state.craft.benchTimeBankSec > 0;
       const maxRunning = state.craft.benchRunningLimit ?? (wide ? 3 : 1);
       const maxQueued = state.craft.benchQueueLimit ?? (wide ? 15 : 5);
@@ -6502,12 +7181,12 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async workBenchInstead(): Promise<ActionResult> {
-      return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)('craft');
+      return (liveService.startMode as (m: ActivityMode) => Promise<ActionResult>)('craft');
     },
 
     async workServiceJob(jobId: string): Promise<ActionResult> {
       if (!jobId) return { ok: false, message: 'Select a service job first.' };
-      const state = mock.getState();
+      const state = store.getState();
       try {
         await http.request('/activity/set', {
           method: 'POST',
@@ -6526,7 +7205,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         state.run.bossFightActive = false;
         lastActivityHeartbeatMs = Date.now();
         await refreshWorkshopFromServer(false);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: 'Working service job on bench' };
       } catch (err) {
         return actionErrorResult(err, 'Could not start service job right now.');
@@ -6551,13 +7230,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           },
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
-        const state = mock.getState();
+        const state = store.getState();
         state.craft.lastCrafted = { recipeId, units: qty };
         await refreshWorkshopFromServer(false);
         if (isGearFrame) {
           await refreshItemsFromServer().catch(() => {});
         }
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: `Queued ${recipe?.name ?? recipeId} ×${qty}`,
@@ -6568,9 +7247,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async repeatLastCraft(): Promise<ActionResult> {
-      const last = mock.getState().craft.lastCrafted;
+      const last = store.getState().craft.lastCrafted;
       if (!last) return { ok: false, message: 'No previous craft recipe to repeat.' };
-      return (slice1Overrides.queueCraftRecipe as (id: string, u: number) => Promise<ActionResult>)(
+      return (liveService.queueCraftRecipe as (id: string, u: number) => Promise<ActionResult>)(
         last.recipeId,
         last.units,
       );
@@ -6591,7 +7270,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshWorkshopFromServer(false),
           refreshProfileAndItems().catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: 'Craft job cancelled & uncrafted inputs refunded' };
       } catch (err) {
         return actionErrorResult(err, 'Could not cancel craft job right now.');
@@ -6600,12 +7279,12 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async claimReadyCraftJobs(): Promise<ActionResult> {
       try {
-        const beforeCount = mock.getState().craft.jobs.length;
+        const beforeCount = store.getState().craft.jobs.length;
         const res = await http.request<ChefWorkshopStateResponse>('/workshop/me');
         applyWorkshopView(res);
         await refreshProfileAndItems();
-        mock.notifyExternalHydration();
-        const afterCount = mock.getState().craft.jobs.length;
+        store.notifyExternalHydration();
+        const afterCount = store.getState().craft.jobs.length;
         const settled = Math.max(0, beforeCount - afterCount);
         return {
           ok: true,
@@ -6630,7 +7309,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
         await refreshWorkshopFromServer(false);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: 'Banked +1h Wide Bench time' };
       } catch (err) {
         if (err instanceof ApiError && err.status === 429) {
@@ -6655,7 +7334,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshItemsFromServer().catch(() => {}),
         ]);
         if (actionSkillRes?.actionSkill) applyActionSkillView(actionSkillRes.actionSkill);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const count = Array.isArray(res?.completions) ? res.completions.length : 0;
         const xp = Math.max(0, Math.trunc(toFiniteNum(res?.xpAwarded) ?? 0));
         return {
@@ -6672,7 +7351,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async queueVehicleRepairBench(vehicleId: string): Promise<ActionResult> {
       if (!vehicleId) return { ok: false, message: 'Select a vehicle to repair.' };
-      const state = mock.getState();
+      const state = store.getState();
       // Pick the first owned patch kit in burn preference order; default to 'PatchKit' so Chef gives canonical refusal if none owned.
       const kitOrder = ['PatchKit', 'FieldPatchKit', 'MasterPatchKit'] as const;
       const ownedKit = kitOrder.find((k) => (state.stacks.find((s) => s.id === k)?.qty ?? 0) > 0) ?? 'PatchKit';
@@ -6692,7 +7371,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshWorkshopFromServer(false),
           refreshItemsFromServer().catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: `Queued vehicle self-repair (${ownedKit})` };
       } catch (err) {
         return actionErrorResult(err, 'Could not queue vehicle repair right now.');
@@ -6701,7 +7380,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async repairVehicleSelf(vehicleId: string): Promise<ActionResult> {
       // OD-10: Chef retired instant patch-kit repair — self-repair is strictly a timed bench job.
-      return (slice1Overrides.queueVehicleRepairBench as (id: string) => Promise<ActionResult>)(vehicleId);
+      return (liveService.queueVehicleRepairBench as (id: string) => Promise<ActionResult>)(vehicleId);
     },
 
     async queueShieldRecalBench(itemId: string, targetBehavior: ShieldBehavior): Promise<ActionResult> {
@@ -6722,7 +7401,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshWorkshopFromServer(false),
           refreshItemsFromServer().catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: `Queued shield recalibration → ${targetBehavior}` };
       } catch (err) {
         return actionErrorResult(err, 'Could not queue shield recalibration right now.');
@@ -6731,7 +7410,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async recalibrateShield(itemId: string, targetBehavior?: ShieldBehavior): Promise<ActionResult<GearItem>> {
       // OD-10: Chef has no instant shield recalibration — self-recalibration is strictly a timed bench job.
-      const state = mock.getState();
+      const state = store.getState();
       const item = state.inventory.find((i) => i.id === itemId);
       const cur: ShieldBehavior = item?.shieldBehavior ?? 'Standard';
       const legalTargets: ShieldBehavior[] =
@@ -6741,7 +7420,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       const chosen: ShieldBehavior =
         targetBehavior ?? legalTargets.find((b) => b !== cur) ?? 'Nova';
       const r = await (
-        slice1Overrides.queueShieldRecalBench as (id: string, b: ShieldBehavior) => Promise<ActionResult>
+        liveService.queueShieldRecalBench as (id: string, b: ShieldBehavior) => Promise<ActionResult>
       )(itemId, chosen);
       return {
         ok: r.ok,
@@ -6754,7 +7433,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     async setExtractConfig(siteId: string, method: 'surface' | 'deep'): Promise<ActionResult> {
       const site = EXTRACT_SITES.find((s) => s.id === siteId);
       if (!site) return { ok: false, message: 'Unknown extraction area.' };
-      const state = mock.getState();
+      const state = store.getState();
       const wasExtracting = state.run.running && state.run.activeMode === 'extract';
       state.run.extractSiteId = site.id;
       state.run.extractMethod = method;
@@ -6772,7 +7451,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             },
           });
           await refreshExtractionFromServer(false);
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
           return {
             ok: true,
             message: `Switched extraction to ${site.name} (${method === 'deep' ? 'Deep Delve' : 'Surface'})`,
@@ -6782,7 +7461,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         }
       }
       await refreshExtractionFromServer(false);
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       return {
         ok: true,
         message: `Selected ${site.name} (${method === 'deep' ? 'Deep Delve' : 'Surface'})`,
@@ -6790,11 +7469,11 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async resumeExtract(): Promise<ActionResult> {
-      return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)('extract');
+      return (liveService.startMode as (m: ActivityMode) => Promise<ActionResult>)('extract');
     },
 
     async abandonExtract(): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       try {
         await http.request('/activity/clear', {
           method: 'POST',
@@ -6806,7 +7485,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.running = false;
         }
         await refreshExtractionFromServer(true);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: 'Extraction stopped (server pass progress preserved)' };
       } catch (err) {
         return actionErrorResult(err, 'Could not stop extraction right now.');
@@ -6815,7 +7494,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async startDispatchMission(missionId: string, vehicleId?: string, gearIds?: string[]): Promise<ActionResult> {
       if (!missionId) return { ok: false, message: 'Select a dispatch offer first.' };
-      const state = mock.getState();
+      const state = store.getState();
       const offer = state.dispatch.find((m) => m.id === missionId);
       const isCourier = offer?.kind === 'courier';
       try {
@@ -6831,7 +7510,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         if (res?.dispatch) applyDispatchView(res.dispatch);
         await refreshProfileAndItems();
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: isCourier
@@ -6856,7 +7535,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (res?.settlement?.profile) applyProfileSnapshot(res.settlement.profile);
         if (res?.dispatch) applyDispatchView(res.dispatch);
         await refreshProfileAndItems();
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const s = res?.settlement;
         const cr = Math.max(0, Math.trunc(toFiniteNum(s?.payout?.credits ?? s?.credits_paid ?? s?.credits) ?? 0));
         const sc = Math.max(0, Math.trunc(toFiniteNum(s?.payout?.scrap ?? s?.scrap_paid ?? s?.scrap) ?? 0));
@@ -6873,12 +7552,12 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     async claimDispatchMission(_missionId: string): Promise<ActionResult> {
       // Chef settles due dispatch missions automatically on GET /api/dispatch/me.
       try {
-        const beforeActive = mock.getState().dispatch.filter((m) => m.status === 'active' || m.status === 'ready').length;
+        const beforeActive = store.getState().dispatch.filter((m) => m.status === 'active' || m.status === 'ready').length;
         const res = await http.request<ChefDispatchResponse>('/dispatch/me');
         if (res?.dispatch) applyDispatchView(res.dispatch);
         await refreshProfileAndItems();
-        mock.notifyExternalHydration();
-        const afterActive = mock.getState().dispatch.filter((m) => m.status === 'active' || m.status === 'ready').length;
+        store.notifyExternalHydration();
+        const afterActive = store.getState().dispatch.filter((m) => m.status === 'active' || m.status === 'ready').length;
         const settled = Math.max(0, beforeActive - afterActive);
         return {
           ok: true,
@@ -6903,7 +7582,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (res?.dispatch) applyDispatchView(res.dispatch);
         const profile = await http.request<ChefProfileRow>('/profile/me').catch(() => null);
         if (profile) applyProfileSnapshot(profile);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const cost = Math.max(0, Math.trunc(toFiniteNum(res?.rerolled?.credits_charged) ?? 0));
         return {
           ok: true,
@@ -6920,7 +7599,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async buyMarketListing(listingId: string): Promise<ActionResult> {
       if (!listingId) return { ok: false, message: 'Listing not found.' };
-      const state = mock.getState();
+      const state = store.getState();
       const target = state.market.listings.find((l) => l.id === listingId);
       try {
         const res = await http.request<ChefOpResponse>('/ops/market-accept', {
@@ -6950,7 +7629,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshMarketAndBoardsFromServer().catch(() => false),
           refreshItemsFromServer().catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: target
@@ -6968,7 +7647,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     async listItemOnMarket(itemId: string, priceCr: number): Promise<ActionResult> {
       if (!itemId) return { ok: false, message: 'Select an unlocked item to list.' };
       const price = Math.max(1, Math.round(priceCr));
-      const state = mock.getState();
+      const state = store.getState();
       const item = state.inventory.find((i) => i.id === itemId);
       try {
         const res = await http.request<ChefOpResponse>('/ops/market-create', {
@@ -6985,7 +7664,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshMarketAndBoardsFromServer().catch(() => false),
           refreshItemsFromServer().catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: `Listed ${item?.name ?? 'item'} for ${price.toLocaleString()} Cr (25 Scrap deposit)`,
@@ -6996,7 +7675,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async listStackOnMarket(stackId: string, qty: number, priceCr: number): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const stk = state.stacks.find((s) => s.id === stackId);
       const q = Math.max(1, Math.trunc(qty));
       const totalPrice = Math.max(1, Math.round(priceCr * q));
@@ -7048,7 +7727,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         }
         if (res?.profile) applyProfileSnapshot(res.profile);
         await refreshMarketAndBoardsFromServer().catch(() => false);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: `Listed ${q}x ${stk.name} for ${totalPrice.toLocaleString()} Cr (25 Scrap deposit)`,
@@ -7073,7 +7752,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
         await refreshMarketAndBoardsFromServer().catch(() => false);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: `Listed ${q.toLocaleString()} Scrap for ${totalPrice.toLocaleString()} Cr (25 Scrap deposit)`,
@@ -7097,7 +7776,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
         await refreshMarketAndBoardsFromServer().catch(() => false);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: `Listed ${q}x Legendary Core for ${totalPrice.toLocaleString()} Cr (25 Scrap deposit)`,
@@ -7108,7 +7787,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async listSkinOnMarket(skinId: string, priceCr: number): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       if (state.account.isGuest) {
         return { ok: false, requiresAuth: true, message: 'Sign in with an account to use the Player Market.' };
       }
@@ -7132,7 +7811,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (res?.profile) applyProfileSnapshot(res.profile);
         if (res?.item) applyItemRow(res.item);
         await refreshMarketAndBoardsFromServer().catch(() => false);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: `Listed cosmetic for ${price.toLocaleString()} Cr (25 Scrap deposit)` };
       } catch (err) {
         return actionErrorResult(err, 'Could not list cosmetic on the Player Market.');
@@ -7141,7 +7820,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async cancelMyListing(listingId: string): Promise<ActionResult> {
       if (!listingId) return { ok: false, message: 'Listing not found.' };
-      const state = mock.getState();
+      const state = store.getState();
       const meta = listingMetaById.get(listingId);
       const existing = state.market.listings.find((l) => l.id === listingId);
       try {
@@ -7176,7 +7855,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshMarketAndBoardsFromServer().catch(() => false),
           refreshItemsFromServer().catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: `Canceled ${meta?.itemName ?? existing?.itemName ?? 'listing'} · 25 Scrap deposit burned`,
@@ -7187,32 +7866,32 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async relistLastCanceled(): Promise<ActionResult> {
-      const last = lastCanceledMarketMeta ?? mock.getState().market.lastCanceledListing;
+      const last = lastCanceledMarketMeta ?? store.getState().market.lastCanceledListing;
       if (!last) return { ok: false, message: 'No recently canceled listing to relist.' };
       let res: ActionResult;
       if (last.kind === 'gear' && last.itemId) {
-        res = await (slice1Overrides.listItemOnMarket as (id: string, p: number) => Promise<ActionResult>)(
+        res = await (liveService.listItemOnMarket as (id: string, p: number) => Promise<ActionResult>)(
           last.itemId,
           last.priceCr,
         );
       } else if (last.kind === 'stack' && last.stackId) {
-        res = await (slice1Overrides.listStackOnMarket as (id: string, q: number, p: number) => Promise<ActionResult>)(
+        res = await (liveService.listStackOnMarket as (id: string, q: number, p: number) => Promise<ActionResult>)(
           last.stackId,
           last.qty,
           last.priceCr,
         );
       } else if (last.kind === 'scrap') {
-        res = await (slice1Overrides.listScrapOnMarket as (q: number, p: number) => Promise<ActionResult>)(
+        res = await (liveService.listScrapOnMarket as (q: number, p: number) => Promise<ActionResult>)(
           last.qty,
           last.priceCr,
         );
       } else if (last.kind === 'core') {
-        res = await (slice1Overrides.listCoreOnMarket as (q: number, p: number) => Promise<ActionResult>)(
+        res = await (liveService.listCoreOnMarket as (q: number, p: number) => Promise<ActionResult>)(
           last.qty,
           last.priceCr,
         );
       } else if (last.kind === 'skin' && (last.itemId || last.skinId)) {
-        res = await (slice1Overrides.listSkinOnMarket as (id: string, p: number) => Promise<ActionResult>)(
+        res = await (liveService.listSkinOnMarket as (id: string, p: number) => Promise<ActionResult>)(
           last.itemId ?? last.skinId!,
           last.priceCr,
         );
@@ -7221,8 +7900,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
       if (res.ok) {
         lastCanceledMarketMeta = null;
-        mock.getState().market.lastCanceledListing = null;
-        mock.notifyExternalHydration();
+        store.getState().market.lastCanceledListing = null;
+        store.notifyExternalHydration();
       }
       return res;
     },
@@ -7240,7 +7919,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           },
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const paid = toFiniteNum(res?.total_price);
         return {
           ok: true,
@@ -7255,12 +7934,12 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async buyVendorToCap(stackId: string): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const owned = state.stacks.find((s) => s.id === stackId)?.qty ?? 0;
       const cap = state.market.vendorBuyCaps[stackId] ?? 10;
       const needed = Math.max(0, cap - owned);
       if (needed <= 0) return { ok: false, message: 'Already at or above buy cap.' };
-      return (slice1Overrides.buyVendorStaple as (id: string, q: number) => Promise<ActionResult>)(stackId, needed);
+      return (liveService.buyVendorStaple as (id: string, q: number) => Promise<ActionResult>)(stackId, needed);
     },
 
     async buyVendorDaily(): Promise<ActionResult> {
@@ -7275,7 +7954,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           },
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const paid = toFiniteNum(res?.total_price) ?? daily.discountedPriceCr;
         return {
           ok: true,
@@ -7313,7 +7992,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           },
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const paid = toFiniteNum(res?.total_price);
         return {
           ok: true,
@@ -7326,7 +8005,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async vendorBuybackItem(itemId: string): Promise<ActionResult> {
       if (!itemId) return { ok: false, message: 'Select an item to sell.' };
-      const state = mock.getState();
+      const state = store.getState();
       const item = state.inventory.find((i) => i.id === itemId);
       try {
         const res = await http.request<ChefOpResponse & { total_payout?: number }>('/ops/vendor-sell', {
@@ -7343,7 +8022,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.inventory = state.inventory.filter((i) => i.id !== itemId);
           junkItemIds.delete(itemId);
         }
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const payout = toFiniteNum(res?.total_payout) ?? 0;
         return {
           ok: true,
@@ -7355,7 +8034,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async vendorSellStack(stackId: string, qty: number): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       const stk = state.stacks.find((s) => s.id === stackId);
       const q = Math.max(1, Math.trunc(qty || 1));
       if (!stk || stk.qty < q) return { ok: false, message: 'Not enough quantity to sell.' };
@@ -7394,7 +8073,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           });
         }
         if (res?.profile) applyProfileSnapshot(res.profile);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const payout = toFiniteNum(res?.total_payout) ?? 0;
         return {
           ok: true,
@@ -7406,7 +8085,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async vendorSellAllStacks(): Promise<ActionResult<{ count: number; credits: number }>> {
-      const state = mock.getState();
+      const state = store.getState();
       const vendorMatIds = new Set(CHEF_VENDOR_MATERIALS.map((m) => m.id));
       let totalCount = 0;
       let totalCredits = 0;
@@ -7455,7 +8134,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         }
       }
 
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       if (totalCount === 0) {
         return { ok: false, message: 'No vendor-sellable stacks in stock.' };
       }
@@ -7467,7 +8146,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async sellAllJunk(): Promise<ActionResult<{ count: number; credits: number }>> {
-      const state = mock.getState();
+      const state = store.getState();
       const junkItems = state.inventory.filter((i) => !i.locked && i.junk);
       if (junkItems.length === 0) {
         return { ok: false, message: 'No unlocked junk gear to sell.' };
@@ -7497,7 +8176,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         }
       }
       scheduleSnapshotSave();
-      mock.notifyExternalHydration();
+      store.notifyExternalHydration();
       if (soldCount === 0) {
         return { ok: false, message: 'Could not sell junk items right now.' };
       }
@@ -7547,7 +8226,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshMarketAndBoardsFromServer().catch(() => false),
           refreshItemsFromServer().catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: `Posted ${board === 'repair' ? 'Repair' : 'Shield Tech'} ticket (${price.toLocaleString()} Cr escrowed)`,
@@ -7567,7 +8246,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       // Chef has a single price_credits escrow field; fold reward + tip into price_credits.
       const totalPrice = Math.max(1, Math.round(rewardCr + Math.max(0, tipCr || 0)));
       return (
-        slice1Overrides.postServiceTicket as (
+        liveService.postServiceTicket as (
           b: 'repair' | 'shield',
           t: string,
           r: number,
@@ -7578,7 +8257,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async cancelServiceTicket(ticketId: string): Promise<ActionResult> {
       if (!ticketId) return { ok: false, message: 'Service ticket not found.' };
-      const state = mock.getState();
+      const state = store.getState();
       const meta = serviceTicketMetaById.get(ticketId);
       const board: 'repair' | 'shield' =
         meta?.board ??
@@ -7598,7 +8277,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshMarketAndBoardsFromServer().catch(() => false),
           refreshItemsFromServer().catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: 'Service ticket canceled and item returned.' };
       } catch (err) {
         return actionErrorResult(err, 'Could not cancel service ticket right now.');
@@ -7607,7 +8286,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async reclaimExpiredTicket(ticketId: string): Promise<ActionResult> {
       if (!ticketId) return { ok: false, message: 'Service ticket not found.' };
-      const state = mock.getState();
+      const state = store.getState();
       const meta = serviceTicketMetaById.get(ticketId);
       const board: 'repair' | 'shield' =
         meta?.board ??
@@ -7627,7 +8306,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshMarketAndBoardsFromServer().catch(() => false),
           refreshItemsFromServer().catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return { ok: true, message: 'Reclaimed stalled service ticket.' };
       } catch (err) {
         return actionErrorResult(err, 'Could not reclaim service ticket right now.');
@@ -7636,7 +8315,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async acceptAndDeliverTicket(ticketId: string): Promise<ActionResult> {
       if (!ticketId) return { ok: false, message: 'Service ticket not found.' };
-      const state = mock.getState();
+      const state = store.getState();
       const meta = serviceTicketMetaById.get(ticketId);
       const board: 'repair' | 'shield' =
         meta?.board ??
@@ -7659,7 +8338,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             refreshMarketAndBoardsFromServer().catch(() => false),
             refreshWorkshopFromServer(false).catch(() => {}),
           ]);
-          mock.notifyExternalHydration();
+          store.notifyExternalHydration();
           const paid = toFiniteNum(res?.paid_credits);
           return {
             ok: true,
@@ -7708,7 +8387,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           refreshMarketAndBoardsFromServer().catch(() => false),
           refreshWorkshopFromServer(false).catch(() => {}),
         ]);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         return {
           ok: true,
           message: 'Accepted contract & started workshop service — tap Finish once progress accrues.',
@@ -7731,12 +8410,12 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (res?.profile) applyProfileSnapshot(res.profile);
         if (res?.item) applyItemRow(res.item);
         else {
-          const state = mock.getState();
+          const state = store.getState();
           state.inventory = state.inventory.filter((i) => i.id !== itemId);
           junkItemIds.delete(itemId);
         }
         if (res?.standing) applyStandingView(res.standing);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const awarded = toFiniteNum(res?.turnedIn?.standingAwarded) ?? 0;
         const mfr = res?.turnedIn?.manufacturer ?? '';
         return {
@@ -7753,7 +8432,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async rankUpManufacturer(maker: ManufacturerId): Promise<ActionResult> {
       const chefMaker = toChefManufacturer(maker);
-      const state = mock.getState();
+      const state = store.getState();
       // Check if next rank requires a tribute item (ranks 3-5: Rare / Epic / Epic of that manufacturer)
       const mView = lastStandingView?.manufacturers?.find(
         (m) => fromChefManufacturer(m.manufacturer) === maker,
@@ -7793,7 +8472,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (res?.profile) applyProfileSnapshot(res.profile);
         if (res?.item) applyItemRow(res.item);
         if (res?.standing) applyStandingView(res.standing);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const newRank = toFiniteNum(res?.rankedUp?.newRank) ?? state.market.repRanks[maker];
         const tributeCr = toFiniteNum(res?.rankedUp?.tributeCredits) ?? 0;
         return {
@@ -7824,7 +8503,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
         if (res?.standing) applyStandingView(res.standing);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const paid = toFiniteNum(res?.bought?.totalPrice) ?? 0;
         const itemLabel = res?.bought?.consumableType ?? 'Rep Shelf item';
         return {
@@ -7849,7 +8528,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
         if (res?.standing) applyStandingView(res.standing);
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const paid = toFiniteNum(res?.bought?.totalPrice) ?? 0;
         return {
           ok: true,
@@ -7861,7 +8540,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     },
 
     async claimWeeklySignatureOrder(maker?: ManufacturerId): Promise<ActionResult> {
-      const state = mock.getState();
+      const state = store.getState();
       let targetMaker: ManufacturerId | null = maker ?? null;
       if (!targetMaker && lastStandingView?.manufacturers) {
         const ready = lastStandingView.manufacturers.find((m) => m.order?.available);
@@ -7887,7 +8566,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (orderedItem) applyItemRow(orderedItem);
         if (res?.standing) applyStandingView(res.standing);
         await refreshItemsFromServer().catch(() => {});
-        mock.notifyExternalHydration();
+        store.notifyExternalHydration();
         const paid = toFiniteNum(res?.ordered?.totalPrice) ?? 0;
         return {
           ok: true,
@@ -7897,220 +8576,461 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         return actionErrorResult(err, 'Could not place weekly Signature Order right now.');
       }
     },
-  };
 
-  return new Proxy(slice1Overrides, {
-    get(target, prop, receiver) {
-      if (prop in target) {
-        const val = Reflect.get(target, prop, receiver);
-        return typeof val === 'function' ? val.bind(target) : val;
-      }
-      if (typeof prop === 'symbol' || prop === 'then') return undefined;
-      // Deliberately-unwired methods (Slices 2-8) delegate to the backing MockGameService.
-      const mockVal = Reflect.get(mock, prop, mock);
-      return typeof mockVal === 'function' ? mockVal.bind(mock) : mockVal;
-    },
-  }) as unknown as LiveGameServiceHandle;
-}
+    // ---- Slice 8 Wired Methods: Login Streak, Contracts, Collections, Standings, Profile Stats & Showcase Pins ----
 
-// ============================================================================
-// 8. Legacy LocalMockBackendAdapter (used by MockGameService until Slice 7/8)
-// ============================================================================
-
-export interface LiveBackendConfig {
-  mode: 'local-mock' | 'remote-http';
-  baseUrl?: string;
-  wsUrl?: string;
-  authToken?: string;
-  regionLabel?: string;
-}
-
-export interface ILiveSharedBackendAdapter {
-  getConfig(): LiveBackendConfig;
-  getSnapshot(state: GameState): SharedBackendSnapshot;
-  syncMarket(state: GameState): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http' }>;
-  syncWorldBoss(state: GameState): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http' }>;
-  syncStandings(state: GameState): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http' }>;
-  syncTickBatch(
-    state: GameState,
-    batch: SyncTickBatch,
-  ): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http'; ticksCommitted: number }>;
-  publishMarketEvent(event: {
-    kind: 'list' | 'buy' | 'bid' | 'wtb';
-    handle: string;
-    itemName: string;
-    rarity: Rarity;
-    priceCr: number;
-  }): void;
-  reportBossAttempt(entry: Omit<LiveBossAttemptEntry, 'id' | 'timeLabel'>): void;
-  reportRareDrop(entry: Omit<GlobalDropTickerEntry, 'id' | 'ago'>): void;
-  reportWorldBossDamage(damage: number, handle: string): void;
-}
-
-const DEFAULT_MARKET_TICKER: MarketTickerEntry[] = [
-  { id: 'mt_1', handle: '@RustViper', text: 'listed Ricochet Gospel Repeater', rarity: 'legendary' },
-  { id: 'mt_2', handle: '@PrismAce', text: 'listed Tech Fragments x10', delta: '▲+11%' },
-  { id: 'mt_3', handle: '@AmberBroker', text: 'Runner Crate', delta: 'ARB +24%' },
-];
-
-export class LocalMockBackendAdapter implements ILiveSharedBackendAdapter {
-  private config: LiveBackendConfig;
-  private marketTicker: MarketTickerEntry[] = [...DEFAULT_MARKET_TICKER];
-  private bossAttempts: LiveBossAttemptEntry[] = [...LIVE_BOSS_ATTEMPTS];
-  private globalDrops: GlobalDropTickerEntry[] = [...GLOBAL_DROP_TICKER];
-  private lastSyncedAt = Date.now();
-  private worldBoss: WorldBossLiveState = {
-    bossId: 'wb_foundry_leviathan',
-    chassisId: 'wb_foundry_leviathan',
-    bossName: 'Foundry Leviathan [WORLD BOSS]',
-    tier: 1,
-    modifiers: [],
-    hpRemaining: 4_820_000,
-    hpMax: 10_000_000,
-    activeHunters: 24,
-    endsInLabel: '3d 14h',
-    yourContributionDmg: 0,
-  };
-
-  constructor(config?: Partial<LiveBackendConfig>) {
-    this.config = {
-      mode: 'local-mock',
-      regionLabel: 'Dustwaste-01 (Local Mock)',
-      ...config,
-    };
-  }
-
-  public getConfig(): LiveBackendConfig {
-    return this.config;
-  }
-
-  public getSnapshot(state: GameState): SharedBackendSnapshot {
-    const syndicatePoints: Record<ManufacturerId, number> = { ...SYNDICATE_WAR_BASE };
-    if (state.social.allegiance) {
-      syndicatePoints[state.social.allegiance] =
-        (syndicatePoints[state.social.allegiance] ?? 0) + (state.social.warPoints ?? 0);
-    }
-
-    const wbState = state.worldBoss;
-    const chassis = wbState
-      ? WORLD_BOSS_CHASSIS.find((c) => c.id === wbState.chassisId) ?? WORLD_BOSS_CHASSIS[0]
-      : WORLD_BOSS_CHASSIS[0];
-    const modNames = wbState
-      ? wbState.modifierIds
-          .map((id) => WORLD_BOSS_MODIFIERS.find((m) => m.id === id)?.name)
-          .filter((x): x is string => Boolean(x))
-      : [];
-    const liveWb: WorldBossLiveState = wbState
-      ? {
-          bossId: wbState.chassisId,
-          chassisId: wbState.chassisId,
-          bossName: `${chassis.name} [T${wbState.currentTier} WORLD BOSS]`,
-          tier: wbState.currentTier,
-          modifiers: modNames,
-          hpRemaining: wbState.tierHpRemaining,
-          hpMax: wbState.tierHpMax,
-          activeHunters: wbState.participants,
-          endsInLabel: '3d 14h',
-          yourContributionDmg: wbState.personalDamage,
+    async claimDailyStreak(): Promise<ActionResult> {
+      try {
+        const res = await http.request<ChefLoginStreakResponse>('/login-streak/claim', {
+          method: 'POST',
+          body: {},
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.loginStreak) applyLoginStreakView(res.loginStreak);
+        store.notifyExternalHydration();
+        if (res?.granted?.alreadyClaimed) {
+          return { ok: true, message: 'Daily streak reward already claimed today.' };
         }
-      : this.worldBoss;
+        const cr = Math.max(0, Math.trunc(toFiniteNum(res?.granted?.creditsAwarded) ?? 0));
+        const keys = Math.max(0, Math.trunc(toFiniteNum(res?.granted?.cacheKeysAwarded) ?? 0));
+        const parts: string[] = [];
+        if (cr > 0) parts.push(`+${cr.toLocaleString()} Cr`);
+        if (keys > 0) parts.push(`+${keys} Cache Key${keys === 1 ? '' : 's'}`);
+        return {
+          ok: true,
+          message: parts.length > 0 ? `Daily Streak Claimed: ${parts.join(' · ')}` : 'Daily streak claimed.',
+        };
+      } catch (err) {
+        // Refresh state on 409 so UI reflects current server streak status cleanly.
+        const fresh = await http.request<ChefLoginStreakResponse>('/login-streak/me').catch(() => null);
+        if (fresh?.loginStreak) {
+          applyLoginStreakView(fresh.loginStreak);
+          store.notifyExternalHydration();
+        }
+        return actionErrorResult(err, 'Could not claim daily streak reward right now.');
+      }
+    },
 
-    return {
-      mode: this.config.mode,
-      regionLabel: this.config.regionLabel ?? 'Local Mock',
-      lastSyncedAt: this.lastSyncedAt,
-      market: {
-        ticker: this.marketTicker.slice(0, 6),
-        listingsCount: state.market.listings.length,
-        masterCrafters: MASTER_CRAFTER_BOARD,
-        serviceHistory: PUBLIC_SERVICE_HISTORY,
-        syndicatePoints,
-      },
-      worldBoss: {
-        ...liveWb,
-        recentAttempts: this.bossAttempts.slice(0, 6),
-      },
-      standings: {
-        races: WEEKLY_RACES,
-        globalDrops: this.globalDrops.slice(0, 8),
-      },
-    };
-  }
+    async claimContract(contractId: string): Promise<ActionResult> {
+      if (!contractId) return { ok: false, message: 'Select a contract to claim.' };
+      try {
+        const res = await http.request<ChefContractsResponse>('/contracts/claim', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('contract-claim'),
+            instanceId: contractId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.contracts) applyContractsBoard(res.contracts);
+        store.notifyExternalHydration();
+        const cr = Math.max(0, Math.trunc(toFiniteNum(res?.claimed?.creditsAwarded) ?? 0));
+        const sb = res?.claimed?.setBonus;
+        let bonusNote = '';
+        if (sb && typeof sb === 'object') {
+          const sbCr = Math.max(0, Math.trunc(toFiniteNum(sb.creditsAwarded ?? sb.credits) ?? 0));
+          const sbKeys = Math.max(0, Math.trunc(toFiniteNum(sb.cacheKeysAwarded ?? sb.cacheKeys) ?? 0));
+          const bParts: string[] = [];
+          if (sbCr > 0) bParts.push(`+${sbCr.toLocaleString()} Cr`);
+          if (sbKeys > 0) bParts.push(`+${sbKeys} Key${sbKeys === 1 ? '' : 's'}`);
+          if (bParts.length > 0) bonusNote = ` + Set Bonus (${bParts.join(' · ')})`;
+        }
+        return {
+          ok: true,
+          message: `Contract claimed: +${cr.toLocaleString()} Cr${bonusNote}`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not claim contract right now.');
+      }
+    },
 
-  public async syncMarket(_state: GameState): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http' }> {
-    this.lastSyncedAt = Date.now();
-    return { ok: true, syncedAt: this.lastSyncedAt, source: 'local-mock' };
-  }
+    async claimContractSetBonus(kind: 'daily' | 'weekly'): Promise<ActionResult> {
+      try {
+        const res = await http.request<ChefContractsResponse>('/contracts/me');
+        if (res?.contracts) applyContractsBoard(res.contracts);
+        store.notifyExternalHydration();
+        const set = kind === 'daily' ? res?.contracts?.daily : res?.contracts?.weekly;
+        if (set?.setBonus?.earned) {
+          return {
+            ok: true,
+            message: `${kind === 'daily' ? 'Daily' : 'Weekly'} set bonus was automatically paid when you completed the set.`,
+          };
+        }
+        return {
+          ok: false,
+          message: `Complete and claim all ${kind} contracts — the set bonus pays automatically.`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not refresh contract set status.');
+      }
+    },
 
-  public async syncWorldBoss(_state: GameState): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http' }> {
-    this.lastSyncedAt = Date.now();
-    this.worldBoss.hpRemaining = Math.max(120_000, this.worldBoss.hpRemaining - Math.round(12000 + Math.random() * 18000));
-    return { ok: true, syncedAt: this.lastSyncedAt, source: 'local-mock' };
-  }
+    async rerollContractSet(kind: 'daily' | 'weekly', instanceId?: string): Promise<ActionResult> {
+      const state = store.getState();
+      const targetId =
+        instanceId && instanceId.trim().length > 0
+          ? instanceId.trim()
+          : state.claimables.contracts.find((c) => c.kind === kind && !c.claimed && c.progress < c.target)?.id;
+      if (!targetId) {
+        return { ok: false, message: `No open incomplete ${kind} contract available to reroll.` };
+      }
+      try {
+        const res = await http.request<ChefContractsResponse>('/contracts/reroll', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('contract-reroll'),
+            instanceId: targetId,
+          },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.contracts) applyContractsBoard(res.contracts);
+        store.notifyExternalHydration();
+        const cost = Math.max(0, Math.trunc(toFiniteNum(res?.rerolled?.scrapCharged) ?? 0));
+        return {
+          ok: true,
+          message: res?.rerolled?.freeReroll || cost === 0
+            ? `Rerolled ${kind} contract (Free).`
+            : `Rerolled ${kind} contract (-${cost} Scrap).`,
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not reroll contract right now.');
+      }
+    },
 
-  public async syncStandings(_state: GameState): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http' }> {
-    this.lastSyncedAt = Date.now();
-    return { ok: true, syncedAt: this.lastSyncedAt, source: 'local-mock' };
-  }
+    async claimWeeklyEarnings(): Promise<ActionResult> {
+      try {
+        const res = await http.request<ChefWeeklyLeaderboardsResponse>('/leaderboard/weekly');
+        if (res) {
+          const ids = applyWeeklyLeaderboards(res);
+          if (ids.length > 0) void fetchHunterLooks(ids);
+        }
+        store.notifyExternalHydration();
+        if (lastPreviousWeekSettledRewards.length > 0) {
+          const totalKeys = lastPreviousWeekSettledRewards.reduce((s, r) => s + r.cacheKeys, 0);
+          const summary = lastPreviousWeekSettledRewards
+            .map((r) => `${r.raceLabel} #${r.rank}`)
+            .join(', ');
+          return {
+            ok: true,
+            message: totalKeys > 0
+              ? `Weekly race rewards settled automatically (${summary} · +${totalKeys} Key${totalKeys === 1 ? '' : 's'}).`
+              : `Weekly race buff settled automatically (${summary}).`,
+          };
+        }
+        return {
+          ok: true,
+          message: 'Weekly leaderboard rewards settle automatically after Monday reset.',
+        };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not check weekly standings right now.');
+      }
+    },
 
-  public async syncTickBatch(
-    _state: GameState,
-    batch: SyncTickBatch,
-  ): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http'; ticksCommitted: number }> {
-    this.lastSyncedAt = Date.now();
-    return {
-      ok: true,
-      syncedAt: this.lastSyncedAt,
-      source: 'local-mock',
-      ticksCommitted: batch.ticks,
-    };
-  }
+    async togglePinnedProof(proofIdxOrWeaponId: number | string): Promise<ActionResult> {
+      const weaponId = typeof proofIdxOrWeaponId === 'string' ? proofIdxOrWeaponId.trim() : '';
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!UUID_RE.test(weaponId)) {
+        return { ok: false, message: 'Select an owned weapon to pin to your Trophy Shelf.' };
+      }
+      const state = store.getState();
+      const h = state.hunters[state.activeHunterId];
+      const currentPins = [...(h.pinnedWeaponIds ?? [])];
+      const existingIdx = currentPins.indexOf(weaponId);
+      let nextPins: string[];
+      let actionLabel: string;
+      if (existingIdx >= 0) {
+        nextPins = currentPins.filter((id) => id !== weaponId);
+        actionLabel = 'Unpinned weapon from Trophy Shelf.';
+      } else {
+        if (currentPins.length >= 3) {
+          return { ok: false, message: 'Max 3 pinned weapons on your Trophy Shelf. Unpin one first.' };
+        }
+        nextPins = [...currentPins, weaponId];
+        actionLabel = 'Pinned weapon to Trophy Shelf.';
+      }
+      try {
+        const res = await http.request<{ ok: boolean; error?: string; pinned_item_ids?: string[] }>(
+          '/profile/showcase-pins',
+          {
+            method: 'POST',
+            body: { item_ids: nextPins },
+          },
+        );
+        if (!res?.ok) {
+          return {
+            ok: false,
+            message: mapValidationDataError(res?.error, 'Could not update Trophy Shelf pins.'),
+          };
+        }
+        const confirmed = Array.isArray(res.pinned_item_ids) ? res.pinned_item_ids : nextPins;
+        for (const hid of HUNTER_IDS) {
+          state.hunters[hid].pinnedWeaponIds = [...confirmed];
+        }
+        const statsRes = await http.request<ChefProfileStatsResponse>('/profile/stats').catch(() => null);
+        if (statsRes) applyProfileStats(statsRes);
+        store.notifyExternalHydration();
+        return { ok: true, message: actionLabel };
+      } catch (err) {
+        return actionErrorResult(err, 'Could not update Trophy Shelf pins right now.');
+      }
+    },
 
-  public publishMarketEvent(event: {
-    kind: 'list' | 'buy' | 'bid' | 'wtb';
-    handle: string;
-    itemName: string;
-    rarity: Rarity;
-    priceCr: number;
-  }): void {
-    const verb =
-      event.kind === 'list' ? 'listed' : event.kind === 'buy' ? 'bought' : event.kind === 'bid' ? 'bid on' : 'WTB';
-    this.marketTicker.unshift({
-      id: `mt_${Date.now().toString(36)}`,
-      handle: event.handle.startsWith('@') ? event.handle : `@${event.handle}`,
-      text: `${verb} ${event.itemName} @${event.priceCr.toLocaleString()} Cr`,
-      rarity: event.rarity,
-    });
-    if (this.marketTicker.length > 8) this.marketTicker.length = 8;
-  }
+    async fetchPublicProfile(playerId: string): Promise<PublicProfileSnapshot | null> {
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!UUID_RE.test(playerId)) return null;
+      try {
+        const row = await http.request<ChefPublicProfileRow>(
+          `/players/${encodeURIComponent(playerId)}/public-profile`,
+        );
+        if (!row?.player_id) return null;
+        return {
+          playerId: row.player_id,
+          username: row.username ?? null,
+          displayName: row.display_name ?? null,
+          level: Math.max(1, Number(row.level) || 1),
+          xp: Math.max(0, Number(row.xp) || 0),
+          netWorth: Math.max(0, Number(row.net_worth) || 0),
+          totalKills: Math.max(0, Number(row.total_kills) || 0),
+          totalDeaths: Math.max(0, Number(row.total_deaths) || 0),
+          kdr: row.kill_death_ratio ?? null,
+          highestBossTier: Math.max(0, Number(row.highest_boss_tier) || 0),
+          totalMasteryXp: Math.max(0, Number(row.total_mastery_xp) || 0),
+          highestMasteryLevel: Math.max(0, Number(row.highest_mastery_level) || 0),
+          legendaryItems: Math.max(0, Number(row.legendary_items) || 0),
+          totalItems: Math.max(0, Number(row.total_items) || 0),
+          weaponsOwned: Math.max(0, Number(row.weapons_owned) || 0),
+          highestItemLevel: Math.max(0, Number(row.highest_item_level) || 0),
+          joinedAt: row.joined_at ?? '',
+          lastActiveAt: row.last_active_at ?? '',
+          showcase: {
+            topWeapons: (row.showcase?.top_weapons ?? [])
+              .map((it) => mapServerRowToGear(it, junkItemIds))
+              .filter((g): g is GearItem => g !== null),
+            pinnedItemIds: row.showcase?.pinned_item_ids ?? [],
+            bestEndlessDepth: Math.max(0, Number(row.showcase?.best_endless_depth) || 0),
+            cacheRankTokens: Math.max(0, Number(row.showcase?.cache_rank_tokens) || 0),
+            cacheRankTotalRanks: Math.max(0, Number(row.showcase?.cache_rank_total_ranks) || 0),
+            collectionsDiscovered: Math.max(0, Number(row.showcase?.collections_discovered) || 0),
+          },
+        };
+      } catch {
+        return null;
+      }
+    },
 
-  public reportBossAttempt(entry: Omit<LiveBossAttemptEntry, 'id' | 'timeLabel'>): void {
-    this.bossAttempts.unshift({
-      id: `ba_${Date.now().toString(36)}`,
-      ...entry,
-      handle: entry.handle.startsWith('@') ? entry.handle : `@${entry.handle}`,
-      timeLabel: 'Just now',
-    });
-    if (this.bossAttempts.length > 8) this.bossAttempts.length = 8;
-  }
+    async fetchLeaderboard(metric: string, period: 'all_time' | 'weekly' | 'daily' = 'all_time'): Promise<boolean> {
+      return refreshLeaderboardMetric(metric, period);
+    },
 
-  public reportRareDrop(entry: Omit<GlobalDropTickerEntry, 'id' | 'ago'>): void {
-    this.globalDrops.unshift({
-      id: `gd_${Date.now().toString(36)}`,
-      ...entry,
-      handle: entry.handle.startsWith('@') ? entry.handle : `@${entry.handle}`,
-      ago: 'Just now',
-    });
-    if (this.globalDrops.length > 10) this.globalDrops.length = 10;
-  }
+    // ---- Client-Only State Selectors & Local UI Mutators (zero mock gameplay) ----
 
-  public reportWorldBossDamage(damage: number, _handle: string): void {
-    if (damage <= 0) return;
-    this.worldBoss.yourContributionDmg += Math.round(damage);
-    this.worldBoss.hpRemaining = Math.max(0, this.worldBoss.hpRemaining - Math.round(damage));
-  }
+    getState: () => store.getState(),
+    subscribe: (listener: () => void) => store.subscribe(listener),
+    onStageFx: (listener: (ev: StageFxEvent) => void) => store.onStageFx(listener),
+    getComputedStats: (hunterId?: HunterId) => store.getComputedStats(hunterId),
+    getClassModBoosts: (hunterId?: HunterId) => store.getClassModBoosts(hunterId),
+    getAreaDuel: (areaId: string) => store.getAreaDuel(areaId),
+    getCraftingXpPerUnit: (secPerUnit: number) => store.getCraftingXpPerUnit(secPerUnit),
+    getMasteryOrbits: () => store.getMasteryOrbits(),
+    getEffectiveDps: (item: GearItem, vsPreppedBoss?: boolean) => store.getEffectiveDps(item, vsPreppedBoss),
+    getOfflineCapHours: () => store.getOfflineCapHours(),
+    getDamageBreakdown: () => store.getDamageBreakdown(),
+    getIdleEfficiency: () => store.getIdleEfficiency(),
+    getRecipeQualityRange: (baseQuality: number) => store.getRecipeQualityRange(baseQuality),
+    previewPresetDiff: (presetId: string) => store.previewPresetDiff(presetId),
+    previewEquipDelta: (itemId: string) => store.previewEquipDelta(itemId),
+    previewSkillPlanStats: (plannedRanks: Record<string, number>) => store.previewSkillPlanStats(plannedRanks),
+    comparePresets: (presetAId: string, presetBId: string) => store.comparePresets(presetAId, presetBId),
+    exportBuildSnapshot: () => store.exportBuildSnapshot(),
+    exportActivityLog: (format: 'json' | 'csv') => store.exportActivityLog(format),
+    getSkinUnlockProgress: (skinId: string) => store.getSkinUnlockProgress(skinId),
+
+    dismissStarterBanner: () => store.dismissStarterBanner(),
+    dismissInterruptedAction: () => store.dismissInterruptedAction(),
+    setPinnedGoal: (goal: PinnedGoal | null) => store.setPinnedGoal(goal),
+    toggleAutoActionSkill: () => store.toggleAutoActionSkill(),
+    toggleAutoEquipUpgrades: () => store.toggleAutoEquipUpgrades(),
+    toggleAutoRefillConsumables: () => store.toggleAutoRefillConsumables(),
+    dismissMajorLoot: () => store.dismissMajorLoot(),
+    dismissDisplacement: () => store.dismissDisplacement(),
+    dismissResearchCompletion: () => store.dismissResearchCompletion(),
+    assignBeltSlot: (role: 'pre' | 'mid' | 'emergency', stackId: string | null) => {
+      const res = store.assignBeltSlot(role, stackId);
+      scheduleSnapshotSave();
+      return res;
+    },
+    saveInvPreset: (preset: Omit<SavedInvPreset, 'id'>) => {
+      const res = store.saveInvPreset(preset);
+      if (res.ok) scheduleSnapshotSave();
+      return res;
+    },
+    deleteInvPreset: (presetId: string) => {
+      const res = store.deleteInvPreset(presetId);
+      if (res.ok) scheduleSnapshotSave();
+      return res;
+    },
+    toggleFavoriteRecipe: (recipeId: string) => {
+      const res = store.toggleFavoriteRecipe(recipeId);
+      scheduleSnapshotSave();
+      return res;
+    },
+    toggleLegacyRecipes: () => store.toggleLegacyRecipes(),
+    toggleWatchlist: (term: string) => {
+      const res = store.toggleWatchlist(term);
+      if (res.ok) scheduleSnapshotSave();
+      return res;
+    },
+    setVendorBuyCap: (stackId: string, cap: number) => {
+      const res = store.setVendorBuyCap(stackId, cap);
+      scheduleSnapshotSave();
+      return res;
+    },
+    buyOrToggleSkin: (skinId: string) => store.buyOrToggleSkin(skinId),
+    setHunterTint: (tintId: TintId) => store.setHunterTint(tintId),
+    markAllNotificationsRead: () => store.markAllNotificationsRead(),
+    toggleMilestonesCollapsed: () => store.toggleMilestonesCollapsed(),
+    dismissMilestones: () => store.dismissMilestones(),
+    reopenMilestones: () => store.reopenMilestones(),
+    skipOnboarding: () => store.skipOnboarding(),
+    restartOnboarding: () => store.restartOnboarding(),
+    dismissFirstFiveMinBanner: () => store.dismissFirstFiveMinBanner(),
+    toggleAutoRepeatBossEndless: () => store.toggleAutoRepeatBossEndless(),
+
+    // ---- Cut / Deferred §2 Systems (fail plainly with player-safe message; never mock-backed) ----
+
+    resolveEncounterChoice: (_choiceId: string): ActionResult => ({
+      ok: false,
+      message: 'Interactive sector encounters are not available in live mode.',
+    }),
+    dismissEncounter: (): ActionResult => {
+      store.getState().run.activeEncounter = null;
+      store.notifyExternalHydration();
+      return { ok: true };
+    },
+    rerollSectorMutators: (): ActionResult => ({
+      ok: false,
+      message: 'Sector mutators are not available in live mode.',
+    }),
+    cycleSubZone: (): ActionResult => ({
+      ok: false,
+      message: 'Shifting sub-zones are not available in live mode.',
+    }),
+    toggleLockMutator: (_mutatorId: SectorMutatorId): ActionResult => ({
+      ok: false,
+      message: 'Sector mutators are not available in live mode.',
+    }),
+    moveCraftJob: (_jobId: string, _dir: -1 | 1): ActionResult => ({
+      ok: false,
+      message: 'Reordering queued workshop jobs is not supported on the live server.',
+    }),
+    claimWeeklyRepCrate: (): ActionResult => ({
+      ok: false,
+      message: 'Rank-4 Parts Crates are purchased directly from the Rep Desk.',
+    }),
+    toggleFollowHandle: (_handle: string): ActionResult => ({
+      ok: false,
+      message: 'Social follows are not available yet.',
+    }),
+    toggleRivalHandle: (_handle: string): ActionResult => ({
+      ok: false,
+      message: 'Rivals are not available yet.',
+    }),
+    commendHandle: (_handle: string, _kind: CommendationKind): ActionResult => ({
+      ok: false,
+      message: 'Commendations are not available yet.',
+    }),
+    setCallsign: (_callsign: string): ActionResult => ({
+      ok: false,
+      message: 'Callsigns are not available yet. Update your username in Account settings instead.',
+    }),
+    runArenaDuel: (_opponentHandle: string): ActionResult<ArenaDuelResult> => ({
+      ok: false,
+      message: 'PvP Arena Duels are not available yet.',
+    }),
+    respondDistressSignal: (_signalId: string): ActionResult => ({
+      ok: false,
+      message: 'Distress signals are not available yet.',
+    }),
+    sendCrewPing: (_pingText: string): ActionResult => ({
+      ok: false,
+      message: 'Crews are not available yet.',
+    }),
+    borrowCrewStashItem: (_stashId: string): ActionResult => ({
+      ok: false,
+      message: 'Crew Stash is not available yet.',
+    }),
+    returnCrewStashItem: (_stashId: string): ActionResult => ({
+      ok: false,
+      message: 'Crew Stash is not available yet.',
+    }),
+    togglePublicLog: (): ActionResult => ({
+      ok: false,
+      message: 'Public activity feeds are not available yet.',
+    }),
+    placeAuctionBid: (_listingId: string, _bidCr: number): ActionResult => ({
+      ok: false,
+      message: 'Auctions are not available yet. Use fixed-price Buy Now listings on the Market.',
+    }),
+    postBuyOrder: (
+      _itemName: string,
+      _category: MarketListing['category'],
+      _rarity: Rarity,
+      _qty: number,
+      _unitPriceCr: number,
+    ): ActionResult => ({
+      ok: false,
+      message: 'Buy Orders (WTB) are not available yet.',
+    }),
+    cancelBuyOrder: (_orderId: string): ActionResult => ({
+      ok: false,
+      message: 'Buy Orders (WTB) are not available yet.',
+    }),
+    fulfillBuyOrder: (_orderId: string): ActionResult => ({
+      ok: false,
+      message: 'Buy Orders (WTB) are not available yet.',
+    }),
+    submitHaggleOffer: (
+      _listingId: string,
+      _offerCr: number,
+    ): ActionResult<{ status: 'accepted' | 'countered' | 'declined'; counterCr?: number }> => ({
+      ok: false,
+      message: 'Haggle offers are not available yet.',
+    }),
+    acceptHaggleCounter: (_offerId: string): ActionResult => ({
+      ok: false,
+      message: 'Haggle offers are not available yet.',
+    }),
+    pledgeSyndicate: (_maker: ManufacturerId): ActionResult => ({
+      ok: false,
+      message: 'Syndicate Wars are not available yet. Manufacturer Standing ladders are independent.',
+    }),
+    claimSyndicateStipend: (): ActionResult => ({
+      ok: false,
+      message: 'Syndicate Wars are not available yet.',
+    }),
+    postRivalBounty: (
+      _targetHandle: string,
+      _metric: RivalBounty['metric'],
+      _targetValue: number,
+      _rewardCr: number,
+    ): ActionResult => ({
+      ok: false,
+      message: 'Rival Bounties are not available yet.',
+    }),
+    claimRivalBounty: (_bountyId: string): ActionResult => ({
+      ok: false,
+      message: 'Rival Bounties are not available yet.',
+    }),
+    claimMilestone: (_milestoneId: string): ActionResult => ({
+      ok: false,
+      message: 'Milestones track your progress only in live mode — rewards are earned directly from gameplay.',
+    }),
+    claimOnboardingStep: (): ActionResult => ({
+      ok: false,
+      message: 'Starter supplies are granted automatically by the server when your account is created.',
+    }),
+  };
+
+  return liveService;
 }
 
-export function createLiveBackendAdapter(config?: Partial<LiveBackendConfig>): ILiveSharedBackendAdapter {
-  return new LocalMockBackendAdapter(config);
-}
