@@ -192,7 +192,7 @@ export interface IGameService {
   buyRepShelfItem(shelfId: string): AsyncActionResult;
   openRank4Crate(maker: ManufacturerId): AsyncActionResult;
   claimWeeklyRepCrate(): AsyncActionResult;
-  claimWeeklySignatureOrder(): AsyncActionResult;
+  claimWeeklySignatureOrder(maker?: ManufacturerId): AsyncActionResult;
 
   // Hunter, Skills, Research, Cache Rank, Wardrobe, Modals
   switchHunter(hunterId: HunterId): AsyncActionResult;

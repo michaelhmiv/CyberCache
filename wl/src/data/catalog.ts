@@ -1802,7 +1802,170 @@ export const VENDOR_STAPLES = [
   { stackId: 'GenericFuelCell', name: 'Generic Fuel Cell', priceCr: 40, quality: 100, effect: '+100 Vehicle Fuel (profile tank)' },
 ];
 
-// Daily rotation: 2 consumables + 1 mat/essence (UTC-date seeded in Chef)
+// Daily rotation: 2 consumables + 1 mat/essence (UTC-date seeded in Chef, exact twin of src/lib/vendor/catalog.ts)
+export interface ChefVendorCatalogEntry {
+  id: string;
+  name: string;
+  kind: 'consumable' | 'material' | 'essence';
+  priceCr: number;
+  rarity: Rarity;
+  desc: string;
+}
+
+export const CHEF_VENDOR_ROTATION_CONSUMABLES: ChefVendorCatalogEntry[] = [
+  { id: 'MedKitRefined', name: 'Med Kit (Refined)', kind: 'consumable', priceCr: 600, rarity: 'rare', desc: 'Enhanced HP survival restore (Auto <50% HP)' },
+  { id: 'NanoSwarm', name: 'Nano Swarm', kind: 'consumable', priceCr: 800, rarity: 'epic', desc: 'Sustained nano-repair & combat utility' },
+  { id: 'AdrenalineShot', name: 'Adrenaline Shot', kind: 'consumable', priceCr: 1200, rarity: 'epic', desc: '1.25x survival multiplier (Emergency)' },
+  { id: 'HighCapacityAmmoPack', name: 'High-Capacity Ammo Pack', kind: 'consumable', priceCr: 375, rarity: 'uncommon', desc: 'Extended uninterrupted fire window' },
+  { id: 'ArmorPiercingAmmo', name: 'Armor-Piercing Ammo', kind: 'consumable', priceCr: 400, rarity: 'rare', desc: '+Armor shred during combat' },
+  { id: 'IncendiaryAmmo', name: 'Incendiary Ammo', kind: 'consumable', priceCr: 450, rarity: 'rare', desc: 'Bonus Fire damage rounds' },
+  { id: 'ShockAmmo', name: 'Shock Ammo', kind: 'consumable', priceCr: 450, rarity: 'rare', desc: 'Bonus Shock damage vs shields' },
+  { id: 'CorrosiveAmmo', name: 'Corrosive Ammo', kind: 'consumable', priceCr: 450, rarity: 'rare', desc: 'Bonus Corrosive damage vs armor' },
+  { id: 'CryoAmmo', name: 'Cryo Ammo', kind: 'consumable', priceCr: 450, rarity: 'rare', desc: 'Bonus Cryo damage rounds' },
+  { id: 'VoidAmmo', name: 'Void Ammo', kind: 'consumable', priceCr: 700, rarity: 'epic', desc: 'Bonus Void damage rounds' },
+  { id: 'EMPCharge', name: 'EMP Charge', kind: 'consumable', priceCr: 650, rarity: 'rare', desc: 'Heavy shield-break ordnance charge' },
+  { id: 'CorrosiveCharge', name: 'Corrosive Charge', kind: 'consumable', priceCr: 650, rarity: 'rare', desc: 'Heavy armor-break ordnance charge' },
+  { id: 'PhaseShiftGrenade', name: 'Phase Shift Grenade', kind: 'consumable', priceCr: 1000, rarity: 'epic', desc: 'High-impact phase ordnance charge' },
+  { id: 'MagnetizedPayload', name: 'Magnetized Payload', kind: 'consumable', priceCr: 650, rarity: 'rare', desc: 'High-accuracy magnetized ordnance' },
+  { id: 'OverchargeStim', name: 'Overcharge Stim', kind: 'consumable', priceCr: 800, rarity: 'epic', desc: '+DPS burst stim (Pre-Fight)' },
+  { id: 'TargetPainter', name: 'Target Painter', kind: 'consumable', priceCr: 600, rarity: 'rare', desc: '+15% DPS (+20% crit) Pre-Fight' },
+  { id: 'Jammer', name: 'Jammer', kind: 'consumable', priceCr: 750, rarity: 'rare', desc: 'Disrupts enemy attack cadence' },
+  { id: 'SignalScrambler', name: 'Signal Scrambler', kind: 'consumable', priceCr: 500, rarity: 'uncommon', desc: 'Reduces incoming boss pressure' },
+  { id: 'LootBeacon', name: 'Loot Beacon', kind: 'consumable', priceCr: 900, rarity: 'epic', desc: 'Boosts loot drop yield' },
+  { id: 'DataSkimmer', name: 'Data Skimmer', kind: 'consumable', priceCr: 900, rarity: 'epic', desc: 'Boosts XP & credit yield' },
+  { id: 'SalvageContract', name: 'Salvage Contract', kind: 'consumable', priceCr: 700, rarity: 'rare', desc: 'Boosts scrap yield' },
+  { id: 'WorkshopRushTicket', name: 'Workshop Rush Ticket', kind: 'consumable', priceCr: 1000, rarity: 'epic', desc: 'Speeds up workshop crafting jobs' },
+];
+
+export const CHEF_VENDOR_MATERIALS: ChefVendorCatalogEntry[] = [
+  { id: 'BallisticParts', name: 'Ballistic Parts', kind: 'material', priceCr: 15, rarity: 'uncommon', desc: 'Base weapon crafting material' },
+  { id: 'ReactiveComponents', name: 'Reactive Components', kind: 'material', priceCr: 20, rarity: 'uncommon', desc: 'Base ordnance & stim material' },
+  { id: 'TechFragments', name: 'Tech Fragments', kind: 'material', priceCr: 35, rarity: 'rare', desc: 'Shield & tech crafting material' },
+  { id: 'VoidDust', name: 'Void Dust', kind: 'material', priceCr: 75, rarity: 'epic', desc: 'High-tier void crafting material' },
+  { id: 'IgnitionFluid', name: 'Ignition Fluid', kind: 'essence', priceCr: 30, rarity: 'rare', desc: 'Fire elemental essence' },
+  { id: 'ConduitWire', name: 'Conduit Wire', kind: 'essence', priceCr: 30, rarity: 'rare', desc: 'Shock elemental essence' },
+  { id: 'AcidCompound', name: 'Acid Compound', kind: 'essence', priceCr: 30, rarity: 'rare', desc: 'Corrosive elemental essence' },
+  { id: 'CryoGel', name: 'Cryo Gel', kind: 'essence', priceCr: 30, rarity: 'rare', desc: 'Cryo elemental essence' },
+  { id: 'VoidEssence', name: 'Void Essence', kind: 'essence', priceCr: 90, rarity: 'epic', desc: 'Void elemental essence' },
+];
+
+function chefVendorHash(str: string): number {
+  let h = 1779033703;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return h >>> 0;
+}
+
+function chefVendorHashOrder(dateKey: string, domain: string, keys: readonly string[]): string[] {
+  return [...keys].sort((a, b) => {
+    const ha = chefVendorHash(`${domain}:${dateKey}:${a}`);
+    const hb = chefVendorHash(`${domain}:${dateKey}:${b}`);
+    return ha - hb || (a < b ? -1 : a > b ? 1 : 0);
+  });
+}
+
+export interface ChefVendorDailyStock {
+  dateKey: string;
+  itemOfTheDay: {
+    itemKey: string;
+    name: string;
+    basePriceCr: number;
+    discountedPriceCr: number;
+    rarity: Rarity;
+    desc: string;
+  };
+  rotating: Array<{
+    id: string;
+    itemKey: string;
+    name: string;
+    kind: 'consumable' | 'material' | 'essence';
+    rarity: Rarity;
+    basePriceCr: number;
+    priceCr: number;
+    isItemOfTheDay: boolean;
+    desc: string;
+  }>;
+}
+
+/** Deterministic UTC-date-seeded Marla Quill stock matching Chef's src/lib/vendor/catalog.ts & SQL cc_vendor_rotation. */
+export function getChefVendorDailyStock(date: Date = new Date()): ChefVendorDailyStock {
+  const dateKey = date.toISOString().slice(0, 10);
+  const rotConsumables = chefVendorHashOrder(
+    dateKey,
+    'vendor-rotation',
+    CHEF_VENDOR_ROTATION_CONSUMABLES.map((c) => c.id),
+  ).slice(0, 2);
+  const rotMaterials = chefVendorHashOrder(
+    dateKey,
+    'vendor-rotation',
+    CHEF_VENDOR_MATERIALS.map((m) => m.id),
+  ).slice(0, 1);
+
+  const stapleOrder = [
+    'MedKit',
+    'ShieldCell',
+    'AmmoPack',
+    'OrdnanceCharge',
+    'BossScanner',
+    'InsuranceToken',
+    'LuckBooster',
+    'GenericFuelCell',
+    'PatchKit',
+  ];
+  const featuredPool = [...stapleOrder, ...rotConsumables];
+  const iotdKey = chefVendorHashOrder(dateKey, 'vendor-iotd', featuredPool)[0] ?? 'MedKit';
+
+  const lookupEntry = (key: string): ChefVendorCatalogEntry => {
+    const rot = CHEF_VENDOR_ROTATION_CONSUMABLES.find((c) => c.id === key);
+    if (rot) return rot;
+    const mat = CHEF_VENDOR_MATERIALS.find((m) => m.id === key);
+    if (mat) return mat;
+    const st = VENDOR_STAPLES.find((s) => s.stackId === key);
+    return {
+      id: key,
+      name: st?.name ?? key,
+      kind: 'consumable',
+      priceCr: st?.priceCr ?? 250,
+      rarity: 'uncommon',
+      desc: st?.effect ?? 'Marla Quill vendor staple (100% quality)',
+    };
+  };
+
+  const iotdEntry = lookupEntry(iotdKey);
+  const rotatingKeys = [...rotConsumables, ...rotMaterials];
+  const rotating = rotatingKeys.map((key) => {
+    const entry = lookupEntry(key);
+    const isIotd = key === iotdKey;
+    return {
+      id: key,
+      itemKey: key,
+      name: entry.name,
+      kind: entry.kind,
+      rarity: entry.rarity,
+      basePriceCr: entry.priceCr,
+      priceCr: isIotd ? Math.floor(entry.priceCr * 0.75) : entry.priceCr,
+      isItemOfTheDay: isIotd,
+      desc: entry.desc,
+    };
+  });
+
+  return {
+    dateKey,
+    itemOfTheDay: {
+      itemKey: iotdEntry.id,
+      name: iotdEntry.name,
+      basePriceCr: iotdEntry.priceCr,
+      discountedPriceCr: Math.floor(iotdEntry.priceCr * 0.75),
+      rarity: iotdEntry.rarity,
+      desc: iotdEntry.desc,
+    },
+    rotating,
+  };
+}
+
+// Legacy static fallback array kept for MockGameService compatibility
 export const VENDOR_ROTATING_STOCK = [
   { id: 'rot_1', kind: 'stack' as const, stackId: 'TargetPainter', name: 'Target Painter (x2)', qty: 2, rarity: 'rare' as Rarity, priceCr: 320, desc: '+15% DPS (+20% crit) Pre-Fight' },
   { id: 'rot_2', kind: 'stack' as const, stackId: 'AdrenalineShot', name: 'Adrenaline Shot', qty: 1, rarity: 'epic' as Rarity, priceCr: 480, desc: '1.25x survival multiplier (Emergency)' },
@@ -1813,18 +1976,25 @@ export const VENDOR_ROTATING_STOCK = [
 export const REP_RANK_THRESHOLDS = [500, 2000, 5000, 11000, 25000];
 
 export const REP_RANK_TRIBUTES: Array<{ rank: number; tributeCr: number; bonus: string }> = [
-  { rank: 1, tributeCr: 5000, bonus: '5,000 Cr Tribute · Base Standing & Frame Blueprints' },
-  { rank: 2, tributeCr: 15000, bonus: '15,000 Cr Tribute · +10% Rep Gear Turn-In Standing' },
-  { rank: 3, tributeCr: 40000, bonus: '40,000 Cr Tribute · Rank-3 Rare Blueprints' },
-  { rank: 4, tributeCr: 100000, bonus: '100,000 Cr Tribute · Unlocks Rank-4 Parts Crate' },
-  { rank: 5, tributeCr: 250000, bonus: '250,000 Cr Tribute · Unlocks Weekly Rank-5 Signature Order' },
+  { rank: 1, tributeCr: 5000, bonus: '5,000 Cr Tribute · Unlocks Rank-1 Rep Shelf' },
+  { rank: 2, tributeCr: 15000, bonus: '15,000 Cr Tribute · Unlocks Exclusive Manufacturer Recipe' },
+  { rank: 3, tributeCr: 40000, bonus: '40,000 Cr + Rare Item · Unlocks Rig Colors Cosmetic' },
+  { rank: 4, tributeCr: 100000, bonus: '100,000 Cr + Epic Item · Unlocks Weekly Parts Crate' },
+  { rank: 5, tributeCr: 250000, bonus: '250,000 Cr + Epic Item · Unlocks Weekly Signature Order' },
 ];
 
-export const REP_SHELF_ITEMS = [
-  { id: 'shelf_1', maker: 'ironwood' as ManufacturerId, minRank: 1, name: 'Ironwood Patch Kit Pack', priceCr: 620, kind: 'stack' as const, stackId: 'PatchKit', qty: 3, desc: '3x Patch Kits for timed vehicle repair.' },
-  { id: 'shelf_2', maker: 'ironwood' as ManufacturerId, minRank: 2, name: 'Foundry-Grade Rivet Shotgun', priceCr: 1650, kind: 'gear' as const, slot: 'primary' as GearSlot, rarity: 'epic' as Rarity, desc: 'Standing-exclusive Ironwood Epic Primary.' },
-  { id: 'shelf_3', maker: 'prismatek' as ManufacturerId, minRank: 2, name: 'Prismatek Calibration Cores (x2)', priceCr: 980, kind: 'stack' as const, stackId: 'CalibrationCore', qty: 2, desc: '2x Calibration Cores for Shield Tech.' },
-  { id: 'shelf_4', maker: 'helixworks' as ManufacturerId, minRank: 2, name: 'HelixWorks Void Sniper', priceCr: 1880, kind: 'gear' as const, slot: 'primary' as GearSlot, rarity: 'epic' as Rarity, desc: 'Standing-exclusive HelixWorks Epic Sniper.' },
+// Canonical Chef Rank-1 Rep Shelf offers (exact match to src/content/manufacturerStanding.ts STANDING_SHELF_TYPES)
+export type RepShelfOffer =
+  | { id: string; maker: ManufacturerId; minRank: number; name: string; priceCr: number; kind: 'stack'; stackId: string; qty: number; desc: string }
+  | { id: string; maker: ManufacturerId; minRank: number; name: string; priceCr: number; kind: 'gear'; slot: GearSlot; rarity: Rarity; desc: string };
+
+export const REP_SHELF_ITEMS: RepShelfOffer[] = [
+  { id: 'shelf:Redline', maker: 'redline' as ManufacturerId, minRank: 1, name: 'Overcharge Stim', priceCr: 800, kind: 'stack' as const, stackId: 'OverchargeStim', qty: 1, desc: 'Redline Rep Shelf · 100% quality, always in stock.' },
+  { id: 'shelf:Ironwood', maker: 'ironwood' as ManufacturerId, minRank: 1, name: 'Boss Scanner', priceCr: 600, kind: 'stack' as const, stackId: 'BossScanner', qty: 1, desc: 'Ironwood Rep Shelf · 100% quality, always in stock.' },
+  { id: 'shelf:BlastForge', maker: 'blastforge' as ManufacturerId, minRank: 1, name: 'Ordnance Charge', priceCr: 400, kind: 'stack' as const, stackId: 'OrdnanceCharge', qty: 1, desc: 'BlastForge Rep Shelf · 100% quality, always in stock.' },
+  { id: 'shelf:Prismatek', maker: 'prismatek' as ManufacturerId, minRank: 1, name: 'Void Ammo', priceCr: 700, kind: 'stack' as const, stackId: 'VoidAmmo', qty: 1, desc: 'Prismatek Rep Shelf · 100% quality, always in stock.' },
+  { id: 'shelf:ThrowTech', maker: 'throwtech' as ManufacturerId, minRank: 1, name: 'Magnetized Payload', priceCr: 650, kind: 'stack' as const, stackId: 'MagnetizedPayload', qty: 1, desc: 'ThrowTech Rep Shelf · 100% quality, always in stock.' },
+  { id: 'shelf:HelixWorks', maker: 'helixworks' as ManufacturerId, minRank: 1, name: 'Luck Booster', priceCr: 350, kind: 'stack' as const, stackId: 'LuckBooster', qty: 1, desc: 'HelixWorks Rep Shelf · 100% quality, always in stock.' },
 ];
 
 export const ACTIVITY_LOG_TAGS: ActivityLogTag[] = [

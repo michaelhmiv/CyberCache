@@ -297,6 +297,7 @@ export interface MarketListing {
   depositScrap?: number;
   createdAt?: number;
   listingKind?: 'fixed' | 'auction' | 'bundle';
+  identityKey?: string;
   auctionEndsAt?: number;
   currentBidCr?: number;
   highestBidder?: string;
@@ -352,6 +353,9 @@ export interface ServiceTicket {
   rewardCr: number;
   tipCr?: number;
   isMine?: boolean;
+  isProvider?: boolean;
+  reclaimable?: boolean;
+  progress?: number;
   createdAt?: number;
   expiresAt?: number;
   status: 'open' | 'accepted' | 'completed';
@@ -748,6 +752,8 @@ export interface GameState {
       skinId?: string;
     } | null;
     vendorBuyCaps: Record<string, number>;
+    vendorBuybackRate?: number;
+    priceStats?: Record<string, { median: number; sampleSize: number }>;
     slotSessionSpins: number;
     slotSessionNetCr: number;
   };

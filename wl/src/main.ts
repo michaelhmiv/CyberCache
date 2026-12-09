@@ -940,7 +940,12 @@ class CyberCacheApp {
     void this.api.syncSharedBackend(scope).then((res) => {
       if (scope === 'market') {
         this.marketUi.skeletonLoading = false;
-        showToast(`Market synced (${res.source}).`, 'cyan');
+        if (!res.ok) {
+          this.marketUi.buyError = 'Could not load Player Market listings. Check your connection and tap Retry.';
+        } else {
+          this.marketUi.buyError = null;
+          showToast(`Market synced (${res.source}).`, 'cyan');
+        }
       } else {
         this.hunterUi.standingsLoading = false;
         showToast(`Standings synced (${res.source}).`, 'cyan');
@@ -1953,7 +1958,9 @@ class CyberCacheApp {
       }
       if (d.retryBuy) {
         this.marketUi.buyError = null;
+        this.marketUi.skeletonLoading = true;
         this.renderAll();
+        this.triggerPullRefresh('market');
         return;
       }
       if (d.simBuyErr) {
@@ -2141,7 +2148,8 @@ class CyberCacheApp {
         return;
       }
       if (d.claimRepSig) {
-        this.handleResult(this.api.claimWeeklySignatureOrder());
+        const sigMaker = d.claimRepSig !== '1' ? (d.claimRepSig as ManufacturerId) : undefined;
+        this.handleResult(this.api.claimWeeklySignatureOrder(sigMaker));
         return;
       }
 
