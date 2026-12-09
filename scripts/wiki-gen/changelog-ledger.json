@@ -76,6 +76,14 @@
         {
           "number": 691,
           "title": "feat(build): CrazyGames flavour packaging (slice 1)"
+        },
+        {
+          "number": 692,
+          "title": "feat(server): CrazyGames ad-gate sentinel (slice 4)"
+        },
+        {
+          "number": 693,
+          "title": "feat(wl): CrazyGames platform adapter — rewarded, lifecycle, mute (slice 5)"
         }
       ]
     },

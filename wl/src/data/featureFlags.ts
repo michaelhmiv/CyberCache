@@ -16,10 +16,40 @@
 // and enabled in live mode.
 
 declare const __WL_BACKEND_MODE__: string | undefined;
+declare const __WL_CRAZYGAMES_BUILD__: boolean | undefined;
+declare const __WL_CRAZYGAMES_PHASE__: string | undefined;
 
 export function isLiveBackendMode(): boolean {
   const raw = typeof __WL_BACKEND_MODE__ === 'string' ? __WL_BACKEND_MODE__.trim().toLowerCase() : 'live';
   return raw !== 'mock';
+}
+
+/**
+ * CrazyGames flavour gate (slice 1 packaging defines, read through the same
+ * `typeof` guards as the backend-mode define above: a normal `npm run build`
+ * defines the build flag false and phase "basic", a flavour build defines
+ * true plus the phase the pack was built with).
+ */
+export function isCrazyGamesBuild(): boolean {
+  return typeof __WL_CRAZYGAMES_BUILD__ === 'boolean' ? __WL_CRAZYGAMES_BUILD__ : false;
+}
+
+export function getCrazyGamesPhase(): string {
+  const raw = typeof __WL_CRAZYGAMES_PHASE__ === 'string' ? __WL_CRAZYGAMES_PHASE__.trim().toLowerCase() : '';
+  return raw === 'full' ? 'full' : 'basic';
+}
+
+/**
+ * True only for a CrazyGames build in the Basic phase: ads are disabled
+ * platform-side there, so the rewarded buttons and Free Boost badges are
+ * not rendered at all (key opening and normal bench work stay available).
+ * Full-phase CrazyGames builds and every non-CrazyGames build return false.
+ */
+export function isCrazyGamesBasicPhase(
+  build: boolean = isCrazyGamesBuild(),
+  phase: string = getCrazyGamesPhase(),
+): boolean {
+  return build && phase.trim().toLowerCase() === 'basic';
 }
 
 export interface WlFeatureFlags {
@@ -43,6 +73,14 @@ export interface WlFeatureFlags {
   readonly milestonesClaim: boolean;
   /** Onboarding gift claim/mint button. False in live mode (visual tour ONLY). */
   readonly onboardingClaim: boolean;
+  /** CrazyGames flavour build (slice 1 `__WL_CRAZYGAMES_BUILD__` define). */
+  readonly crazyGamesBuild: boolean;
+  /**
+   * CrazyGames Basic phase (`__WL_CRAZYGAMES_PHASE__` = "basic" on a
+   * CrazyGames flavour build): rewarded buttons/badges are not rendered.
+   * Always false in Full phase and in non-CrazyGames builds.
+   */
+  readonly crazyGamesBasicPhase: boolean;
 }
 
 export const FEATURE_FLAGS: WlFeatureFlags = (() => {
@@ -58,5 +96,7 @@ export const FEATURE_FLAGS: WlFeatureFlags = (() => {
     sectorMutatorsAndEncounters: isMock,
     milestonesClaim: true,
     onboardingClaim: isMock,
+    crazyGamesBuild: isCrazyGamesBuild(),
+    crazyGamesBasicPhase: isCrazyGamesBasicPhase(),
   };
 })();

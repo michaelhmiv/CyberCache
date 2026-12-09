@@ -73,6 +73,8 @@ export function icon(name: string, size = 14, color = 'currentColor'): string {
       return `<svg ${s}><path d="M2.5 6H5.5L9.5 3V13L5.5 10H2.5Z"/><path d="M11.5 5.5C12.8 6.8 12.8 9.2 11.5 10.5M13.2 3.8C15.2 6 15.2 10 13.2 12.2"/></svg>`;
     case 'soundOff':
       return `<svg ${s}><path d="M2.5 6H5.5L9.5 3V13L5.5 10H2.5Z"/><path d="M11.5 6L14.5 10M14.5 6L11.5 10"/></svg>`;
+    case 'video':
+      return `<svg ${s}><rect x="2.5" y="4" width="11" height="8"/><polygon points="6.5,6.2 10.5,8 6.5,9.8" fill="${color}" stroke="none"/></svg>`;
     case 'crosshair':
       return `<svg ${s}><circle cx="8" cy="8" r="4.5"/><path d="M8 1.5V4.5M8 11.5V14.5M1.5 8H4.5M11.5 8H14.5"/><circle cx="8" cy="8" r="1" fill="${color}" stroke="none"/></svg>`;
     case 'crown':

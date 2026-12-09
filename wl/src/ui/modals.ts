@@ -189,6 +189,9 @@ export interface ModalHelpers {
   getTickIntervalSec: () => number;
 }
 
+/** Visible label for the rewarded cache button (kept in lockstep with the live-sync updater in main.ts). */
+export const CRACK_AD_BUTTON_LABEL = 'Watch Video Ad';
+
 export function renderModal(
   modal: ModalSpec,
   state: GameState,
@@ -707,7 +710,10 @@ export function renderModal(
             )[0]
           : null;
       const hasKeys = state.wallet.cacheKeys >= 1;
-      const canAd = adCooldownLeft <= 0;
+      // CrazyGames Basic phase: no rewarded surfaces at all (the vault tap and
+      // the ad button are not rendered / not wired to the ad), keys remain.
+      const hideRewardedAds = FEATURE_FLAGS.crazyGamesBasicPhase;
+      const canAd = adCooldownLeft <= 0 && !hideRewardedAds;
       const vaultTapAction = hasKeys ? 'data-do-crack="key"' : canAd ? 'data-do-crack="ad"' : '';
       const activeLoadoutIds = new Set(
         Object.values(state.hunters[state.activeHunterId]?.loadout ?? {}).filter((id): id is string => Boolean(id)),
@@ -833,7 +839,7 @@ export function renderModal(
           `;
                   })()
                 : `
-            <div class="cache-unlock-vault-stage phase-idle ${hasKeys ? 'has-keys' : ''}" ${vaultTapAction} title="${hasKeys ? 'Tap vault crate to crack open (1 Key)' : canAd ? 'Tap vault crate for Free Ad Cache' : 'Earn Cache Keys to crack vault'}">
+            <div class="cache-unlock-vault-stage phase-idle ${hasKeys ? 'has-keys' : ''}" ${vaultTapAction} title="${hasKeys ? 'Tap vault crate to crack open (1 Key)' : canAd ? 'Tap vault crate: watch a video ad for a free cache' : 'Earn Cache Keys to crack vault'}">
               <canvas id="cache-unlock-canvas" class="cache-unlock-canvas" data-vault-idle="1" data-has-keys="${hasKeys ? '1' : '0'}"></canvas>
               <div class="cache-stage-pips">
                 <span class="cache-stage-pip active">1. LOCKS</span>
@@ -843,18 +849,20 @@ export function renderModal(
               <div style="flex:1"></div>
               <div class="row-between" style="width:100%;position:relative;z-index:2;gap:6px;justify-content:center">
                 <span class="cache-phase-badge" style="${hasKeys ? 'color:var(--r-legendary);border-color:var(--r-legendary)' : 'color:var(--cyan);border-color:var(--cyan)'}">
-                  ${hasKeys ? `VAULT SEALED · ${state.wallet.cacheKeys} KEY${state.wallet.cacheKeys > 1 ? 'S' : ''} READY — TAP TO CRACK` : canAd ? 'VAULT PRESSURIZED · TAP FOR FREE AD CACHE' : 'VAULT SEALED · EARN KEYS FROM BOSSES & DISPATCH'}
+                  ${hasKeys ? `VAULT SEALED · ${state.wallet.cacheKeys} KEY${state.wallet.cacheKeys > 1 ? 'S' : ''} READY — TAP TO CRACK` : canAd ? 'WATCH VIDEO AD FOR FREE CACHE' : 'VAULT SEALED · EARN KEYS FROM BOSSES & DISPATCH'}
                 </span>
               </div>
             </div>
           `
           }
-          <div class="grid-3">
+          <div class="${hideRewardedAds ? 'grid-2' : 'grid-3'}">
             <button id="crack-btn-key" class="btn btn-primary btn-sm" data-do-crack="key" ${state.wallet.cacheKeys < 1 || isAnimating ? 'disabled' : ''}>Open 1× (1 Key)</button>
             <button id="crack-btn-five" class="btn btn-amber btn-sm" data-do-crack="five" ${state.wallet.cacheKeys < 5 || isAnimating ? 'disabled' : ''}>Open 5× (5 Keys)</button>
-            <button id="crack-btn-ad" class="btn btn-cyan btn-sm" data-do-crack="ad" ${adCooldownLeft > 0 || isAnimating ? 'disabled' : ''}>
-              ${adCooldownLeft > 0 ? `Ad ${adCooldownLeft}s` : 'Free Ad Cache'}
-            </button>
+            ${
+              hideRewardedAds
+                ? ''
+                : `<button id="crack-btn-ad" class="btn btn-cyan btn-sm" style="white-space:normal;line-height:1.15" data-do-crack="ad" ${adCooldownLeft > 0 || isAnimating ? 'disabled' : ''}>${icon('video', 12)}<span id="crack-btn-ad-label">${adCooldownLeft > 0 ? `Ad ${adCooldownLeft}s` : CRACK_AD_BUTTON_LABEL}</span></button>`
+            }
           </div>
         `,
       };

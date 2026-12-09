@@ -85,8 +85,8 @@ export function renderTopBar(
       ? `<button class="ico-pill green" data-go-hunter-sub="standings" title="Weekly Top 25 Drop-Luck Buff (+${luckPct}% · ${luckHours > 0 ? `${luckHours}h` : `${luckMins}m`})">${icon('star', 10, 'var(--green)')}+${luckPct}%</button>`
       : '';
 
-  const adCacheReady = state.market.adCacheReadyAt <= Date.now();
-  const keysChip = `<button class="res-chip cyan ${state.wallet.cacheKeys > 0 || adCacheReady ? 'btn-cache-cta' : ''} ${state.wallet.cacheKeys > 0 ? 'has-keys' : ''} ${pulseFlags.keys ? 'pulse-val' : ''}" data-open-modal="crackCache" title="Crack CyberCache (${state.wallet.cacheKeys} Keys${adCacheReady ? ' · Free Ad Cache Ready' : ''})">${icon('key', 11, state.wallet.cacheKeys > 0 ? 'var(--r-legendary)' : 'var(--cyan)')}${state.wallet.cacheKeys}</button>`;
+  const adCacheReady = !FEATURE_FLAGS.crazyGamesBasicPhase && state.market.adCacheReadyAt <= Date.now();
+  const keysChip = `<button class="res-chip cyan ${state.wallet.cacheKeys > 0 || adCacheReady ? 'btn-cache-cta' : ''} ${state.wallet.cacheKeys > 0 ? 'has-keys' : ''} ${pulseFlags.keys ? 'pulse-val' : ''}" data-open-modal="crackCache" title="Crack CyberCache (${state.wallet.cacheKeys} Keys${adCacheReady ? ' · Video Ad: Free Cache Ready' : ''})">${icon('key', 11, state.wallet.cacheKeys > 0 ? 'var(--r-legendary)' : 'var(--cyan)')}${state.wallet.cacheKeys}</button>`;
 
   // Missions & Milestones Target button state
   const obActive = FEATURE_FLAGS.onboardingClaim && state.onboarding.active && !state.onboarding.completed && !state.onboarding.skipped;

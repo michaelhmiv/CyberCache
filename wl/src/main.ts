@@ -24,7 +24,7 @@ import {
   getHunterSkillPointPool,
   type SkillTemplateId,
 } from './data/catalog';
-import { getPlatformAdapter, loadSavedJson, registerAutoSave, saveJson } from './platform';
+import { getPlatformAdapter, loadSavedJson, registerAutoSave, rewardedAdFailureToast, saveJson } from './platform';
 import { installCrazyGamesPlatformAdapterIfAvailable } from './platform.crazygames';
 import { installNativePlatformAdapterIfAvailable } from './platform.native';
 import { audio } from './audio';
@@ -36,7 +36,7 @@ import { renderHomeTab, type HomeComputedMeta, type HomeUiState } from './ui/tab
 import { renderGearTab, type GearUiState } from './ui/tabs/gearTab';
 import { renderMarketTab, type MarketUiState } from './ui/tabs/marketTab';
 import { renderHunterTab, type HunterUiState } from './ui/tabs/hunterTab';
-import { renderModal, type ModalSpec } from './ui/modals';
+import { CRACK_AD_BUTTON_LABEL, renderModal, type ModalSpec } from './ui/modals';
 import { weaponShowcase } from './ui/weaponShowcase';
 import { cacheUnlock } from './ui/cacheUnlock';
 
@@ -742,7 +742,10 @@ class CyberCacheApp {
     const btnAd = sheet.querySelector<HTMLButtonElement>('#crack-btn-ad');
     if (btnAd) {
       btnAd.disabled = adCooldownLeft > 0 || isAnimating;
-      btnAd.textContent = adCooldownLeft > 0 ? `Ad ${adCooldownLeft}s` : 'Free Ad Cache';
+      const adLabel = adCooldownLeft > 0 ? `Ad ${adCooldownLeft}s` : CRACK_AD_BUTTON_LABEL;
+      const btnAdLabel = btnAd.querySelector<HTMLElement>('#crack-btn-ad-label');
+      if (btnAdLabel) btnAdLabel.textContent = adLabel;
+      else btnAd.textContent = adLabel;
     }
 
     const canvas = sheet.querySelector<HTMLCanvasElement>('#cache-unlock-canvas');
@@ -1590,7 +1593,7 @@ class CyberCacheApp {
           if (adRes.rewarded) {
             this.handleResult(this.api.bankAdBenchTime(adRes.adUnitId));
           } else {
-            showToast(adRes.reason ?? 'Rewarded ad skipped.', 'amber');
+            showToast(rewardedAdFailureToast(adRes, 'Bench work continues as normal.'), 'amber');
           }
         });
         return;
@@ -2457,7 +2460,7 @@ class CyberCacheApp {
           void this.withRewardedAdPause(async () => {
             const adRes = await getPlatformAdapter().showRewardedAd('ad_cache_crack');
             if (!adRes.rewarded) {
-              showToast(adRes.reason ?? 'Rewarded ad skipped.', 'amber');
+              showToast(rewardedAdFailureToast(adRes, 'Open with a Cache Key instead.'), 'amber');
               return;
             }
             const res = await this.api.crackCache(true, adRes.adUnitId);
