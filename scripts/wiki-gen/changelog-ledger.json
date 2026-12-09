@@ -3,6 +3,19 @@
   "startDate": "2026-11-01",
   "days": [
     {
+      "date": "2026-12-09",
+      "merges": [
+        {
+          "number": 674,
+          "title": "Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration"
+        },
+        {
+          "number": 675,
+          "title": "Fix account deletion: migration 0108 restores cc_delete_account"
+        }
+      ]
+    },
+    {
       "date": "2026-12-08",
       "merges": [
         {

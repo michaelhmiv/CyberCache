@@ -49,7 +49,7 @@ const ACTION_DATASET_KEYS = new Set([
   'resumeLast', 'cyclePinnedGoal', 'toggleAutofire', 'toggleAutoequip', 'repeatCraft', 'moveJob', 'toggleLegacy', 'favRecipe',
   'closeModal', 'openStat', 'openModal', 'infoPill', 'openMaker', 'toggleMute', 'toggleMasterMute', 'toggleTickLog', 'inspect', 'inspectListing', 'inspectStack', 'inspectRecipe', 'inspectCourse', 'inspectProof',
   'openSlotPicker', 'openWeaponShowcase', 'showcaseFire', 'slotGrid', 'openProfile', 'exactNum', 'tourNext', 'tourSkip', 'startTour', 'copyBuild', 'copyLog', 'oddsTip', 'togglePinProof', 'confirmReforge', 'autoDispatch',
-  'gearSub', 'equipItem', 'unequipSlot', 'lockItem', 'junkItem', 'quickCompare', 'salvageItem', 'salvageJunk', 'sellJunk', 'reforgeItem', 'recalShield',
+  'gearSub', 'equipItem', 'unequipSlot', 'lockItem', 'junkItem', 'quickCompare', 'salvageItem', 'salvageJunk', 'sellJunk', 'reforgeItem', 'confirmReforge', 'pickReforgeAffix', 'recalShield',
   'savePreset', 'switchPreset', 'createPreset', 'renamePreset', 'deletePreset', 'applyInvPreset', 'delInvPreset', 'saveInvPreset', 'resetInvFilters', 'toggleAutorefill',
   'equipVehicle', 'refuelVeh', 'repairVeh', 'benchRepairVeh', 'toggleCompare', 'comparePick', 'toggleGrid', 'bulkSalvage', 'assignBelt',
   'marketLane', 'refreshMarket', 'pullRefresh', 'toggleWatchOnly', 'toggleWatchlist', 'resetMktFilters', 'retryBuy', 'simBuyErr', 'mktMore',
@@ -1435,9 +1435,17 @@ class CyberCacheApp {
         confirmGate.tap(
           `salv_major_${d.salvageMajor}`,
           () => {
-            const it = this.api.getState().inventory.find((x) => x.id === d.salvageMajor);
-            if (it?.locked) this.api.toggleLockItem(it.id);
-            this.handleResult(this.api.salvageItem(d.salvageMajor!));
+            void (async () => {
+              const it = this.api.getState().inventory.find((x) => x.id === d.salvageMajor);
+              if (it?.locked) {
+                const unlockRes = await this.api.toggleLockItem(it.id);
+                if (!unlockRes.ok) {
+                  this.handleResult(unlockRes);
+                  return;
+                }
+              }
+              this.handleResult(await this.api.salvageItem(d.salvageMajor!));
+            })();
           },
           () => this.renderAll(),
         );
@@ -1451,12 +1459,14 @@ class CyberCacheApp {
         confirmGate.tap(
           `salv_crack_${d.salvageCrack}`,
           () => {
-            this.handleResult(this.api.salvageItem(d.salvageCrack!));
-            if (this.activeModal?.type === 'crackCache' && this.activeModal.revealed) {
-              this.activeModal.revealSettled = true;
-              this.activeModal.revealed = this.activeModal.revealed.filter((x) => x.id !== d.salvageCrack);
-              this.renderModalSheet(false);
-            }
+            void Promise.resolve(this.api.salvageItem(d.salvageCrack!)).then((res) => {
+              this.handleResult(res);
+              if (res.ok && this.activeModal?.type === 'crackCache' && this.activeModal.revealed) {
+                this.activeModal.revealSettled = true;
+                this.activeModal.revealed = this.activeModal.revealed.filter((x) => x.id !== d.salvageCrack);
+                this.renderModalSheet(false);
+              }
+            });
           },
           () => {
             if (this.activeModal?.type === 'crackCache') {
@@ -1690,22 +1700,29 @@ class CyberCacheApp {
         return;
       }
       if (d.equipItem) {
-        this.handleResult(this.api.equipItem(d.equipItem));
-        if (this.activeModal?.type === 'slotPicker' || this.activeModal?.type === 'inspectItem') {
-          this.popModal();
-        } else if (this.activeModal?.type === 'crackCache') {
-          this.activeModal.revealSettled = true;
-          this.syncCrackCacheEquipButtons();
+        const slotOverride = this.activeModal?.type === 'slotPicker' ? this.activeModal.slot : undefined;
+        const res = await this.api.equipItem(d.equipItem, slotOverride);
+        this.handleResult(res);
+        if (res.ok) {
+          if (this.activeModal?.type === 'slotPicker' || this.activeModal?.type === 'inspectItem') {
+            this.popModal();
+          } else if (this.activeModal?.type === 'crackCache') {
+            this.activeModal.revealSettled = true;
+            this.syncCrackCacheEquipButtons();
+          }
         }
         return;
       }
       if (d.unequipSlot) {
-        this.handleResult(this.api.unequipSlot(d.unequipSlot as GearSlot));
-        this.popModal();
+        const res = await this.api.unequipSlot(d.unequipSlot as GearSlot);
+        this.handleResult(res);
+        if (res.ok) this.popModal();
         return;
       }
       if (d.lockItem) {
-        this.handleResult(this.api.toggleLockItem(d.lockItem));
+        const res = await this.api.toggleLockItem(d.lockItem);
+        this.handleResult(res);
+        if (this.activeModal?.type === 'inspectItem') this.renderModalSheet(false);
         return;
       }
       if (d.junkItem) {
@@ -1779,23 +1796,47 @@ class CyberCacheApp {
         confirmGate.tap(
           `salv_${d.salvageItem}`,
           () => {
-            this.handleResult(this.api.salvageItem(d.salvageItem!));
-            this.popModal();
+            void Promise.resolve(this.api.salvageItem(d.salvageItem!)).then((res) => {
+              this.handleResult(res);
+              if (res.ok) this.popModal();
+            });
           },
           () => this.renderModalSheet(false),
         );
         return;
       }
+      if (d.pickReforgeAffix && this.activeModal?.type === 'inspectItem') {
+        this.activeModal.selectedAffixId = d.pickReforgeAffix;
+        this.renderModalSheet(false);
+        return;
+      }
       if (d.confirmReforge) {
+        const affixId =
+          d.affixId || (this.activeModal?.type === 'inspectItem' ? this.activeModal.selectedAffixId : undefined);
         confirmGate.tap(
           `reforge_${d.confirmReforge}`,
-          () => this.handleResult(this.api.reforgeItem(d.confirmReforge!)),
+          () => {
+            void Promise.resolve(this.api.reforgeItem(d.confirmReforge!, affixId)).then((res) => {
+              this.handleResult(res);
+              if (this.activeModal?.type === 'inspectItem') {
+                this.activeModal.selectedAffixId = undefined;
+                this.renderModalSheet(false);
+              }
+            });
+          },
           () => this.renderModalSheet(false),
         );
         return;
       }
       if (d.reforgeItem) {
-        this.handleResult(this.api.reforgeItem(d.reforgeItem));
+        const affixId =
+          d.affixId || (this.activeModal?.type === 'inspectItem' ? this.activeModal.selectedAffixId : undefined);
+        const res = await this.api.reforgeItem(d.reforgeItem, affixId);
+        this.handleResult(res);
+        if (this.activeModal?.type === 'inspectItem') {
+          this.activeModal.selectedAffixId = undefined;
+          this.renderModalSheet(false);
+        }
         return;
       }
       if (d.recalShield) {

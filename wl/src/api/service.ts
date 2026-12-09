@@ -129,7 +129,7 @@ export interface IGameService {
   claimWeeklyEarnings(): AsyncActionResult;
 
   // Gear, Loadout, Garage, Inventory
-  equipItem(itemId: string): AsyncActionResult;
+  equipItem(itemId: string, slotOverride?: GearSlot): AsyncActionResult;
   unequipSlot(slot: GearSlot): AsyncActionResult;
   toggleLockItem(itemId: string): AsyncActionResult;
   toggleJunkItem(itemId: string): AsyncActionResult;
@@ -139,7 +139,7 @@ export interface IGameService {
   bulkSalvage(maxRarity: Rarity): AsyncActionResult<{ count: number; scrap: number }>;
   saveInvPreset(preset: Omit<SavedInvPreset, 'id'>): AsyncActionResult;
   deleteInvPreset(presetId: string): AsyncActionResult;
-  reforgeItem(itemId: string): AsyncActionResult<GearItem>;
+  reforgeItem(itemId: string, affixId?: string): AsyncActionResult<GearItem>;
   recalibrateShield(itemId: string, targetBehavior?: ShieldBehavior): AsyncActionResult<GearItem>;
   savePreset(presetId: string): AsyncActionResult;
   loadPreset(presetId: string): AsyncActionResult;
@@ -204,7 +204,7 @@ export interface IGameService {
   togglePinnedProof(proofIdx: number): AsyncActionResult;
   buyOrToggleSkin(skinId: string): AsyncActionResult;
   setHunterTint(tintId: TintId): AsyncActionResult;
-  crackCache(useAd: boolean): AsyncActionResult<GearItem[]>;
+  crackCache(useAd: boolean, adUnitId?: string): AsyncActionResult<GearItem[]>;
   crackCacheBatch(count: number): AsyncActionResult<GearItem[]>;
   startDispatchMission(missionId: string, vehicleId?: string, gearIds?: string[]): AsyncActionResult;
   cancelDispatchMission(missionId: string): AsyncActionResult;

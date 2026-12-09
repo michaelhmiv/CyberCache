@@ -2,9 +2,13 @@
 
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
+## 2026-12-09 — Wasteland Loot live wiring: Auth (Slice 1) & Gear, Loadout & Caches (Slice 2)
+
+- **Gear, loadout, salvage, reforge, presets, vehicles & cache opening wired to Chef (Slice 2)** — equipping and unequipping gear and vehicles, locking items, single/bulk/junk salvage, single-affix reforging with an in-sheet affix picker, saved build preset application (`apply-build`), vehicle refueling, and single/batch CyberCache opening (server-granted before the reveal plays, with plain-language ad-cooldown and refusal handling) now run live against Chef, with inventory, loadout, and wallet state synced strictly from server responses.
+- **Auth, session lifecycle & boot hydration wired to Chef (Slice 1)** — the Wasteland Loot client now boots against the live Chef backend by default: guest sessions, rotating 30-day refresh tokens with single-flight 401 rotation, starter bundle claims (5,000 Credits, 500 Scrap, 3 Cache Keys, Scrap Bike), real profile/items/activity/snapshot hydration, account linking (Google/Apple/dev-register), username updates, sign-out, in-app account deletion (restored via migration 0108), and server-backed auto-salvage and offline-cap settings are all live. Gameplay loops beyond auth/hydration and gear/caches stay on the hybrid mock until Slices 3–8 wire them.
+
 ## 2026-12-08 — Wasteland Loot lands in the repository
 
-- **Auth, session lifecycle & boot hydration wired to Chef (Slice 1)** — the Wasteland Loot client now boots against the live Chef backend by default: guest sessions, rotating 30-day refresh tokens with single-flight 401 rotation, starter bundle claims (5,000 Credits, 500 Scrap, 3 Cache Keys, Scrap Bike), real profile/items/activity/snapshot hydration, account linking (Google/Apple/dev-register), username updates, sign-out, in-app account deletion, and server-backed auto-salvage and offline-cap settings are all live. Gameplay loops beyond auth/hydration stay on the hybrid mock until Slices 2–8 wire them.
 - **The Wasteland Loot client joins the build** — the self-contained Wasteland Loot client (`wl/`) is now landed in the repository and wired into the app's build pipeline (`npm run build` emits the Wasteland Loot bundle and its local assets into `dist/` with zero external network requests). Server logic, migrations, and game balance are untouched; the client currently runs against its local mock service while Slices 1–8 wire it to Chef.
 
 ## 2026-12-05 — The wiki tells the truth
@@ -496,7 +500,12 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 385 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 387 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+
+**2026-12-09** — 2 merges
+
+- #674 — Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration
+- #675 — Fix account deletion: migration 0108 restores cc_delete_account
 
 **2026-12-08** — 2 merges
 

@@ -50,6 +50,7 @@ export interface AffixRoll {
   value: number;
   tier: AffixTier;
   rollPct: number; // 1-100% roll quality
+  reforgeable?: boolean;
 }
 
 export type GlitchBehaviorId = 'split_shot' | 'ammo_regen' | 'ricochet' | 'overcharge';
