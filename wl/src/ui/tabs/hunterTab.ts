@@ -1563,7 +1563,22 @@ function renderAccountAndRecord(state: GameState, stats: ComputedStats): string 
         }
         ${
           state.account.isGuest
-            ? `
+            ? FEATURE_FLAGS.crazyGamesBuild
+              ? `
+          <div class="panel-hi stack" style="border-color:var(--cyan);gap:4px">
+            <div style="font-size:10.5px;color:var(--cyan);font-weight:700">Guest Mode: View Everything · Vendor &amp; Crafting Open</div>
+            <div style="font-size:10px;color:var(--text-dim)">Log in with CrazyGames to unlock Player Market, Extraction, Manufacturer Standing, and Contract payouts.</div>
+          </div>
+          <div class="stack" style="gap:5px">
+            <div>
+              <button class="btn btn-sm btn-cyan" data-link-provider="crazygames">Login with CrazyGames</button>
+            </div>
+            <button class="btn btn-xs ${armed ? 'btn-confirm' : 'btn-danger'}" data-signout-guest="1">
+              ${armed ? 'Abandon unlinked guest progress?' : 'Sign Out (Guest)'}
+            </button>
+          </div>
+        `
+              : `
           <div class="panel-hi stack" style="border-color:var(--cyan);gap:4px">
             <div style="font-size:10.5px;color:var(--cyan);font-weight:700">Guest Mode: View Everything · Vendor &amp; Crafting Open</div>
             <div style="font-size:10px;color:var(--text-dim)">Sign in with Google or Apple to unlock Player Market, Extraction, Manufacturer Standing, and Contract payouts.</div>
@@ -1583,6 +1598,11 @@ function renderAccountAndRecord(state: GameState, stats: ComputedStats): string 
             <span style="color:var(--green);font-weight:700">Cloud Linked (${state.account.authProvider.toUpperCase()}) · @${escHtml(state.account.handle)}</span>
             <button class="btn btn-xs btn-danger" data-signout-linked="1">Sign Out</button>
           </div>
+          ${
+            state.account.authProvider === 'crazygames' && state.account.portalDisplayName
+              ? `<div class="row" style="gap:6px;align-items:center">${state.account.portalAvatarUrl ? `<img src="${escHtml(state.account.portalAvatarUrl)}" alt="" width="18" height="18" style="border-radius:50%" />` : ''}<span style="font-size:11px;color:var(--text-dim)">CrazyGames: ${escHtml(state.account.portalDisplayName)}</span></div>`
+              : ''
+          }
         `
         }
         ${

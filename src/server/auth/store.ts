@@ -48,12 +48,35 @@ export interface PlayerReportResult {
   deduplicated: boolean;
 }
 
+/** Identity presented by a provider sign-in (Google, Apple, CrazyGames). */
+export interface IdentityLoginInput {
+  subject: string;
+  email: string | null;
+  emailVerified: boolean;
+  /**
+   * Provider display snapshot (CrazyGames username / avatar URL). When a
+   * field is present (non-undefined) it refreshes the snapshot stored on
+   * the identity row at this verified login; absent fields keep the
+   * previously stored value.
+   */
+  displayName?: string | null;
+  avatarUrl?: string | null;
+}
+
+/** The display snapshot stored on an identity row (migration 0110). */
+export interface IdentityDisplay {
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
 export interface AuthStore {
   createGuest(now: Date): Promise<Session>;
   register(email: string, password: string, now: Date, upgradeAccountId?: string): Promise<Session>;
   login(email: string, password: string, now: Date): Promise<Session>;
   refresh(refreshToken: string, now: Date): Promise<Session>;
-  loginWithIdentity(provider: string, identity: { subject: string; email: string | null; emailVerified: boolean }, now: Date, linkAccountId?: string): Promise<Session>;
+  loginWithIdentity(provider: string, identity: IdentityLoginInput, now: Date, linkAccountId?: string): Promise<Session>;
+  /** The stored display snapshot for one provider identity, or null. */
+  getIdentityDisplay(provider: string, subject: string): Promise<IdentityDisplay | null>;
   logout(refreshToken: string): Promise<void>;
   getAccount(id: string): Promise<Account | null>;
   deleteAccount(accountId: string): Promise<boolean>;
@@ -197,8 +220,24 @@ export class InMemoryAuthStore implements AuthStore {
   }
 
   private identities = new Map<string, string>();
+  private identityDisplay = new Map<string, IdentityDisplay>();
 
-  async loginWithIdentity(provider: string, identity: { subject: string; email: string | null; emailVerified: boolean }, now: Date, linkAccountId?: string): Promise<Session> {
+  /** Refresh the identity row's display snapshot from a verified login. */
+  private recordIdentityDisplay(provider: string, identity: IdentityLoginInput): void {
+    if (identity.displayName === undefined && identity.avatarUrl === undefined) return;
+    const key = `${provider}:${identity.subject}`;
+    const prior = this.identityDisplay.get(key) ?? { displayName: null, avatarUrl: null };
+    this.identityDisplay.set(key, {
+      displayName: identity.displayName !== undefined ? identity.displayName : prior.displayName,
+      avatarUrl: identity.avatarUrl !== undefined ? identity.avatarUrl : prior.avatarUrl,
+    });
+  }
+
+  async getIdentityDisplay(provider: string, subject: string): Promise<IdentityDisplay | null> {
+    return this.identityDisplay.get(`${provider}:${subject}`) ?? null;
+  }
+
+  async loginWithIdentity(provider: string, identity: IdentityLoginInput, now: Date, linkAccountId?: string): Promise<Session> {
     const key = `${provider}:${identity.subject}`;
     const linkedId = this.identities.get(key);
     if (linkedId) {
@@ -211,7 +250,10 @@ export class InMemoryAuthStore implements AuthStore {
         throw new AuthStoreError('identity_link_conflict', IDENTITY_LINK_CONFLICT_MESSAGE);
       }
       const account = this.accounts.get(linkedId);
-      if (account) return this.issueSession(account, now);
+      if (account) {
+        this.recordIdentityDisplay(provider, identity);
+        return this.issueSession(account, now);
+      }
     }
     if (linkAccountId) {
       const account = this.accounts.get(linkAccountId);
@@ -233,6 +275,7 @@ export class InMemoryAuthStore implements AuthStore {
       // Linking a real identity promotes the account in place (audit A-01):
       // it stops being a guest, exactly as the email-register upgrade does.
       account.isGuest = false;
+      this.recordIdentityDisplay(provider, identity);
       return this.issueSession(account, now);
     }
     // Cross-provider resolution (iOS launch Track 3, brief account
@@ -255,6 +298,7 @@ export class InMemoryAuthStore implements AuthStore {
         [...this.identities.values()].includes(owner.id)
       ) {
         this.identities.set(key, owner.id);
+        this.recordIdentityDisplay(provider, identity);
         return this.issueSession(owner, now);
       }
     }
@@ -278,6 +322,7 @@ export class InMemoryAuthStore implements AuthStore {
     this.accounts.set(account.id, account);
     if (identity.email) this.byEmail.set(identity.email, account.id);
     this.identities.set(key, account.id);
+    this.recordIdentityDisplay(provider, identity);
     return this.issueSession(account, now);
   }
 
@@ -404,6 +449,35 @@ export class PgAuthStore implements AuthStore {
     return { account, refreshToken: token, refreshExpiresAt: expiresAt };
   }
 
+  /** Refresh the identity row's display snapshot from a verified login (0110). */
+  private async refreshIdentityDisplay(q: Pick<PgQuery, 'query'>, provider: string, identity: IdentityLoginInput): Promise<void> {
+    const sets: string[] = [];
+    const params: unknown[] = [provider, identity.subject];
+    if (identity.displayName !== undefined) {
+      params.push(identity.displayName);
+      sets.push(`username = $${params.length}`);
+    }
+    if (identity.avatarUrl !== undefined) {
+      params.push(identity.avatarUrl);
+      sets.push(`avatar_url = $${params.length}`);
+    }
+    if (sets.length === 0) return;
+    await q.query(
+      `update auth_identities set ${sets.join(', ')} where provider = $1 and provider_subject = $2`,
+      params,
+    );
+  }
+
+  async getIdentityDisplay(provider: string, subject: string): Promise<IdentityDisplay | null> {
+    const { rows } = await this.db.query(
+      'select username, avatar_url from auth_identities where provider = $1 and provider_subject = $2',
+      [provider, subject],
+    );
+    if (rows.length === 0) return null;
+    const row = rows[0] as { username: string | null; avatar_url: string | null };
+    return { displayName: row.username ?? null, avatarUrl: row.avatar_url ?? null };
+  }
+
   async createGuest(now: Date): Promise<Session> {
     const { rows } = await this.db.query(
       'insert into auth_accounts (is_guest) values (true) returning id, email, is_guest, email_verified_at, created_at',
@@ -492,7 +566,7 @@ export class PgAuthStore implements AuthStore {
     });
   }
 
-  async loginWithIdentity(provider: string, identity: { subject: string; email: string | null; emailVerified: boolean }, now: Date, linkAccountId?: string): Promise<Session> {
+  async loginWithIdentity(provider: string, identity: IdentityLoginInput, now: Date, linkAccountId?: string): Promise<Session> {
     const found = await this.db.query(
       'select account_id from auth_identities where provider = $1 and provider_subject = $2',
       [provider, identity.subject],
@@ -502,7 +576,10 @@ export class PgAuthStore implements AuthStore {
         throw new AuthStoreError('identity_link_conflict', IDENTITY_LINK_CONFLICT_MESSAGE);
       }
       const account = await this.getAccount(found.rows[0].account_id as string);
-      if (account) return this.issueSession(account, now);
+      if (account) {
+        await this.refreshIdentityDisplay(this.db, provider, identity);
+        return this.issueSession(account, now);
+      }
     }
     if (linkAccountId) {
       return this.withTx(async (q) => {
@@ -514,8 +591,8 @@ export class PgAuthStore implements AuthStore {
         if (!account) throw new AuthStoreError('invalid_refresh', 'Linking account no longer exists');
         try {
           const insertedIdentity = await q.query(
-            'insert into auth_identities (provider, provider_subject, account_id) values ($1, $2, $3) on conflict do nothing returning account_id',
-            [provider, identity.subject, account.id],
+            'insert into auth_identities (provider, provider_subject, account_id, username, avatar_url) values ($1, $2, $3, $4, $5) on conflict do nothing returning account_id',
+            [provider, identity.subject, account.id, identity.displayName ?? null, identity.avatarUrl ?? null],
           );
           if (insertedIdentity.rows.length === 0) {
             const existing = await q.query(
@@ -526,6 +603,7 @@ export class PgAuthStore implements AuthStore {
               throw new AuthStoreError('identity_link_conflict', IDENTITY_LINK_CONFLICT_MESSAGE);
             }
           }
+          await this.refreshIdentityDisplay(q, provider, identity);
           if (!account.email && identity.email) {
             await q.query('update auth_accounts set email = $2, updated_at = now() where id = $1', [account.id, identity.email]);
             account.email = identity.email;
@@ -559,8 +637,8 @@ export class PgAuthStore implements AuthStore {
     if (inserted) {
       const account = rowToAccount(inserted.rows[0] as unknown as PgAccountRow);
       await this.db.query(
-        'insert into auth_identities (provider, provider_subject, account_id) values ($1, $2, $3)',
-        [provider, identity.subject, account.id],
+        'insert into auth_identities (provider, provider_subject, account_id, username, avatar_url) values ($1, $2, $3, $4, $5)',
+        [provider, identity.subject, account.id, identity.displayName ?? null, identity.avatarUrl ?? null],
       );
       return this.issueSession(account, now);
     }
@@ -579,9 +657,10 @@ export class PgAuthStore implements AuthStore {
             );
             if (linkRows.rows.length > 0) {
               await this.db.query(
-                'insert into auth_identities (provider, provider_subject, account_id) values ($1, $2, $3) on conflict do nothing',
-                [provider, identity.subject, owner.id],
+                'insert into auth_identities (provider, provider_subject, account_id, username, avatar_url) values ($1, $2, $3, $4, $5) on conflict do nothing',
+                [provider, identity.subject, owner.id, identity.displayName ?? null, identity.avatarUrl ?? null],
               );
+              await this.refreshIdentityDisplay(this.db, provider, identity);
               return this.issueSession(owner, now);
             }
           }

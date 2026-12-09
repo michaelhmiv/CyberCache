@@ -21,6 +21,7 @@ import {
   WebLocalPlatformAdapter,
   setPlatformAdapter,
   type PlatformKind,
+  type PortalUserInfo,
   type RewardedAdResult,
 } from './platform';
 
@@ -52,6 +53,12 @@ export interface CrazyGamesRewardedCallbacks {
   adError: (error: unknown) => void;
 }
 
+/** A CrazyGames user as the SDK returns it (display fields only). */
+export interface CrazyGamesUserLike {
+  username?: string;
+  profilePictureUrl?: string;
+}
+
 /** The slice of the CrazyGames SDK v3 surface this adapter uses. */
 export interface CrazyGamesSdkLike {
   environment?: string;
@@ -67,6 +74,14 @@ export interface CrazyGamesSdkLike {
   };
   ad?: {
     requestAd?: (type: 'rewarded', callbacks: CrazyGamesRewardedCallbacks) => void | Promise<unknown>;
+  };
+  user?: {
+    isUserAccountAvailable?: boolean;
+    getUser?: () => Promise<CrazyGamesUserLike | null> | CrazyGamesUserLike | null;
+    getUserToken?: (options?: { signingKeyType?: string }) => Promise<string>;
+    showAuthPrompt?: () => Promise<unknown> | unknown;
+    addAuthListener?: (listener: (user: CrazyGamesUserLike | null) => void) => void;
+    removeAuthListener?: (listener: (user: CrazyGamesUserLike | null) => void) => void;
   };
 }
 
@@ -288,6 +303,70 @@ export class CrazyGamesPlatformAdapter extends WebLocalPlatformAdapter {
         this.gameplayActive = false;
       }
     }
+  }
+
+  private portalUserFrom(user: CrazyGamesUserLike | null | undefined): PortalUserInfo | null {
+    if (!user) return null;
+    return {
+      username: typeof user.username === 'string' ? user.username : null,
+      avatarUrl: typeof user.profilePictureUrl === 'string' ? user.profilePictureUrl : null,
+    };
+  }
+
+  /** The logged-in portal user, or null for a portal guest / unavailable accounts (slice 6). */
+  public async getPortalUser(): Promise<PortalUserInfo | null> {
+    const sdk = this.resolveSdk();
+    const userApi = sdk?.user;
+    if (!sdk || !userApi || typeof userApi.getUser !== 'function' || isUnavailableEnvironment(sdk)) return null;
+    if (userApi.isUserAccountAvailable === false) return null;
+    try {
+      return this.portalUserFrom(await userApi.getUser());
+    } catch {
+      return null;
+    }
+  }
+
+  /** The IN_GAME_AUTH token for the Chef exchange, or null when unavailable (slice 6). */
+  public async getPortalUserToken(): Promise<string | null> {
+    const userApi = this.resolveSdk()?.user;
+    if (!userApi || typeof userApi.getUserToken !== 'function') return null;
+    try {
+      const token = await userApi.getUserToken({ signingKeyType: 'IN_GAME_AUTH' });
+      return typeof token === 'string' && token.length > 0 ? token : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Voluntary portal login prompt; resolves the user afterwards (slice 6). Never auto-fired. */
+  public async promptPortalLogin(): Promise<PortalUserInfo | null> {
+    const userApi = this.resolveSdk()?.user;
+    if (!userApi || typeof userApi.showAuthPrompt !== 'function') return null;
+    try {
+      await userApi.showAuthPrompt();
+    } catch {
+      return null;
+    }
+    return this.getPortalUser();
+  }
+
+  /** Mid-session portal login events (slice 6). Returns an unsubscribe. */
+  public addPortalAuthListener(listener: (user: PortalUserInfo | null) => void): () => void {
+    const userApi = this.resolveSdk()?.user;
+    if (!userApi || typeof userApi.addAuthListener !== 'function') return () => {};
+    const wrapped = (user: CrazyGamesUserLike | null) => listener(this.portalUserFrom(user));
+    try {
+      userApi.addAuthListener(wrapped);
+    } catch {
+      return () => {};
+    }
+    return () => {
+      try {
+        userApi.removeAuthListener?.(wrapped);
+      } catch {
+        /* unsubscribe is best-effort */
+      }
+    };
   }
 
   public override async showRewardedAd(placement: string): Promise<RewardedAdResult> {

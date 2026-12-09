@@ -14,6 +14,7 @@ import { AuthStoreError, type AuthStore, type Session } from './store';
 import { issueAccessToken, verifyAccessToken } from './tokens';
 import { GoogleTokenError, verifyGoogleIdToken, type JwksFetcher } from './google';
 import { AppleTokenError, verifyAppleIdToken, type AppleJwksFetcher } from './apple';
+import { CrazyGamesTokenError, verifyCrazyGamesToken, type CrazyGamesJwksFetcher } from './crazygames';
 
 export interface AuthConfig {
   jwtSecret: string;
@@ -25,6 +26,10 @@ export interface AuthConfig {
   appleClientIds?: string[];
   /** Injectable for tests; defaults to Apple's live JWKS endpoint. */
   appleJwksFetcher?: AppleJwksFetcher;
+  /** The CrazyGames game id user tokens must name. Unset = CrazyGames route off (fails closed). */
+  crazyGamesGameId?: string;
+  /** Injectable for tests; defaults to the CrazyGames user-portal JWKS endpoint. */
+  crazyGamesJwksFetcher?: CrazyGamesJwksFetcher;
   /** Override rate limit thresholds (or set 0 to disable in focused tests). */
   rateLimitPerMinute?: number;
 }
@@ -268,6 +273,55 @@ export function mountAuthRoutes(app: Express, store: AuthStore, config: AuthConf
           } catch { /* keep 'unparseable' */ }
           console.warn(`[chef-auth] apple sign-in rejected: ${sanitizeLogToken(err.reason)} (${claims})`);
           res.status(401).json({ error: 'invalid_apple_token', message: 'Apple sign-in could not be verified' });
+          return;
+        }
+        fail(res, err);
+      }
+    });
+  }
+
+  if (config.crazyGamesGameId) {
+    const crazyGamesGameId = config.crazyGamesGameId;
+    app.post('/api/auth/crazygames', async (req, res) => {
+      if (!checkLimit(req, res, 'crazygames')) return;
+      const { token } = req.body ?? {};
+      try {
+        if (typeof token !== 'string') {
+          res.status(400).json({ error: 'validation', message: 'A CrazyGames user token is required' });
+          return;
+        }
+        const identity = await verifyCrazyGamesToken(token, crazyGamesGameId, config.crazyGamesJwksFetcher);
+        const linkId = chefPlayerId(config, req) ?? undefined;
+        const login = {
+          subject: identity.subject,
+          email: null,
+          emailVerified: false,
+          displayName: identity.username,
+          avatarUrl: identity.avatarUrl,
+        };
+        let session: Session;
+        try {
+          session = await store.loginWithIdentity('crazygames', login, new Date(), linkId);
+        } catch (err) {
+          // PLAN section 4.7, the linked-account-wins case: the caller's
+          // session is a guest (progress made before logging in on this
+          // device) but the CrazyGames identity already belongs to a
+          // linked account — the linked account wins and the guest is
+          // abandoned. For a NON-guest caller the audit A-12 conflict
+          // stands: never silently switch away from a real account.
+          if (err instanceof AuthStoreError && err.code === 'identity_link_conflict' && linkId) {
+            const caller = await store.getAccount(linkId);
+            if (!caller?.isGuest) throw err;
+            session = await store.loginWithIdentity('crazygames', login, new Date());
+          } else {
+            throw err;
+          }
+        }
+        res.json(sessionBody(config.jwtSecret, session));
+      } catch (err) {
+        if (err instanceof CrazyGamesTokenError) {
+          console.warn(`[chef-auth] crazygames sign-in rejected: ${sanitizeLogToken(err.reason)}`);
+          res.status(401).json({ error: 'invalid_crazygames_token', message: 'CrazyGames sign-in could not be verified' });
           return;
         }
         fail(res, err);

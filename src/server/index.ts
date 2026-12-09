@@ -98,7 +98,10 @@ async function boot(): Promise<void> {
         .split(',').map((v) => v.trim()).filter(Boolean);
       const appleClientIds = (process.env.APPLE_OAUTH_CLIENT_IDS ?? '')
         .split(',').map((v) => v.trim()).filter(Boolean);
-      mountAuthRoutes(app, new PgAuthStore(pool), { jwtSecret: chefJwtSecret, googleClientIds, appleClientIds });
+      // CrazyGames identity (slice 6): the route mounts only when the
+      // portal game id is configured — it fails closed otherwise.
+      const crazyGamesGameId = (process.env.CHEF_CRAZYGAMES_GAME_ID ?? '').trim() || undefined;
+      mountAuthRoutes(app, new PgAuthStore(pool), { jwtSecret: chefJwtSecret, googleClientIds, appleClientIds, crazyGamesGameId });
       console.log('[chef-auth] /api/auth/* mounted (Route B identity)');
       // Route B read APIs (slice B2) — same gate as identity: they are
       // useless without Chef JWTs to authenticate them.

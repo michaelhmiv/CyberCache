@@ -167,6 +167,10 @@ export interface ProfileRowData {
   vendor_buyback_rate?: number;
   username_updated_at: string | null;
   username_change_count: number;
+  /** Provider surfacing (migration 0110): seeded rows may carry it; PG rows get it from cc_my_profile_summary. */
+  auth_provider?: string | null;
+  provider_display_name?: string | null;
+  provider_avatar_url?: string | null;
 }
 
 /** One collection_discoveries row (migration 0026). */
@@ -652,6 +656,11 @@ export interface ProfileSummaryData {
   has_username: boolean;
   username_updated_at: string | null;
   can_rename_at: string | null;
+  /** Sign-in provider of the account's first identity (migration 0110), when any. */
+  auth_provider?: string | null;
+  /** Provider display snapshot from the identity row (0110), when stored. */
+  provider_display_name?: string | null;
+  provider_avatar_url?: string | null;
 }
 
 export interface MarketItemData {
@@ -2057,6 +2066,9 @@ export class InMemoryReadStore implements ReadStore {
       can_rename_at: profile.username_updated_at
         ? new Date(new Date(profile.username_updated_at).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
         : null,
+      auth_provider: profile.auth_provider ?? null,
+      provider_display_name: profile.provider_display_name ?? null,
+      provider_avatar_url: profile.provider_avatar_url ?? null,
     };
   }
 
