@@ -646,7 +646,8 @@ function renderResearch(state: GameState): string {
   const doneCount = state.research.completedIds.length;
   const overallPct = Math.round((doneCount / total) * 100);
   const activeCourse = RESEARCH_COURSES.find((c) => c.id === state.research.activeCourseId);
-  const faculties = ['Ballistics', 'Defense', 'Salvage', 'Engineering'] as const;
+  const faculties = ['Fabrication', 'Field Mechanics', 'Logistics & Markets', 'Xenotech'] as const;
+  const cancelArmed = confirmGate.isArmed('cancel_research');
 
   return `
     <div class="panel stack">
@@ -655,6 +656,29 @@ function renderResearch(state: GameState): string {
         <span class="tag cyan">${doneCount}/${total} · +10 Mast XP/hr</span>
       </div>
       <div class="mini-bar" style="height:5px"><div class="mini-bar-fill" style="width:${overallPct}%;background:var(--cyan)"></div></div>
+
+      ${
+        activeCourse
+          ? (() => {
+              const pct = Math.min(100, Math.round((state.research.elapsedSec / activeCourse.durationSec) * 100));
+              const remSec = Math.max(0, activeCourse.durationSec - state.research.elapsedSec);
+              return `
+                <div class="panel-hi stack" style="gap:4px;border-color:var(--cyan)">
+                  <div class="row-between">
+                    <div>
+                      <div style="font-weight:700;font-size:11.5px;color:var(--cyan)">Studying: ${escHtml(activeCourse.name)}</div>
+                      <div style="font-size:9.5px;color:var(--text-dim)">${pct}% · ${fmtTime(remSec)} left · ${escHtml(activeCourse.bonusText)}</div>
+                    </div>
+                    <button class="btn btn-xs ${cancelArmed ? 'btn-confirm' : 'btn-danger'}" data-cancel-res="1">
+                      ${cancelArmed ? 'Confirm Cancel (Forfeit)?' : 'Cancel'}
+                    </button>
+                  </div>
+                  <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%;background:var(--cyan)"></div></div>
+                </div>
+              `;
+            })()
+          : ''
+      }
 
       <div class="stack" style="gap:5px">
         ${faculties

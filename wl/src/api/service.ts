@@ -200,6 +200,7 @@ export interface IGameService {
   applyPlannedSkills(plannedRanks: Record<string, number>): AsyncActionResult;
   respecHunterSkills(): AsyncActionResult;
   enrollResearch(courseId: string): AsyncActionResult;
+  cancelResearch(): AsyncActionResult;
   spendCacheRankToken(perkKey: string): AsyncActionResult;
   togglePinnedProof(proofIdx: number): AsyncActionResult;
   buyOrToggleSkin(skinId: string): AsyncActionResult;

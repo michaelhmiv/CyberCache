@@ -59,7 +59,7 @@ const ACTION_DATASET_KEYS = new Set([
   'repMaker', 'repRankup', 'buyRepShelf', 'repTurnin', 'openRank4Crate', 'claimRepCrate', 'claimRepSig',
   'hunterSub', 'confirmStarter', 'dismissStarter', 'confirmSwitchHunter', 'switchHunter',
   'selectSkillNode', 'spendSkill', 'respecSkills', 'togglePlanner', 'togglePlanLv100', 'resetPlanner', 'applyPlanner', 'skillTemplate', 'planDec', 'planInc',
-  'enrollRes', 'spendToken', 'claimWeekly', 'refreshStandings', 'toggleRace', 'previewSkin', 'toggleSkin', 'setTint',
+  'enrollRes', 'cancelRes', 'spendToken', 'claimWeekly', 'refreshStandings', 'toggleRace', 'previewSkin', 'toggleSkin', 'setTint',
   'linkProvider', 'saveUsername', 'signoutGuest', 'signoutLinked',
   'doCrack', 'dispatchGear', 'startDispatch', 'cancelDispatch', 'claimDispatch', 'redealDispatch',
   'pickArea', 'roamAnyway', 'cancelAreaWarn', 'pickBoss', 'previewBoss', 'attackWorldBoss', 'claimDaily', 'claimContract', 'claimSetBonus', 'rerollContracts',
@@ -2274,6 +2274,17 @@ class CyberCacheApp {
           this.handleResult(this.api.enrollResearch(cid));
           if (this.activeModal?.type === 'courseDetail') this.popModal();
         }
+        return;
+      }
+      if (d.cancelRes) {
+        confirmGate.tap(
+          'cancel_research',
+          () => {
+            this.handleResult(this.api.cancelResearch());
+            if (this.activeModal?.type === 'courseDetail') this.popModal();
+          },
+          () => this.renderAll(),
+        );
         return;
       }
       if (d.spendToken) {

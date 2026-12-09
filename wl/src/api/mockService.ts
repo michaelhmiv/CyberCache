@@ -1034,7 +1034,7 @@ function createInitialState(): GameState {
     dispatch: generateDispatchPool(),
     dispatchRedealToday: { day: today, count: 0 },
     research: {
-      activeCourseId: 'res_bal_1',
+      activeCourseId: 'ballistics_theory',
       elapsedSec: 120,
       completedIds: [],
       justCompletedCourseId: null,
@@ -1761,7 +1761,10 @@ export class MockGameService implements IGameService {
       }
     });
     const baseAndSkills = Math.min(14, 2 + Math.floor(skillHours));
-    const resBonus = this.state.research.completedIds.includes('res_eng_3') ? 2 : 0;
+    const resBonus =
+      (this.state.research.completedIds.includes('street_economics') ? 2 : 0) +
+      (this.state.research.completedIds.includes('supply_chains') ? 4 : 0) +
+      (this.state.research.completedIds.includes('syndicate_ledger') ? 4 : 0);
     const relicItem = this.state.inventory.find((i) => i.id === h.loadout.relic);
     const relicBonus = relicItem?.mods?.offlinePct ? Math.round(relicItem.mods.offlinePct / 2) : 0;
     return Math.min(MAX_OFFLINE_CAP_HOURS, Math.max(2, baseAndSkills + resBonus + relicBonus));
@@ -2262,31 +2265,25 @@ export class MockGameService implements IGameService {
       sources.push({ label: `Mastery: Inventory (Rk.${invRank})`, value: `+${invRank * 5}% Luck`, statKey: 'dps' });
     }
 
-    // Research & Cache Rank
-    if (this.state.research.completedIds.includes('res_bal_1')) {
+    // Research & Cache Rank (Chef canonical IDs)
+    if (this.state.research.completedIds.includes('ballistics_theory')) {
       const prevD = damage;
-      damage = Math.round(damage * 1.08);
+      damage = Math.round(damage * 1.01);
       cacheRankDmgBonus += damage - prevD;
-      sources.push({ label: 'Research: Pneumatic Ballistics I', value: '+8% DPS', statKey: 'dps' });
+      sources.push({ label: 'Research: Ballistics Theory', value: '+1% Weapon DMG', statKey: 'dps' });
     }
-    if (this.state.research.completedIds.includes('res_def_1')) {
-      const nextSh = Math.round(maxShield * 1.12);
+    if (this.state.research.completedIds.includes('shield_dynamics')) {
+      const nextSh = Math.round(maxShield * 1.02);
       cacheRankShieldBonus += nextSh - maxShield;
       maxShield = nextSh;
-      sources.push({ label: 'Research: Alloy Harmonics I', value: '+12% Shield', statKey: 'maxShield' });
+      sources.push({ label: 'Research: Shield Dynamics', value: '+2% Shield', statKey: 'maxShield' });
     }
-    const calRanks = this.state.account.cacheRankPerks.caliber_edge ?? 0;
-    if (calRanks > 0) {
+    const dmgRanks = this.state.account.cacheRankPerks.damage ?? 0;
+    if (dmgRanks > 0) {
       const prevD = damage;
-      damage = Math.round(damage * (1 + calRanks * 0.04));
+      damage = Math.round(damage * (1 + dmgRanks * 0.005));
       cacheRankDmgBonus += damage - prevD;
-      sources.push({ label: `Cache Rank: Caliber Edge (Rk.${calRanks})`, value: `+${calRanks * 4}% DPS`, statKey: 'dps' });
-    }
-    const critOptRanks = this.state.account.cacheRankPerks.crit_optics ?? 0;
-    if (critOptRanks > 0) {
-      critChance += critOptRanks * 1.5;
-      cacheRankCritBonus += critOptRanks * 1.5;
-      sources.push({ label: `Cache Rank: Crit Optics (Rk.${critOptRanks})`, value: `+${(critOptRanks * 1.5).toFixed(1)}% Crit`, statKey: 'critChance' });
+      sources.push({ label: `Cache Rank: Heavy Hand (Rk.${dmgRanks})`, value: `+${(dmgRanks * 0.5).toFixed(1)}% DMG`, statKey: 'dps' });
     }
 
     // Sector Mutators, Sub-Zone & Encounter Sector Buffs
@@ -2439,7 +2436,7 @@ export class MockGameService implements IGameService {
         { bucket: 'Base', detail: `Lv.${lvl} Hunter Chassis`, value: toDps(baseDamage), display: `${toDps(baseDamage)}` },
         { bucket: 'Gear', detail: `${equippedCount}/7 Slots (Sec 30% = +${secondaryDps})`, value: toDps(gearDamage), display: `+${toDps(gearDamage)}` },
         { bucket: 'Skill Tree', detail: `${h.name} Perk + ${totalRanks} Ranks`, value: toDps(skillTreeDmgBonus), display: `+${toDps(skillTreeDmgBonus)}` },
-        { bucket: 'Cache Rank', detail: `Caliber Rk.${calRanks} + Mastery + Research`, value: toDps(cacheRankDmgBonus), display: `+${toDps(cacheRankDmgBonus)}` },
+        { bucket: 'Cache Rank', detail: `Heavy Hand Rk.${dmgRanks} + Mastery + Research`, value: toDps(cacheRankDmgBonus), display: `+${toDps(cacheRankDmgBonus)}` },
         { bucket: 'Active Buffs', detail: `Consumables, Coverage, Mutators, Skill`, value: toDps(activeBuffDmgBonus), display: `+${toDps(activeBuffDmgBonus)}` },
       ],
       dmgPerTick: [
@@ -2453,7 +2450,7 @@ export class MockGameService implements IGameService {
         { bucket: 'Base', detail: 'Baseline Optic Focus', value: baseCritChance, display: `${baseCritChance}%` },
         { bucket: 'Gear', detail: 'Weapons, Parts & Optics', value: gearCrit, display: `+${gearCrit}%` },
         { bucket: 'Skill Tree', detail: `${h.name} Perk & Nodes`, value: skillTreeCritBonus, display: `+${skillTreeCritBonus}%` },
-        { bucket: 'Cache Rank', detail: `Crit Optics Rk.${critOptRanks} + Mastery`, value: Math.round(cacheRankCritBonus), display: `+${cacheRankCritBonus.toFixed(1)}%` },
+        { bucket: 'Cache Rank', detail: `Mastery`, value: Math.round(cacheRankCritBonus), display: `+${cacheRankCritBonus.toFixed(1)}%` },
         { bucket: 'Active Buffs', detail: hasOverdrive ? 'Rivet Overdrive (+10%)' : 'None active', value: activeBuffCritBonus, display: `+${activeBuffCritBonus}%` },
       ],
       maxHp: [
@@ -6039,6 +6036,16 @@ export class MockGameService implements IGameService {
     this.state.research.elapsedSec = 0;
     this.emit();
     return { ok: true, message: `Enrolled: ${c.name}` };
+  }
+
+  public cancelResearch(): ActionResult {
+    if (!this.state.research.activeCourseId) {
+      return { ok: false, message: 'No active research course to cancel.' };
+    }
+    this.state.research.activeCourseId = null;
+    this.state.research.elapsedSec = 0;
+    this.emit();
+    return { ok: true, message: 'Research cancelled (progress and fee forfeited)' };
   }
 
   public spendCacheRankToken(perkKey: string): ActionResult {

@@ -2026,6 +2026,7 @@ export function renderModal(
       const hasActive = Boolean(state.research.activeCourseId && !active);
       const prevTier = c.tier > 1 ? RESEARCH_COURSES.find((x) => x.faculty === c.faculty && x.tier === c.tier - 1) : null;
       const prereqMet = !prevTier || state.research.completedIds.includes(prevTier.id);
+      const cancelArmed = confirmGate.isArmed('cancel_research');
       return {
         title: `Research · ${c.faculty} T${c.tier}`,
         body: `
@@ -2035,14 +2036,15 @@ export function renderModal(
             <div style="font-size:11px;color:var(--text-dim)">${escHtml(c.syllabus)}</div>
             <div style="font-size:10.5px;color:var(--cyan)">Duration: ${Math.round(c.durationSec / 3600)}h · Cost: ${fmtNum(c.costCr)} Cr · +10 Mastery XP/hr</div>
             ${!prereqMet && prevTier ? `<div style="font-size:10.5px;color:var(--red)">Prerequisite: Complete ${escHtml(prevTier.name)} first.</div>` : ''}
-            ${hasActive && prereqMet ? `<div style="font-size:10.5px;color:var(--red)">Warning: Enrolling will overwrite your active course!</div>` : ''}
+            ${hasActive && prereqMet ? `<div style="font-size:10.5px;color:var(--red)">Another course is active — cancel it first before enrolling.</div>` : ''}
+            ${active ? `<div style="font-size:10px;color:var(--text-dim)">Cancel and it’s gone: progress is lost and the enrollment fee is not refunded.</div>` : ''}
           </div>
         `,
         foot: done
           ? `<span class="tag green">Completed</span>`
           : active
-            ? `<span class="tag cyan">Currently Studying</span>`
-            : `<button class="btn btn-primary" style="width:100%" data-enroll-res="${c.id}" data-has-active="${hasActive ? '1' : ''}" ${!prereqMet ? 'disabled' : ''}>Enroll (${fmtNum(c.costCr)} Cr)</button>`,
+            ? `<button class="btn ${cancelArmed ? 'btn-confirm' : 'btn-danger'}" style="width:100%" data-cancel-res="1">${cancelArmed ? 'Confirm Cancel (Forfeit Progress & Fee)?' : 'Cancel Research'}</button>`
+            : `<button class="btn btn-primary" style="width:100%" data-enroll-res="${c.id}" data-has-active="${hasActive ? '1' : ''}" ${!prereqMet || hasActive ? 'disabled' : ''}>${hasActive ? 'Cancel Active Course First' : `Enroll (${fmtNum(c.costCr)} Cr)`}</button>`,
       };
     }
     case 'proofInspect': {
