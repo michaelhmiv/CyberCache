@@ -84,6 +84,10 @@
         {
           "number": 693,
           "title": "feat(wl): CrazyGames platform adapter — rewarded, lifecycle, mute (slice 5)"
+        },
+        {
+          "number": 694,
+          "title": "feat(wl): rewarded-ad labelling + Basic-phase button hiding (slice 7)"
         }
       ]
     },
