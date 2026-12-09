@@ -37,6 +37,12 @@ export function rewardedAdFailureToast(result: RewardedAdResult, alternative: st
   return `Rewarded video ad not completed. ${alternative}`;
 }
 
+/** Portal identity as the client may see it (CrazyGames slice 6). Display only — the server verifies the token. */
+export interface PortalUserInfo {
+  username: string | null;
+  avatarUrl: string | null;
+}
+
 export interface PlatformAdapter {
   readonly name: string;
   getPlatform(): PlatformKind;
@@ -47,6 +53,16 @@ export interface PlatformAdapter {
    */
   onLoadingStart?(): void;
   syncPlayableState?(playing: boolean): void;
+  /**
+   * Optional portal-identity hooks (CrazyGames slice 6, PLAN section 4.7).
+   * Only the CrazyGames adapter implements them; callers feature-test.
+   * getPortalUser resolves null for a portal guest. getPortalUserToken
+   * returns the IN_GAME_AUTH token for the Chef exchange, or null.
+   */
+  getPortalUser?(): Promise<PortalUserInfo | null>;
+  getPortalUserToken?(): Promise<string | null>;
+  promptPortalLogin?(): Promise<PortalUserInfo | null>;
+  addPortalAuthListener?(listener: (user: PortalUserInfo | null) => void): () => void;
   showRewardedAd(placement: string): Promise<RewardedAdResult>;
   cloudSave<T>(key: string, data: T): Promise<boolean>;
   cloudLoad<T>(key: string): Promise<T | null>;

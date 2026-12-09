@@ -75,8 +75,8 @@ export interface IGameService {
   dismissStarterBanner(): AsyncActionResult;
   linkAccount(
     handle: string,
-    provider: 'google' | 'apple' | 'register',
-    credentials?: { idToken?: string; email?: string; password?: string },
+    provider: 'google' | 'apple' | 'register' | 'crazygames',
+    credentials?: { idToken?: string; email?: string; password?: string; cgToken?: string },
   ): AsyncActionResult;
   setUsername(handle: string): AsyncActionResult;
   signOutToGuest(): AsyncActionResult;

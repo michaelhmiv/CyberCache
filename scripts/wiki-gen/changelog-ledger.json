@@ -88,6 +88,10 @@
         {
           "number": 694,
           "title": "feat(wl): rewarded-ad labelling + Basic-phase button hiding (slice 7)"
+        },
+        {
+          "number": 695,
+          "title": "perf(wl): lazy-load boss/craft/extract stage backgrounds (slice 8)"
         }
       ]
     },

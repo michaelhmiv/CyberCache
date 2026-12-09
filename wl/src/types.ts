@@ -676,7 +676,10 @@ export interface GameState {
     email?: string | null;
     handle: string;
     isGuest: boolean;
-    authProvider: 'guest' | 'google' | 'apple' | 'email';
+    authProvider: 'guest' | 'google' | 'apple' | 'email' | 'crazygames';
+    /** Portal display identity (CrazyGames slice 6): the provider username/avatar shown at the Account door, two-layer beside the Chef handle. */
+    portalDisplayName?: string | null;
+    portalAvatarUrl?: string | null;
     started: boolean;
     starterHunterPicked: boolean;
     level: number;

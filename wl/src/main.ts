@@ -232,6 +232,41 @@ class CyberCacheApp {
     el.classList.add('haptic-pop');
   }
 
+  /**
+   * CrazyGames identity exchange (slice 6, PLAN 4.7): when the portal has
+   * a logged-in user, fetch the IN_GAME_AUTH token and hand it to the Chef
+   * via linkAccount — auto-login for a returning user, auto-register for a
+   * new one, in-place upgrade for a guest session. Portal guests resolve
+   * no user and the normal Chef guest flow continues. Best-effort: any
+   * failure leaves the stored/guest session untouched.
+   */
+  private async exchangeCrazyGamesIdentity(): Promise<void> {
+    try {
+      const adapter = getPlatformAdapter();
+      if (typeof adapter.getPortalUser !== 'function' || typeof adapter.getPortalUserToken !== 'function') return;
+      const user = await adapter.getPortalUser();
+      if (!user) return;
+      const token = await adapter.getPortalUserToken();
+      if (!token) return;
+      await this.api.linkAccount('', 'crazygames', { cgToken: token });
+    } catch {
+      // Identity is an enhancement at boot, never a blocker.
+    }
+  }
+
+  /** Voluntary portal login (Account door / auth prompt): prompt first, then the same exchange. */
+  private async runCrazyGamesLogin() {
+    const adapter = getPlatformAdapter();
+    if (typeof adapter.promptPortalLogin !== 'function' || typeof adapter.getPortalUserToken !== 'function') {
+      return { ok: false, message: 'CrazyGames sign-in is not available here.' };
+    }
+    const user = await adapter.promptPortalLogin();
+    if (!user) return { ok: false, message: 'CrazyGames sign-in did not complete. Try again.' };
+    const token = await adapter.getPortalUserToken();
+    if (!token) return { ok: false, message: 'CrazyGames sign-in did not complete. Try again.' };
+    return this.api.linkAccount('', 'crazygames', { cgToken: token });
+  }
+
   public async boot(): Promise<void> {
     // Order: CrazyGames, then native, then web (PLAN.md section 4.1). The
     // CrazyGames installer awaits SDK init with a bounded wait and fires
@@ -243,6 +278,18 @@ class CyberCacheApp {
       installNativePlatformAdapterIfAvailable();
     }
     this.api = createGameService();
+    if (crazyGamesInstalled) {
+      // CrazyGames identity (slice 6, PLAN 4.7): resolve the portal user
+      // before the stored session restores — a logged-in portal user
+      // lands on their linked Chef account, and the exchange adopts that
+      // session as the stored one. The auth listener covers mid-session
+      // logins; portal logout refreshes the page (platform behaviour),
+      // so boot re-resolves from scratch on the next load.
+      await this.exchangeCrazyGamesIdentity();
+      getPlatformAdapter().addPortalAuthListener?.((user) => {
+        if (user) void this.exchangeCrazyGamesIdentity();
+      });
+    }
     const topEl = document.getElementById('top-bar');
     if (topEl) topEl.innerHTML = renderTopBar(this.api.getState(), this.api.getComputedStats(), this.activeTab, true);
 
@@ -2382,8 +2429,8 @@ class CyberCacheApp {
         return;
       }
       if (d.linkProvider) {
-        const prov = d.linkProvider as 'google' | 'apple';
-        const res = await this.api.linkAccount('', prov);
+        const prov = d.linkProvider as 'google' | 'apple' | 'crazygames';
+        const res = prov === 'crazygames' ? await this.runCrazyGamesLogin() : await this.api.linkAccount('', prov);
         this.handleResult(res);
         if (res.ok && this.activeModal?.type === 'authPrompt') this.popModal();
         return;

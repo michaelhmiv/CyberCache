@@ -1066,6 +1066,10 @@ interface ChefProfileRow {
   last_claimed_tick?: number | null;
   active_hunter_id?: string | null;
   account_type?: string | null;
+  /** Provider surfacing from cc_my_profile_summary (migration 0110). */
+  auth_provider?: string | null;
+  provider_display_name?: string | null;
+  provider_avatar_url?: string | null;
   email?: string | null;
   boss_state?: Record<string, unknown> | null;
   materials?: Record<string, number> | null;
@@ -4784,11 +4788,19 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     state.account.isGuest = acct.isGuest;
     state.account.authProvider = acct.isGuest
       ? 'guest'
-      : profile.account_type === 'apple'
-        ? 'apple'
-        : profile.account_type === 'google'
+      : profile.auth_provider === 'crazygames'
+        ? 'crazygames'
+        : profile.auth_provider === 'google'
           ? 'google'
-          : 'email';
+          : profile.auth_provider === 'apple'
+            ? 'apple'
+            : profile.account_type === 'apple'
+              ? 'apple'
+              : profile.account_type === 'google'
+                ? 'google'
+                : 'email';
+    state.account.portalDisplayName = profile.provider_display_name ?? null;
+    state.account.portalAvatarUrl = profile.provider_avatar_url ?? null;
     state.account.handle =
       profile.username && profile.username.trim().length > 0
         ? profile.username.trim()
@@ -5315,8 +5327,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
 
     async linkAccount(
       handle: string,
-      provider: 'google' | 'apple' | 'register',
-      credentials?: { idToken?: string; email?: string; password?: string },
+      provider: 'google' | 'apple' | 'register' | 'crazygames',
+      credentials?: { idToken?: string; email?: string; password?: string; cgToken?: string },
     ): Promise<ActionResult> {
       try {
         await session.loadStoredSession();
@@ -5335,6 +5347,34 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             auth: hasSession,
             body: { email, password },
           });
+        } else if (provider === 'crazygames') {
+          const cgToken = credentials?.cgToken?.trim();
+          if (!cgToken) {
+            return { ok: false, message: 'CrazyGames sign-in did not complete. Try again.' };
+          }
+          try {
+            authBody = await http.request<ChefSession>('/auth/crazygames', {
+              method: 'POST',
+              auth: hasSession,
+              body: { token: cgToken },
+            });
+          } catch (err) {
+            // PLAN 4.7 shared-device case: the stored session belongs to a
+            // different non-guest account than the portal user at this
+            // device (the server's A-12 conflict). The portal identity is
+            // authoritative in this flavour, so retry once WITHOUT the
+            // stored session — the server issues the token account's
+            // session and setSession below replaces the stored one.
+            if (hasSession && err instanceof ApiError && err.status === 409) {
+              authBody = await http.request<ChefSession>('/auth/crazygames', {
+                method: 'POST',
+                auth: false,
+                body: { token: cgToken },
+              });
+            } else {
+              throw err;
+            }
+          }
         } else {
           let idToken = credentials?.idToken?.trim();
           if (!idToken) {
@@ -5373,7 +5413,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         }
 
         await hydrateFromChef();
-        const label = provider === 'google' ? 'Google' : provider === 'apple' ? 'Apple' : 'Email';
+        const label =
+          provider === 'google' ? 'Google' : provider === 'apple' ? 'Apple' : provider === 'crazygames' ? 'CrazyGames' : 'Email';
         return { ok: true, message: `Account linked via ${label}.` };
       } catch (err) {
         return {

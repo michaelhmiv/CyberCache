@@ -2169,6 +2169,22 @@ export function renderModal(
       };
     }
     case 'authPrompt': {
+      // CrazyGames flavour (slice 6): external logins are not offered on
+      // the portal — the remedy is Login with CrazyGames, and never the
+      // blocking main call to action (the Stay as Guest foot stays).
+      if (FEATURE_FLAGS.crazyGamesBuild) {
+        return {
+          title: 'Verified Account Required',
+          body: `
+            <div style="font-size:12px;color:var(--text-dim)">${escHtml(modal.reason)}</div>
+            <div style="font-size:10.5px;color:var(--text-dim)">Log in with CrazyGames to upgrade this guest account in place without losing progress.</div>
+            <div>
+              <button class="btn btn-sm btn-cyan" data-link-provider="crazygames">Login with CrazyGames</button>
+            </div>
+          `,
+          foot: `<button class="btn" style="width:100%" data-close-modal="1">Stay as Guest</button>`,
+        };
+      }
       return {
         title: 'Verified Account Required',
         body: `

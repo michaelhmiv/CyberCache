@@ -2827,9 +2827,13 @@ export class MockGameService implements IGameService {
 
   public linkAccount(
     handle: string,
-    provider: 'google' | 'apple' | 'register',
-    _credentials?: { idToken?: string; email?: string; password?: string },
+    provider: 'google' | 'apple' | 'register' | 'crazygames',
+    _credentials?: { idToken?: string; email?: string; password?: string; cgToken?: string },
   ): ActionResult {
+    if (provider === 'crazygames') {
+      // Mock mode has no portal and no Chef: the exchange cannot happen.
+      return { ok: false, message: 'CrazyGames sign-in is only available in the CrazyGames build.' };
+    }
     const clean = handle.trim().replace(/[^a-zA-Z0-9_]/g, '').slice(0, 16);
     if (clean.length < 3) return { ok: false, message: 'Username must be 3+ characters.' };
     this.state.account.handle = clean;
