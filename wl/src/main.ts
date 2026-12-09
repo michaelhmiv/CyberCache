@@ -48,7 +48,7 @@ const ACTION_DATASET_KEYS = new Set([
   'craftCat', 'craftQty', 'queueRecipe', 'cancelJob', 'workService', 'workBenchInstead', 'triggerOverclock', 'bankAdBench', 'claimCraft',
   'resumeLast', 'cyclePinnedGoal', 'toggleAutofire', 'toggleAutoequip', 'repeatCraft', 'moveJob', 'toggleLegacy', 'favRecipe',
   'closeModal', 'openStat', 'openModal', 'infoPill', 'openMaker', 'toggleMute', 'toggleMasterMute', 'toggleTickLog', 'inspect', 'inspectListing', 'inspectStack', 'inspectRecipe', 'inspectCourse', 'inspectProof',
-  'openSlotPicker', 'openWeaponShowcase', 'showcaseFire', 'slotGrid', 'openProfile', 'exactNum', 'tourNext', 'tourSkip', 'startTour', 'copyBuild', 'copyLog', 'oddsTip', 'togglePinProof', 'confirmReforge', 'autoDispatch',
+  'openSlotPicker', 'openWeaponShowcase', 'showcaseFire', 'slotGrid', 'openProfile', 'exactNum', 'tourNext', 'tourSkip', 'startTour', 'copyBuild', 'copyLog', 'oddsTip', 'togglePinProof', 'togglePinWeapon', 'confirmReforge', 'autoDispatch',
   'gearSub', 'equipItem', 'unequipSlot', 'lockItem', 'junkItem', 'quickCompare', 'salvageItem', 'salvageJunk', 'sellJunk', 'reforgeItem', 'confirmReforge', 'pickReforgeAffix', 'recalShield',
   'savePreset', 'switchPreset', 'createPreset', 'renamePreset', 'deletePreset', 'applyInvPreset', 'delInvPreset', 'saveInvPreset', 'resetInvFilters', 'toggleAutorefill',
   'equipVehicle', 'refuelVeh', 'repairVeh', 'benchRepairVeh', 'toggleCompare', 'comparePick', 'toggleGrid', 'bulkSalvage', 'assignBelt',
@@ -1654,6 +1654,10 @@ class CyberCacheApp {
         this.renderModalSheet(false);
         return;
       }
+      if (d.togglePinWeapon) {
+        this.handleResult(this.api.togglePinnedProof(d.togglePinWeapon));
+        return;
+      }
       if (d.openWeaponShowcase) {
         this.pushModal({ type: 'weaponShowcase', itemId: d.openWeaponShowcase });
         return;
@@ -1678,7 +1682,22 @@ class CyberCacheApp {
         return;
       }
       if (d.openProfile) {
-        this.pushModal({ type: 'profileCard', handle: d.openProfile });
+        const handle = d.openProfile;
+        const st = this.api.getState();
+        const playerId = st.livePlayerIdByHandle?.[handle] ?? (handle === `@${st.account.handle}` ? st.account.id : undefined);
+        if (playerId && typeof this.api.fetchPublicProfile === 'function') {
+          this.pushModal({ type: 'profileCard', handle, playerId, loading: true });
+          void this.api.fetchPublicProfile(playerId).then((liveProfile) => {
+            const top = this.activeModal;
+            if (top && top.type === 'profileCard' && top.handle === handle) {
+              top.loading = false;
+              top.liveProfile = liveProfile;
+              this.renderModalSheet(false);
+            }
+          });
+        } else {
+          this.pushModal({ type: 'profileCard', handle });
+        }
         return;
       }
       if (d.copyBuild) {
@@ -2516,7 +2535,8 @@ class CyberCacheApp {
         return;
       }
       if (d.rerollContracts) {
-        this.handleResult(this.api.rerollContractSet(d.rerollContracts as 'daily' | 'weekly'));
+        const [kindRaw, instanceId] = d.rerollContracts.split(':');
+        this.handleResult(this.api.rerollContractSet(kindRaw as 'daily' | 'weekly', instanceId));
         return;
       }
       if (d.logFilter && this.activeModal?.type === 'activityLog') {
@@ -2745,6 +2765,22 @@ class CyberCacheApp {
       }
       if (d.lbStat) {
         this.hunterUi.leaderboardStat = d.lbStat as import('./data/museumAndBoards').LeaderboardStatId;
+        if (typeof this.api.fetchLeaderboard === 'function') {
+          const chefMetricMap: Record<string, string> = {
+            level: 'level',
+            kills: 'total_kills',
+            bosses: 'highest_boss_tier',
+            credits: 'net_worth',
+            legendaries: 'legendary_items',
+            dps: 'xp',
+            power: 'total_items',
+            endless: 'highest_boss_tier',
+            crafts: 'total_mastery_xp',
+            collections: 'highest_mastery_level',
+          };
+          const metric = chefMetricMap[d.lbStat] ?? 'level';
+          void this.api.fetchLeaderboard(metric, 'all_time');
+        }
         audio.playClick();
         this.renderAll();
         return;

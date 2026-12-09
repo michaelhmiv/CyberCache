@@ -1,4 +1,5 @@
 import type { ActivityMode, ComputedStats, GameState, RundownStatKey, SharedBackendSnapshot } from '../../types';
+import { FEATURE_FLAGS } from '../../data/featureFlags';
 import {
   BOSS_DROP_RATES,
   BOSSES,
@@ -94,8 +95,8 @@ function countActiveAutomations(state: GameState): number {
 }
 
 function _renderOnboardingOrMilestoneBanner(state: GameState): string {
-  // 1. Hands-on Starter Guide (skippable at any time, visual-first, compact on ~412px mobile)
-  if (state.onboarding.active && !state.onboarding.completed && !state.onboarding.skipped) {
+  // 1. Hands-on Starter Guide (only in mock mode where onboardingClaim is enabled)
+  if (FEATURE_FLAGS.onboardingClaim && state.onboarding.active && !state.onboarding.completed && !state.onboarding.skipped) {
     const stepDef = ONBOARDING_STEPS[state.onboarding.step];
     if (stepDef) {
       const ready = isOnboardingStepReady(state, stepDef.step);
@@ -129,11 +130,16 @@ function _renderOnboardingOrMilestoneBanner(state: GameState): string {
     }
   }
 
-  // 2. Guided Milestones ("Next Milestone" Banner — 9 steps, collapsible & dismissible)
+  // 2. Guided Milestones ("Next Milestone" Banner — 9 steps, collapsible & dismissible; checklist-only in live mode)
   if (state.milestones.dismissed) return '';
-  const claimedCount = state.milestones.claimedIds.length;
+  const canClaim = FEATURE_FLAGS.milestonesClaim;
   const total = GUIDED_MILESTONES.length;
-  const next = GUIDED_MILESTONES.find((m) => !state.milestones.claimedIds.includes(m.id));
+  const doneCount = canClaim
+    ? state.milestones.claimedIds.length
+    : GUIDED_MILESTONES.filter((m) => getMilestoneProgress(state, m.id).ready).length;
+  const next = canClaim
+    ? GUIDED_MILESTONES.find((m) => !state.milestones.claimedIds.includes(m.id))
+    : GUIDED_MILESTONES.find((m) => !getMilestoneProgress(state, m.id).ready);
   if (!next) {
     return `
       <div class="milestone-collapsed" style="border-color:var(--green)">
@@ -153,7 +159,7 @@ function _renderOnboardingOrMilestoneBanner(state: GameState): string {
           <span style="color:var(--text-muted);font-size:9.5px">▸</span>
         </button>
         ${
-          prog.ready
+          canClaim && prog.ready
             ? `<button class="btn btn-xs btn-green" data-claim-milestone="${next.id}">Claim</button>`
             : `<button class="btn btn-xs btn-primary" data-go-milestone="${next.goAction}">Go</button>`
         }
@@ -161,7 +167,7 @@ function _renderOnboardingOrMilestoneBanner(state: GameState): string {
     `;
   }
 
-  const barPct = Math.round(((claimedCount + (prog.ready ? 0.5 : 0)) / total) * 100);
+  const barPct = Math.round(((doneCount + (canClaim && prog.ready ? 0.5 : 0)) / total) * 100);
   return `
     <div class="milestone-banner ${prog.ready ? 'ready' : ''}" id="next-milestone-banner">
       <div class="row-between" style="gap:4px">
@@ -178,11 +184,11 @@ function _renderOnboardingOrMilestoneBanner(state: GameState): string {
         <div style="min-width:0;flex:1">
           <div style="font-size:10px;color:var(--text-dim)">${escHtml(next.goalText)}</div>
           <div style="font-size:9.5px;color:${prog.ready ? 'var(--green)' : 'var(--amber)'};font-family:var(--font-mono);margin-top:1px">
-            ${escHtml(prog.label)} · Reward: ${escHtml(next.rewardLabel)}
+            ${escHtml(prog.label)}${canClaim ? ` · Reward: ${escHtml(next.rewardLabel)}` : ''}
           </div>
         </div>
         ${
-          prog.ready
+          canClaim && prog.ready
             ? `<button class="btn btn-xs btn-green pulse-new" data-claim-milestone="${next.id}" style="flex-shrink:0">Claim ✓</button>`
             : `<button class="btn btn-xs btn-primary" data-go-milestone="${next.goAction}" style="flex-shrink:0">${escHtml(next.goLabel)} →</button>`
         }
@@ -734,8 +740,8 @@ function renderModeWorkspace(
       : '';
 
     const autoCount = countActiveAutomations(state);
-    const pop = getSectorPopulation(area.id);
-    const king = SECTOR_KINGS[area.id] ?? SECTOR_KINGS.dustwaste_frontier;
+    const _pop = getSectorPopulation(area.id);
+    const _king = SECTOR_KINGS[area.id] ?? SECTOR_KINGS.dustwaste_frontier;
     const secPct = getSectorPercentile(area.id, stats.dps);
     const mutCount = (state.run.activeMutators ?? []).length;
 
@@ -769,26 +775,27 @@ function renderModeWorkspace(
           <button class="ico-pill ${secPct.topPct <= 25 ? 'gold' : secPct.topPct <= 50 ? 'green' : 'amber'}" data-open-stat="dps" title="You vs. Sector Avg: ${fmtNum(stats.dps)} DPS vs ${fmtNum(secPct.avgDps)} avg in ${escHtml(area.name)}">
             ${icon('trophy', 10, secPct.topPct <= 25 ? 'var(--r-legendary)' : 'var(--green)')}Top ${secPct.topPct}%<span class="ico-sub">·${escHtml(secPct.areaShort.split(' ')[0])}</span>
           </button>
-          <button class="ico-pill cyan" data-info-pill="sectorIntel" title="Sub-Zone: ${escHtml(activeSz.name)} (${escHtml(activeSz.bonusLabel)}) · ${discCount}/${subZones.length} discovered">
-            ${icon('target', 10, 'var(--cyan)')}${state.run.subZoneProgress}%
-          </button>
           ${
-            mutCount > 0
+            FEATURE_FLAGS.sectorMutatorsAndEncounters
+              ? `<button class="ico-pill cyan" data-info-pill="sectorIntel" title="Sub-Zone: ${escHtml(activeSz.name)} (${escHtml(activeSz.bonusLabel)}) · ${discCount}/${subZones.length} discovered">
+                  ${icon('target', 10, 'var(--cyan)')}${state.run.subZoneProgress}%
+                </button>`
+              : ''
+          }
+          ${
+            FEATURE_FLAGS.sectorMutatorsAndEncounters && mutCount > 0
               ? `<button class="ico-pill amber" data-info-pill="sectorIntel" title="${mutCount} Active Sector Mutator${mutCount > 1 ? 's' : ''} — Tap for details">
                   ${icon('spark', 10, 'var(--amber)')}${mutCount}
                 </button>`
               : ''
           }
-          <button class="ico-pill green" data-info-pill="sectorIntel" title="${pop.hunters} Hunters roaming${pop.crowdBonusPct > 0 ? ` (+${pop.crowdBonusPct}% Crowd)` : ''} · Crown: ${king.handle}">
-            ${icon('users', 10, 'var(--green)')}${pop.hunters}${pop.crowdBonusPct > 0 ? `<span class="ico-sub">+${pop.crowdBonusPct}%</span>` : ''}
-          </button>
           <button class="ico-pill" data-info-pill="sectorIntel" title="XP ${area.xpMult}x · Bias: ${bias} · Danger: ${area.danger}">
             ${icon('info', 10, 'var(--text-dim)')}${area.xpMult}x
           </button>
           <button class="ico-pill" data-open-modal="elementCheatSheet" title="Sector Weakness: ${ELEMENT_LABELS[area.weakness]} — Tap for Elemental Matchups">
             ${elementPill(area.weakness)}
           </button>
-          <button class="ico-pill" data-reroll-mutator="1" title="Shift sector weather">↻</button>
+          ${FEATURE_FLAGS.sectorMutatorsAndEncounters ? `<button class="ico-pill" data-reroll-mutator="1" title="Shift sector weather">↻</button>` : ''}
         </div>
         <div class="rundown-grid">
           <div class="stat-cell"><div class="k">Credits</div><div class="v">${fmtNum(area.baseCreditsPerHr)}/h</div></div>
@@ -1431,7 +1438,7 @@ function renderQuickLaunchDeck(state: GameState, stats: ComputedStats, meta: Hom
           ${state.wallet.cacheKeys <= 0 && state.market.adCacheReadyAt <= Date.now() ? '<span class="free-boost-badge" title="Optional rewarded ad: Open a Free CyberCache">Free Boost</span>' : ''}
           <button class="btn btn-sm btn-cache-cta ${state.wallet.cacheKeys > 0 ? 'has-keys' : ''}" data-open-modal="crackCache">Cache (${state.wallet.cacheKeys})</button>
         </div>
-        <button class="btn btn-sm" data-open-modal="crew">Crew (4/4)</button>
+        ${FEATURE_FLAGS.crews ? '<button class="btn btn-sm" data-open-modal="crew">Crew (4/4)</button>' : ''}
         <button class="btn btn-sm" data-go-tab="gear">Loadout ${stats.equippedCount}/7</button>
         <button class="btn btn-sm" data-go-hunter-sub="skills">Skills ${unspentPts > 0 ? `<span class="tag amber">${unspentPts}</span>` : ''}</button>
         <div class="quick-btn-wrap">

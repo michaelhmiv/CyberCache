@@ -1,4 +1,5 @@
 import type { ComputedStats, GameState, TabId } from '../types';
+import { FEATURE_FLAGS } from '../data/featureFlags';
 import { GUIDED_MILESTONES } from '../data/catalog';
 import { getMilestoneProgress, isOnboardingStepReady } from '../data/stateHelpers';
 import { escHtml, fmtNum, fmtNumTap, fmtTime } from './components';
@@ -88,14 +89,20 @@ export function renderTopBar(
   const keysChip = `<button class="res-chip cyan ${state.wallet.cacheKeys > 0 || adCacheReady ? 'btn-cache-cta' : ''} ${state.wallet.cacheKeys > 0 ? 'has-keys' : ''} ${pulseFlags.keys ? 'pulse-val' : ''}" data-open-modal="crackCache" title="Crack CyberCache (${state.wallet.cacheKeys} Keys${adCacheReady ? ' · Free Ad Cache Ready' : ''})">${icon('key', 11, state.wallet.cacheKeys > 0 ? 'var(--r-legendary)' : 'var(--cyan)')}${state.wallet.cacheKeys}</button>`;
 
   // Missions & Milestones Target button state
-  const obActive = state.onboarding.active && !state.onboarding.completed && !state.onboarding.skipped;
+  const obActive = FEATURE_FLAGS.onboardingClaim && state.onboarding.active && !state.onboarding.completed && !state.onboarding.skipped;
   const obReady = obActive && isOnboardingStepReady(state, state.onboarding.step);
-  const readyMilestones = GUIDED_MILESTONES.filter(
-    (m) => !state.milestones.claimedIds.includes(m.id) && getMilestoneProgress(state, m.id).ready,
-  ).length;
+  const readyMilestones = FEATURE_FLAGS.milestonesClaim
+    ? GUIDED_MILESTONES.filter(
+        (m) => !state.milestones.claimedIds.includes(m.id) && getMilestoneProgress(state, m.id).ready,
+      ).length
+    : 0;
   const readyContracts = state.claimables.contracts.filter((c) => !c.claimed && c.progress >= c.target).length;
   const missionReadyCount = (obReady ? 1 : 0) + readyMilestones + readyContracts;
-  const hasUnclaimedMilestones = obActive || state.milestones.claimedIds.length < GUIDED_MILESTONES.length;
+  const hasUnclaimedMilestones =
+    obActive ||
+    (FEATURE_FLAGS.milestonesClaim
+      ? state.milestones.claimedIds.length < GUIDED_MILESTONES.length
+      : GUIDED_MILESTONES.some((m) => !getMilestoneProgress(state, m.id).ready));
 
   const fuelPct = veh ? Math.round((veh.fuel / Math.max(1, veh.maxFuel)) * 100) : 0;
   const condPct = veh ? Math.round(veh.condition) : 0;
@@ -158,7 +165,9 @@ export function renderTopBar(
             : ''
         }
       </button>
-      <button class="icon-btn" style="position:relative" data-open-modal="notifications" aria-label="Notifications" title="Notification Center">
+      ${
+        FEATURE_FLAGS.socialSphere
+          ? `<button class="icon-btn" style="position:relative" data-open-modal="notifications" aria-label="Notifications" title="Notification Center">
         ${icon('bell', 13, (state.social?.notifications ?? []).some((n) => !n.read) ? 'var(--amber)' : 'currentColor')}
         ${(() => {
           const unread = (state.social?.notifications ?? []).filter((n) => !n.read).length;
@@ -166,7 +175,9 @@ export function renderTopBar(
             ? `<span style="position:absolute;top:-3px;right:-3px;min-width:13px;height:13px;padding:0 2px;border-radius:7px;background:var(--red);color:#fff;font-family:var(--font-mono);font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center">${unread}</span>`
             : '';
         })()}
-      </button>
+      </button>`
+          : ''
+      }
       <button class="icon-btn" data-toggle-mute="1" aria-label="${!state.settings.muted && (state.settings.soundEnabled || state.settings.musicEnabled) ? 'Mute audio' : 'Unmute audio'}" title="${!state.settings.muted && (state.settings.soundEnabled || state.settings.musicEnabled) ? 'Mute Audio' : 'Unmute Audio'}">
         ${icon(!state.settings.muted && (state.settings.soundEnabled || state.settings.musicEnabled) ? 'soundOn' : 'soundOff', 13, !state.settings.muted && (state.settings.soundEnabled || state.settings.musicEnabled) ? 'var(--amber)' : 'var(--text-muted)')}
       </button>

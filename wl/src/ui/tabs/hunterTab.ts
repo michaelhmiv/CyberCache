@@ -1,4 +1,5 @@
 import type { ComputedStats, GameState, HunterId, SharedBackendSnapshot } from '../../types';
+import { FEATURE_FLAGS, isLiveBackendMode } from '../../data/featureFlags';
 import {
   CACHE_RANK_BUNDLES,
   CACHE_RANK_COSTS,
@@ -118,7 +119,7 @@ export function renderHunterTab(
         ${unspent > 0 ? `<button class="ico-pill amber" data-hunter-sub="skills" title="${unspent} Unspent Skill Point${unspent > 1 ? 's' : ''}">${icon('bolt', 11, 'var(--amber)')}${unspent}</button>` : ''}
         ${state.claimables.weeklyEarningsReadyCr > 0 ? `<button class="ico-pill green" data-claim-weekly="1" title="Claim Weekly Earnings (+${fmtNum(state.claimables.weeklyEarningsReadyCr)} Cr)">${icon('credits', 11, 'var(--green)')}+${fmtNum(state.claimables.weeklyEarningsReadyCr)}</button>` : ''}
         ${activeRes ? `<button class="ico-pill cyan" data-hunter-sub="research" title="Active Research: ${escHtml(activeRes.name)} (${resPct}%)">${icon('book', 10, 'var(--cyan)')}${resPct}%</button>` : ''}
-        <button class="ico-pill green" data-open-modal="crew" title="Crew Roster (4/4 · +5% Bonus)">${icon('users', 11, 'var(--green)')}4/4<span class="ico-sub">+5%</span></button>
+        ${FEATURE_FLAGS.crews ? `<button class="ico-pill green" data-open-modal="crew" title="Crew Roster (4/4 · +5% Bonus)">${icon('users', 11, 'var(--green)')}4/4<span class="ico-sub">+5%</span></button>` : ''}
       </div>
     </div>
   `;
@@ -837,9 +838,9 @@ function renderStandings(state: GameState, stats: ComputedStats, ui: HunterUiSta
       </div>
 
       <div class="seg-bar">
-        <button class="seg-btn ${sub === 'leaderboards' ? 'active' : ''}" data-standings-sub="leaderboards">Boards (10)</button>
+        <button class="seg-btn ${sub === 'leaderboards' ? 'active' : ''}" data-standings-sub="leaderboards">Boards (${isLiveBackendMode() ? 'Live' : '10'})</button>
         <button class="seg-btn ${sub === 'races' ? 'active' : ''}" data-standings-sub="races">Races (${races.length})</button>
-        <button class="seg-btn ${sub === 'bounties' ? 'active' : ''}" data-standings-sub="bounties">Bounties (${bounties.filter((b) => b.status === 'open').length})</button>
+        ${FEATURE_FLAGS.rivalBounties ? `<button class="seg-btn ${sub === 'bounties' ? 'active' : ''}" data-standings-sub="bounties">Bounties (${bounties.filter((b) => b.status === 'open').length})</button>` : ''}
       </div>
 
       ${
@@ -909,27 +910,69 @@ function renderStandings(state: GameState, stats: ComputedStats, ui: HunterUiSta
         </div>
 
         <div class="stack" style="gap:3px">
-          ${board.rows
-            .map(
-              (row) => `
-            <div class="row-between" style="background:${row.isSelf ? 'rgba(63,214,232,0.12)' : 'var(--panel-lo)'};border:1px solid ${row.isSelf ? 'var(--cyan)' : row.isRival ? 'rgba(255,85,102,0.45)' : 'var(--border)'};padding:5px 7px;border-radius:3px;gap:6px">
-              <div class="row" style="gap:6px;min-width:0">
-                <span style="font-family:var(--font-mono);font-size:10.5px;font-weight:700;min-width:24px;color:${row.rank <= 3 ? 'var(--r-legendary)' : 'var(--text-dim)'}">#${row.rank}</span>
-                <div style="min-width:0">
-                  <div style="font-size:11.5px;font-weight:700">
-                    ${row.isSelf ? `<span style="color:var(--cyan)">${escHtml(row.handle)} (YOU)</span>` : handleLink(row.handle)}
-                    ${row.isRival ? '<span class="tag red" style="font-size:8px">RIVAL</span>' : row.isFollowed ? '<span class="tag cyan" style="font-size:8px">FOLLOW</span>' : ''}
+          ${(() => {
+            if (isLiveBackendMode()) {
+              const chefMetricMap: Record<string, string> = {
+                level: 'level',
+                kills: 'total_kills',
+                bosses: 'highest_boss_tier',
+                credits: 'net_worth',
+                legendaries: 'legendary_items',
+                dps: 'xp',
+                power: 'total_items',
+                endless: 'highest_boss_tier',
+                crafts: 'total_mastery_xp',
+                collections: 'highest_mastery_level',
+              };
+              const chefKey = chefMetricMap[activeStat] ?? 'level';
+              const liveRows = state.liveLeaderboards?.[chefKey] ?? state.liveLeaderboards?.level ?? [];
+              if (liveRows.length === 0) {
+                return `<div style="font-size:10.5px;color:var(--text-muted);padding:8px">Tap ↻ to load live Chef standings for ${escHtml(board.label)}.</div>`;
+              }
+              return liveRows
+                .map((row) => {
+                  const isSelf = Boolean(state.account.id && row.playerId === state.account.id);
+                  return `
+                    <div class="row-between" style="background:${isSelf ? 'rgba(63,214,232,0.12)' : 'var(--panel-lo)'};border:1px solid ${isSelf ? 'var(--cyan)' : 'var(--border)'};padding:5px 7px;border-radius:3px;gap:6px">
+                      <div class="row" style="gap:6px;min-width:0">
+                        <span style="font-family:var(--font-mono);font-size:10.5px;font-weight:700;min-width:24px;color:${row.rank <= 3 ? 'var(--r-legendary)' : 'var(--text-dim)'}">#${row.rank}</span>
+                        <div style="min-width:0">
+                          <div style="font-size:11.5px;font-weight:700">
+                            ${isSelf ? `<span style="color:var(--cyan)">${escHtml(row.handle)} (YOU)</span>` : handleLink(row.handle)}
+                          </div>
+                        </div>
+                      </div>
+                      <div class="row" style="gap:8px;flex-shrink:0;font-size:10.5px">
+                        <strong style="font-family:var(--font-mono);color:var(--amber)">${fmtNum(row.value)}</strong>
+                        ${isSelf ? '<span class="tag cyan" style="font-size:8px">YOU</span>' : ''}
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('');
+            }
+            return board.rows
+              .map(
+                (row) => `
+              <div class="row-between" style="background:${row.isSelf ? 'rgba(63,214,232,0.12)' : 'var(--panel-lo)'};border:1px solid ${row.isSelf ? 'var(--cyan)' : row.isRival ? 'rgba(255,85,102,0.45)' : 'var(--border)'};padding:5px 7px;border-radius:3px;gap:6px">
+                <div class="row" style="gap:6px;min-width:0">
+                  <span style="font-family:var(--font-mono);font-size:10.5px;font-weight:700;min-width:24px;color:${row.rank <= 3 ? 'var(--r-legendary)' : 'var(--text-dim)'}">#${row.rank}</span>
+                  <div style="min-width:0">
+                    <div style="font-size:11.5px;font-weight:700">
+                      ${row.isSelf ? `<span style="color:var(--cyan)">${escHtml(row.handle)} (YOU)</span>` : handleLink(row.handle)}
+                      ${row.isRival ? '<span class="tag red" style="font-size:8px">RIVAL</span>' : row.isFollowed ? '<span class="tag cyan" style="font-size:8px">FOLLOW</span>' : ''}
+                    </div>
                   </div>
                 </div>
+                <div class="row" style="gap:8px;flex-shrink:0;font-size:10.5px">
+                  <strong style="font-family:var(--font-mono);color:var(--amber)">${escHtml(formatLeaderboardValue(board.id, row.value))}</strong>
+                  <span style="min-width:54px;text-align:right">${row.isSelf ? '<span class="tag cyan" style="font-size:8px">YOU</span>' : fmtSignedDelta(row.myDeltaVsThem)}</span>
+                </div>
               </div>
-              <div class="row" style="gap:8px;flex-shrink:0;font-size:10.5px">
-                <strong style="font-family:var(--font-mono);color:var(--amber)">${escHtml(formatLeaderboardValue(board.id, row.value))}</strong>
-                <span style="min-width:54px;text-align:right">${row.isSelf ? '<span class="tag cyan" style="font-size:8px">YOU</span>' : fmtSignedDelta(row.myDeltaVsThem)}</span>
-              </div>
-            </div>
-          `,
-            )
-            .join('')}
+            `,
+              )
+              .join('');
+          })()}
         </div>
       `
           : sub === 'bounties'
@@ -1039,14 +1082,17 @@ function renderStandings(state: GameState, stats: ComputedStats, ui: HunterUiSta
 }
 
 function renderCollections(state: GameState, ui: HunterUiState): string {
-  const sub = ui.collectionsSub ?? 'museum';
+  const isLive = isLiveBackendMode();
+  const sub = ui.collectionsSub === 'glitch' && isLive ? 'proofs' : (ui.collectionsSub ?? 'museum');
   const h = state.hunters[state.activeHunterId];
   const pinned = h.pinnedTrophies ?? [];
+  const pinnedWeaponIds = h.pinnedWeaponIds ?? [];
   const categories: Array<'Weapons' | 'Bosses' | 'Zones' | 'Foundry' | 'Relics'> = ['Weapons', 'Bosses', 'Zones', 'Foundry', 'Relics'];
-  const legCount = state.lifetime.legendariesFound;
-  const bossCount = state.run.bossFirstClearedIds.length;
-  const frameCount = Math.min(36, state.collections.length * 2 + 4);
-  const eliteCount = Math.min(7, Math.floor(state.lifetime.totalKills / 5));
+  const discoveredSet = new Set(state.collections);
+  const legCount = PROOF_CATALOG.filter((p) => p.family === 'legendary_effect' && discoveredSet.has(p.index)).length;
+  const bossCount = PROOF_CATALOG.filter((p) => p.family === 'boss' && discoveredSet.has(p.index)).length;
+  const frameCount = PROOF_CATALOG.filter((p) => p.family === 'weapon_frame' && discoveredSet.has(p.index)).length;
+  const eliteCount = PROOF_CATALOG.filter((p) => p.family === 'named_elite' && discoveredSet.has(p.index)).length;
   const museum = state.social.glitchMuseum ?? [];
   const allMuseumEntries = buildCollectionMuseum(state);
   const discoveredTotal = allMuseumEntries.filter((e) => e.discovered).length;
@@ -1055,7 +1101,7 @@ function renderCollections(state: GameState, ui: HunterUiState): string {
     <div class="seg-bar">
       <button class="seg-btn ${sub === 'museum' ? 'active' : ''}" data-collections-sub="museum">Museum (${discoveredTotal}/${allMuseumEntries.length})</button>
       <button class="seg-btn ${sub === 'proofs' ? 'active' : ''}" data-collections-sub="proofs">Proofs (${state.collections.length}/81)</button>
-      <button class="seg-btn ${sub === 'glitch' ? 'active' : ''}" data-collections-sub="glitch">Glitch (${museum.length})</button>
+      ${isLive ? '' : `<button class="seg-btn ${sub === 'glitch' ? 'active' : ''}" data-collections-sub="glitch">Glitch (${museum.length})</button>`}
     </div>
   `;
 
@@ -1227,13 +1273,45 @@ function renderCollections(state: GameState, ui: HunterUiState): string {
     `;
   }).join('');
 
+  const ownedWeapons = state.inventory.filter((it) => it.slot === 'primary' || it.slot === 'secondary' || it.slot === 'heavy');
+  const trophyShelfHtml = isLive
+    ? `
+      <div class="panel-hi stack" style="gap:4px;border-color:var(--cyan)">
+        <div class="row-between">
+          <span class="section-title" style="color:var(--cyan)">Trophy Shelf · Pinned Weapons (${pinnedWeaponIds.length}/3)</span>
+          <span class="tag cyan" style="font-size:8.5px">Public Profile</span>
+        </div>
+        ${
+          ownedWeapons.length === 0
+            ? '<div style="font-size:10px;color:var(--text-muted)">Acquire weapons to pin up to 3 to your public Trophy Shelf.</div>'
+            : `<div class="stack" style="gap:3px">${ownedWeapons
+                .slice(0, 8)
+                .map((w) => {
+                  const isPinnedWep = pinnedWeaponIds.includes(w.id);
+                  return `
+                    <div class="row-between" style="padding:3px 6px;background:var(--panel-lo);border:1px solid ${isPinnedWep ? 'var(--cyan)' : 'var(--border)'};border-radius:3px;gap:6px">
+                      <div style="min-width:0;flex:1">
+                        <div class="${rarityClass(w.rarity)}" style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(w.name)}</div>
+                        <div style="font-size:9px;color:var(--text-dim)">Lv.${w.level} · ${w.stats.power} PWR</div>
+                      </div>
+                      <button class="btn btn-xs ${isPinnedWep ? 'btn-cyan' : ''}" data-toggle-pin-weapon="${w.id}" style="flex-shrink:0">${isPinnedWep ? '★ Pinned' : 'Pin'}</button>
+                    </div>
+                  `;
+                })
+                .join('')}</div>`
+        }
+      </div>
+    `
+    : '';
+
   return `
     <div class="panel stack">
       ${subNav}
       <div class="row-between">
         <span class="section-title">Collection Proofs (${state.collections.length}/81)</span>
-        <span class="tag amber">Cores: ${state.wallet.legendaryCores} · Pinned ${pinned.length}/3</span>
+        <span class="tag amber">Cores: ${state.wallet.legendaryCores} · Pinned ${isLive ? pinnedWeaponIds.length : pinned.length}/3</span>
       </div>
+      ${trophyShelfHtml}
 
       <div class="grid-2" style="gap:4px">
         ${categories

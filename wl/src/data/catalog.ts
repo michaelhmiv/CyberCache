@@ -2068,35 +2068,93 @@ export interface ProofDef {
   category: 'Weapons' | 'Bosses' | 'Zones' | 'Foundry' | 'Relics';
   desc: string;
   sourceHint: string;
+  family?: 'legendary_effect' | 'boss' | 'weapon_frame' | 'named_elite';
+  entryKey?: string;
 }
 
-const PROOF_CATEGORIES: ProofDef['category'][] = ['Weapons', 'Bosses', 'Zones', 'Foundry', 'Relics'];
-const PROOF_ADJECTIVES = ['Pneumatic', 'Scorched', 'Arc-Forged', 'Aegis', 'Rust-Etched', 'Sovereign', 'Cryo-Sealed', 'Corrosive', 'Amber'];
-const PROOF_NOUNS = ['Rivet', 'Chassis', 'Relay', 'Goliath Core', 'Cipher', 'Piston', 'Beacon', 'Totem', 'Manifold'];
+const CANONICAL_NAMED_ELITES: ReadonlyArray<{ areaId: string; areaName: string; eliteName: string }> = [
+  { areaId: 'dustwaste_frontier', areaName: 'Dustwaste Frontier', eliteName: 'Silt Marshal' },
+  { areaId: 'redline_circuit', areaName: 'Redline Circuit', eliteName: 'Pursuit Prime' },
+  { areaId: 'ironwood_bastion', areaName: 'Ironwood Bastion', eliteName: 'Thornwarden' },
+  { areaId: 'blastforge_yards', areaName: 'BlastForge Yards', eliteName: 'Slag Herald' },
+  { areaId: 'prismatek_reactor', areaName: 'Prismatek Reactor', eliteName: 'Phase Revenant' },
+  { areaId: 'throwtech_dumpnet', areaName: 'ThrowTech Dumpnet', eliteName: 'Heap Warden' },
+  { areaId: 'helixworks_labyrinth', areaName: 'HelixWorks Labyrinth', eliteName: 'Specimen Zero' },
+];
 
-export const PROOF_CATALOG: ProofDef[] = Array.from({ length: 81 }, (_, idx) => {
-  const cat = PROOF_CATEGORIES[idx % PROOF_CATEGORIES.length];
-  const adj = PROOF_ADJECTIVES[Math.floor(idx / 9) % PROOF_ADJECTIVES.length];
-  const noun = PROOF_NOUNS[idx % PROOF_NOUNS.length];
-  const sector = Math.floor(idx / 9) + 1;
-  const sourceHint =
-    cat === 'Bosses'
-      ? `Boss Drops · Defeat Foundry Boss #${(idx % 13) + 1} or Crack CyberCache`
-      : cat === 'Weapons'
-        ? `Legendary Weapon Drops · Roam Zones Lv.${sector * 5}+ & Cache-Forge`
-        : cat === 'Zones'
-          ? `Zone Exploration · Roam Sector ${sector} or Push Endless D-${sector * 5}`
-          : cat === 'Foundry'
-            ? `Workshop Crafting · Forge Frames & Standing Orders at Bench`
-            : `Deep Relics · Roaming Area Extraction Passes & Relic Blueprints`;
-  return {
-    index: idx,
-    name: `${adj} ${noun} #${idx + 1}`,
-    category: cat,
-    desc: `Verified ${cat} field proof logged from Scrapyard Sector ${sector}.`,
-    sourceHint,
-  };
-});
+const CANONICAL_WEAPON_TYPE_KEYS: ReadonlyArray<{ key: string; label: string }> = [
+  { key: 'Pistol', label: 'Pistol' },
+  { key: 'SMG', label: 'SMG' },
+  { key: 'AssaultRifle', label: 'Assault Rifle' },
+  { key: 'Shotgun', label: 'Shotgun' },
+  { key: 'Sniper', label: 'Sniper' },
+  { key: 'Launcher', label: 'Launcher' },
+];
+
+const CANONICAL_MFG_KEYS: ReadonlyArray<{ key: string; label: string }> = [
+  { key: 'Redline', label: 'Redline' },
+  { key: 'Ironwood', label: 'Ironwood' },
+  { key: 'BlastForge', label: 'BlastForge' },
+  { key: 'Prismatek', label: 'Prismatek' },
+  { key: 'ThrowTech', label: 'ThrowTech' },
+  { key: 'HelixWorks', label: 'HelixWorks' },
+];
+
+export const PROOF_CATALOG: ProofDef[] = (() => {
+  const entries: ProofDef[] = [];
+  let idx = 0;
+  // 0..24: 25 Legendary Effects
+  for (const eff of ALL_LEGENDARY_EFFECTS) {
+    entries.push({
+      index: idx++,
+      name: eff.name,
+      category: 'Relics',
+      desc: eff.desc,
+      sourceHint: eff.cacheForgeEligible ? 'Cache-Forged or Boss Drops' : 'Boss Drop Exclusive',
+      family: 'legendary_effect',
+      entryKey: eff.id,
+    });
+  }
+  // 25..37: 13 Foundry Bosses
+  for (const b of BOSSES) {
+    entries.push({
+      index: idx++,
+      name: b.name,
+      category: 'Bosses',
+      desc: `${b.title} · Tier ${b.order} (Lv.${b.level})`,
+      sourceHint: `Defeat ${b.name} in the Boss Arena`,
+      family: 'boss',
+      entryKey: b.id,
+    });
+  }
+  // 38..73: 36 Legendary Weapon Frames (6 weapon types × 6 manufacturers)
+  for (const wt of CANONICAL_WEAPON_TYPE_KEYS) {
+    for (const mfg of CANONICAL_MFG_KEYS) {
+      entries.push({
+        index: idx++,
+        name: `${mfg.label} ${wt.label}`,
+        category: 'Weapons',
+        desc: `Legendary ${wt.label} forged by ${mfg.label}.`,
+        sourceHint: `Acquire any Legendary ${mfg.label} ${wt.label}`,
+        family: 'weapon_frame',
+        entryKey: `${wt.key}:${mfg.key}`,
+      });
+    }
+  }
+  // 74..80: 7 Named Elites
+  for (const ne of CANONICAL_NAMED_ELITES) {
+    entries.push({
+      index: idx++,
+      name: ne.eliteName,
+      category: 'Zones',
+      desc: `Named elite of ${ne.areaName}.`,
+      sourceHint: `Down an elite escalation while roaming ${ne.areaName}`,
+      family: 'named_elite',
+      entryKey: ne.areaId,
+    });
+  }
+  return entries;
+})();
 
 export const APP_VERSION = 'v1.6.0';
 
