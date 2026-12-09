@@ -1075,6 +1075,8 @@ function renderModeWorkspace(
   const activeJob = state.craft.jobs.find((j) => j.status === 'running');
   const isServiceActive = Boolean(isWorkshopRunning && activeJob && activeJob.kind !== 'craft');
   const isWide = state.craft.benchTimeBankSec > 0;
+  // CrazyGames Basic phase: the rewarded +1h Bank button is not rendered.
+  const hideRewardedAds = FEATURE_FLAGS.crazyGamesBasicPhase;
   const runLim = state.craft.benchRunningLimit ?? (isWide ? 3 : 1);
   const qLim = state.craft.benchQueueLimit ?? (isWide ? 15 : 5);
   const bankHrs = (state.craft.benchTimeBankSec / 3600).toFixed(1);
@@ -1162,7 +1164,7 @@ function renderModeWorkspace(
             </div>
           </div>
           <div class="row" style="gap:3px">
-            <button class="btn btn-xs btn-cyan" data-bank-ad-bench="1" title="Optional rewarded ad: +1h Bench Bank (${bankCapHrs}h cap)">+1h Bank</button>
+            ${hideRewardedAds ? '' : `<button class="btn btn-xs btn-cyan" data-bank-ad-bench="1" title="Optional rewarded ad: +1h Bench Bank (${bankCapHrs}h cap)">${icon('video', 11)} Watch Video Ad: +1h Bank</button>`}
             <button class="btn btn-xs ${ocReady ? 'btn-cyan' : ''}" data-trigger-overclock="1" ${ocReady ? '' : 'disabled'} title="Fixer Overclock (100% charge): instantly completes the in-progress unit on active benches">
               ${ocReady ? 'Overclock' : `OC ${Math.floor(state.craft.fixerOverclockPct)}%`}
             </button>
@@ -1369,6 +1371,9 @@ function renderModeWorkspace(
 }
 
 function renderQuickLaunchDeck(state: GameState, stats: ComputedStats, meta: HomeComputedMeta): string {
+  // CrazyGames Basic phase: no Free Boost badges and no free-ad banner copy
+  // (the vault banner still opens the modal for the Cache Key path).
+  const hideRewardedAds = FEATURE_FLAGS.crazyGamesBasicPhase;
   const activeRes = RESEARCH_COURSES.find((c) => c.id === state.research.activeCourseId);
   const doneCourse = state.research.justCompletedCourseId ? RESEARCH_COURSES.find((c) => c.id === state.research.justCompletedCourseId) : null;
   const resPct = activeRes ? Math.min(100, Math.round((state.research.elapsedSec / activeRes.durationSec) * 100)) : 0;
@@ -1409,12 +1414,12 @@ function renderQuickLaunchDeck(state: GameState, stats: ComputedStats, meta: Hom
               Crack CyberCache Vault
             </div>
             <div style="font-size:10.5px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-              ${state.wallet.cacheKeys > 0 ? `${state.wallet.cacheKeys} Key${state.wallet.cacheKeys > 1 ? 's' : ''} ready · Rare / Epic / Legendary Gear` : state.market.adCacheReadyAt <= Date.now() ? 'Free Ad Cache Ready · Tap to Crack Vault' : 'Earn Keys from Bosses, Dispatch & Market'}
+              ${state.wallet.cacheKeys > 0 ? `${state.wallet.cacheKeys} Key${state.wallet.cacheKeys > 1 ? 's' : ''} ready · Rare / Epic / Legendary Gear` : !hideRewardedAds && state.market.adCacheReadyAt <= Date.now() ? 'Free Cache Ready · Watch a Video Ad to Open' : 'Earn Keys from Bosses, Dispatch & Market'}
             </div>
           </div>
         </div>
         <span class="btn btn-xs ${state.wallet.cacheKeys > 0 ? 'btn-primary' : 'btn-cyan'}" style="flex-shrink:0;pointer-events:none">
-          ${state.wallet.cacheKeys > 0 ? `Open (${state.wallet.cacheKeys})` : state.market.adCacheReadyAt <= Date.now() ? 'Free Open' : 'Vault →'}
+          ${state.wallet.cacheKeys > 0 ? `Open (${state.wallet.cacheKeys})` : !hideRewardedAds && state.market.adCacheReadyAt <= Date.now() ? 'Watch Ad' : 'Vault →'}
         </span>
       </button>
 
@@ -1435,14 +1440,14 @@ function renderQuickLaunchDeck(state: GameState, stats: ComputedStats, meta: Hom
         <button class="btn btn-sm" data-go-tab="market">Market</button>
         <button class="btn btn-sm" data-open-modal="dispatch">Dispatch ${readyDispatch > 0 ? `<span class="tag green">${readyDispatch}</span>` : ''}</button>
         <div class="quick-btn-wrap">
-          ${state.wallet.cacheKeys <= 0 && state.market.adCacheReadyAt <= Date.now() ? '<span class="free-boost-badge" title="Optional rewarded ad: Open a Free CyberCache">Free Boost</span>' : ''}
+          ${!hideRewardedAds && state.wallet.cacheKeys <= 0 && state.market.adCacheReadyAt <= Date.now() ? '<span class="free-boost-badge" title="Optional rewarded ad: Open a Free CyberCache">Watch Video Ad</span>' : ''}
           <button class="btn btn-sm btn-cache-cta ${state.wallet.cacheKeys > 0 ? 'has-keys' : ''}" data-open-modal="crackCache">Cache (${state.wallet.cacheKeys})</button>
         </div>
         ${FEATURE_FLAGS.crews ? '<button class="btn btn-sm" data-open-modal="crew">Crew (4/4)</button>' : ''}
         <button class="btn btn-sm" data-go-tab="gear">Loadout ${stats.equippedCount}/7</button>
         <button class="btn btn-sm" data-go-hunter-sub="skills">Skills ${unspentPts > 0 ? `<span class="tag amber">${unspentPts}</span>` : ''}</button>
         <div class="quick-btn-wrap">
-          ${state.craft.benchTimeBankSec <= 0 ? '<span class="free-boost-badge" title="Optional rewarded ad: +1h Wide-Bench Bank Time">Free Boost</span>' : ''}
+          ${!hideRewardedAds && state.craft.benchTimeBankSec <= 0 ? '<span class="free-boost-badge" title="Optional rewarded ad: +1h Wide-Bench Bank Time">Watch Video Ad</span>' : ''}
           <button class="btn btn-sm" data-view-mode="craft">Workshop (${openCraft})</button>
         </div>
         <button class="btn btn-sm" data-open-modal="automation">Auto (${countActiveAutomations(state)})</button>

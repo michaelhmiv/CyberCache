@@ -12,6 +12,31 @@ export interface RewardedAdResult {
   reason?: string;
 }
 
+/**
+ * Player-safe toast copy for a not-rewarded attempt (consumes the adapter's
+ * RewardedAdResult; adapters own the reason strings, this only tidies the
+ * unavailable cases so the player is never left at a dead button):
+ *  - adblock-flavoured reasons become an explicit "unavailable (ad blocked)"
+ *    line plus the caller's alternative (Cache Key / normal bench work),
+ *    which stays fully available;
+ *  - generic "unavailable" reasons keep their wording and gain the same
+ *    alternative;
+ *  - any other adapter reason passes through untouched;
+ *  - a missing reason falls back to a plain not-completed line (never the
+ *    vague "skipped" copy).
+ */
+export function rewardedAdFailureToast(result: RewardedAdResult, alternative: string): string {
+  const reason = result.reason?.trim() ?? '';
+  if (reason && /ad\s*-?\s*block/i.test(reason)) {
+    return `Rewarded video ads are unavailable (ad blocked). ${alternative}`;
+  }
+  if (reason && /unavailable/i.test(reason)) {
+    return `${/[.!?]$/.test(reason) ? reason : `${reason}.`} ${alternative}`;
+  }
+  if (reason) return reason;
+  return `Rewarded video ad not completed. ${alternative}`;
+}
+
 export interface PlatformAdapter {
   readonly name: string;
   getPlatform(): PlatformKind;

@@ -3,6 +3,7 @@
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
 ## 2026-12-09 — Wasteland Loot live wiring: Slices 1–8 complete & Mock Retirement
+- **CrazyGames rewarded buttons say what they cost (slice 7)** — the two rewarded placements now label the exchange in plain sight instead of relying on hover text: the cache button reads "Watch Video Ad" behind a drawn video icon (a screen with a play triangle, added to the shared icon sheet), the sealed vault and the Home vault banner say to watch a video ad for the free cache, the Workshop's +1h Bank button reads "Watch Video Ad: +1h Bank", and the Free Boost badges print "Watch Video Ad" at the 11px type floor. The 25-second cooldown countdown and the Cache Key buttons beside the ad button are unchanged, and where a rewarded attempt comes back unavailable — the CrazyGames adapter's answer for an adblock stop or ads disabled in the session — the message now names the way around it (open with a Cache Key, or carry on at the bench) where the old copy only said the ad was "skipped". In a CrazyGames Basic-phase build the rewarded buttons and badges do not render at all — no dead ad buttons while ads are platform-disabled — while Cache Key opening and normal bench work stay fully available; Full-phase and non-CrazyGames builds render exactly as before, with the clearer labelling.
 - **CrazyGames channel approved** — DESIGN.md §12 now records the owner's adoption of all ten recommendations in "CrazyGames submission + SDK plan, 2026-12-09" (held outside this repo): CyberCache ships on CrazyGames as a third, hosted channel in two stages (Basic Launch with ads platform-disabled, then Full Launch on invitation), the rewarded-only law stands (the two existing rewarded placements are the only ads; no midgame or banners), Chef remains the only system of record, and there are no in-game purchases at launch on this channel.
 - **CrazyGames packaging (slice 1)** — the build can now produce a separate CrazyGames package (`VITE_BUILD_FLAVOUR=crazygames npm run build`): it writes `dist-crazygames/` plus `cybercache-crazygames.zip` with `index.html` at the archive root (38 files, 20,127,056 zip bytes measured), injects the CrazyGames SDK v3 script into that copy of `index.html` only, refuses a non-live (mock) backend, and warns when `VITE_CHEF_URL` is not set and the bundle would fall back to the production Chef default. Packaging only — no adapter or lifecycle wiring yet — and the normal `dist/` output is byte-for-byte unchanged.
 - **CrazyGames rewarded ads can be honoured by the server** — under the hood, the server's rewarded-ad gate now also accepts the exact CrazyGames attestation sentinels for the two existing placements (`crazygames-rewarded:ad_cache_crack` and `crazygames-rewarded:bench_time_bank_1h`) alongside AdMob unit ids, with the same 25-second per-account cooldown, nonce replay protection, and bench bank cap unchanged; look-alike strings still fail, and nothing changes for players until the CrazyGames client adapter lands.
@@ -521,9 +522,9 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 403 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 405 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-09** — 18 merges
+**2026-12-09** — 20 merges
 
 - #674 — Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration
 - #675 — Fix account deletion: migration 0108 restores cc_delete_account
@@ -543,6 +544,8 @@ _Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merge
 - #689 — fix(build): copy compliance pages + app-ads.txt into WL dist
 - #690 — docs(design): §12 capture — CrazyGames channel rulings (2026-12-09)
 - #691 — feat(build): CrazyGames flavour packaging (slice 1)
+- #692 — feat(server): CrazyGames ad-gate sentinel (slice 4)
+- #693 — feat(wl): CrazyGames platform adapter — rewarded, lifecycle, mute (slice 5)
 
 **2026-12-08** — 2 merges
 
