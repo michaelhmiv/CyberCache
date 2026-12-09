@@ -68,6 +68,14 @@
         {
           "number": 689,
           "title": "fix(build): copy compliance pages + app-ads.txt into WL dist"
+        },
+        {
+          "number": 690,
+          "title": "docs(design): §12 capture — CrazyGames channel rulings (2026-12-09)"
+        },
+        {
+          "number": 691,
+          "title": "feat(build): CrazyGames flavour packaging (slice 1)"
         }
       ]
     },
