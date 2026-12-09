@@ -2,7 +2,9 @@
 
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
-## 2026-12-09 — Wasteland Loot live wiring: Auth (Slice 1), Gear & Caches (Slice 2), Roaming Loop (Slice 3) & Hunters/Skills/Cache Rank/Research (Slice 4)
+## 2026-12-09 — Wasteland Loot live wiring: Auth (Slice 1), Gear & Caches (Slice 2), Roaming Loop (Slice 3), Hunters/Skills/Research (Slice 4) & Bosses/Endless/World Boss (Slice 5)
+
+- **Bosses, Endless mode & Weekly World Boss wired to Chef (Slice 5)** — boss attempts (`POST /api/verify-boss` with prepared belt consumables, risk stance, and `fireActionSkill` intent; atomic server resolution with local cosmetic playback and `leaveBossFight` playback skip only), Chaos Chamber Endless mode (`GET /api/endless/me`, `POST /api/endless/start`, paced `POST /api/endless/encounter`, and `POST /api/endless/bank` with server escrow and pause/resume), Weekly World Boss (`GET /api/world-boss/current`, `POST /api/world-boss/attempt`, `GET /api/world-boss/history`, canonical `wb_*` chassis/modifiers and 60/40 milestone table), and Action Skill arming (`triggerActionSkill` arms `fireActionSkill` for the next boss or endless call) now run live against Chef. Enforced Boss Intel Law by removing the local Endless EHP breakpoint/readiness readout in favor of factual scaling intel. Crafting workshop, extraction, dispatch, market, vendor, service boards, standing, contracts, and streaks remain on the hybrid mock until Slices 6–8 wire them.
 
 - **Hunters, skill trees, action skills, Cache Rank & research wired to Chef (Slice 4)** — starter/active hunter switching (`POST /api/action-skill/set-hunter` + `/api/runtime/items` loadout re-seating), skill node training and skill planner commits (`POST /api/ops/train-skill` across Chef's 88 canonical nodes with 1/3/5 costs and `level - 1` budget, no Paragon), per-hunter respec (`POST /api/ops/retrain` at `100 cr × points` server-charged), Action Skill state & selection (`GET /api/action-skill/me`, `POST /api/action-skill/select`), Cache Rank observe-and-grant reads and spends across the 7 canonical tracks (`GET /api/cache-rank/me`, `POST /api/cache-rank/spend`, no Meta-Perks), and Research enrollment, server-clock wall timers, and cancellation (`GET /api/research/me`, `POST /api/research/enroll`, `POST /api/research/cancel`, aligned to Chef's 12 canonical courses across 4 faculties) now run live against Chef. Bosses, endless, world boss, crafting, extraction, market, vendor, standing, dispatch, and contracts stay on the hybrid mock until Slices 5–8 wire them.
 
@@ -503,14 +505,16 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 389 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 391 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-09** — 4 merges
+**2026-12-09** — 6 merges
 
 - #674 — Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration
 - #675 — Fix account deletion: migration 0108 restores cc_delete_account
 - #676 — Wasteland Loot Wire-Up Slice 2: Gear, Loadout, Salvage, Reforge, Presets, Vehicles & Caches
 - #677 — Wasteland Loot Wire-Up Slice 3: Roaming Loop, 3s Tick Claims, Death/Resurrect & Offline Hold-and-Claim
+- #678 — Ops: migration probe/apply runner (production 0106+0107 gap found and closed)
+- #679 — Wasteland Loot Wire-Up Slice 4: Hunters, Skill Trees, Action Skills, Cache Rank & Research
 
 **2026-12-08** — 2 merges
 

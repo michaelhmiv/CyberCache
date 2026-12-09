@@ -585,6 +585,7 @@ export interface RunSession {
   kills: number;
   actionSkillCharge: number; // 0..100
   actionSkillActiveSec: number;
+  actionSkillArmed?: boolean;
   roamAreaId: string;
   sectorSeed: number;
   activeMutators: SectorMutatorId[];
@@ -807,7 +808,7 @@ export interface GameState {
   worldBoss: WeeklyWorldBossState;
 }
 
-export type WorldBossChassisId = 'foundry_leviathan' | 'void_choir' | 'thornmother' | 'storm_regent';
+export type WorldBossChassisId = 'wb_foundry_leviathan' | 'wb_void_choir' | 'wb_thornmother' | 'wb_storm_regent';
 
 export interface WorldBossAttackLogEntry {
   id: string;
@@ -820,10 +821,28 @@ export interface WorldBossAttackLogEntry {
   note: string;
 }
 
+export interface WorldBossHistorySummary {
+  weekKey: string;
+  chassisId: string;
+  totalDamage: number;
+  attemptsCount: number;
+  tiersClearedTotal: number;
+  settledAt: string | null;
+  payout?: {
+    personalMilestone: number;
+    creditsAwarded: number;
+    xpAwarded: number;
+    cacheKeysAwarded: number;
+  } | null;
+}
+
 export interface WeeklyWorldBossState {
   weekKey: string;
   chassisId: WorldBossChassisId;
   modifierIds: string[];
+  modifierDetails?: Array<{ id: string; name: string; intel: string }>;
+  chassisDossier?: string;
+  chassisMechanic?: { name: string; description: string };
   participants: number;
   priorMedianDamage: number;
   tier1Hp: number;
@@ -834,10 +853,12 @@ export interface WeeklyWorldBossState {
   personalDamage: number;
   attemptsDay: string;
   attemptsUsedToday: number;
+  dailyAttemptCap?: number;
   claimedPersonalMilestones: number[]; // indices 0..4 (1/3/6/12/25% of Tier 1 HP)
   tiersClearedPaid: number;
   weeklyKeysEarned: number; // hard cap 3/week
   recentAttackLog: WorldBossAttackLogEntry[];
+  history?: WorldBossHistorySummary[];
 }
 
 export interface MilestoneProgressState {

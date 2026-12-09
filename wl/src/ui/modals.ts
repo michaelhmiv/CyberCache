@@ -1042,14 +1042,23 @@ export function renderModal(
     case 'worldBoss': {
       const wb = state.worldBoss;
       const chassis = WORLD_BOSS_CHASSIS.find((c) => c.id === wb.chassisId) ?? WORLD_BOSS_CHASSIS[0];
-      const mods = wb.modifierIds
-        .map((id) => WORLD_BOSS_MODIFIERS.find((m) => m.id === id))
-        .filter((m): m is (typeof WORLD_BOSS_MODIFIERS)[number] => Boolean(m));
+      const mods =
+        wb.modifierDetails && wb.modifierDetails.length > 0
+          ? wb.modifierDetails.map((m) => {
+              const cat = WORLD_BOSS_MODIFIERS.find((x) => x.id === m.id);
+              return { id: m.id, name: m.name, desc: m.intel, tone: cat?.tone ?? ('amber' as const) };
+            })
+          : wb.modifierIds
+              .map((id) => WORLD_BOSS_MODIFIERS.find((m) => m.id === id))
+              .filter((m): m is (typeof WORLD_BOSS_MODIFIERS)[number] => Boolean(m));
       const hpPct = Math.max(0, Math.min(100, Math.round((wb.tierHpRemaining / Math.max(1, wb.tierHpMax)) * 100)));
       const nextTierHp = calcWorldBossTierHp(wb.tier1Hp, wb.currentTier + 1);
-      const attemptsLeft = Math.max(0, WORLD_BOSS_RULES.dailyAttemptLimit - wb.attemptsUsedToday);
+      const dailyCap = wb.dailyAttemptCap ?? WORLD_BOSS_RULES.dailyAttemptLimit;
+      const attemptsLeft = Math.max(0, dailyCap - wb.attemptsUsedToday);
       const personalPct = Math.min(100, (wb.personalDamage / Math.max(1, wb.tier1Hp)) * 100);
       const tiersCleared = Math.max(0, wb.currentTier - 1);
+      const dossierLine = wb.chassisDossier ?? chassis.lore;
+      const mechLine = wb.chassisMechanic ? `${wb.chassisMechanic.name}: ${wb.chassisMechanic.description}` : chassis.signatureMechanic;
 
       return {
         title: `Weekly World Boss · ${wb.weekKey}`,
@@ -1059,7 +1068,8 @@ export function renderModal(
               <div style="min-width:0">
                 <div style="font-size:9.5px;color:${chassis.accentHex};font-weight:700;text-transform:uppercase;letter-spacing:0.6px">Active Weekly Chassis · Tier ${wb.currentTier}</div>
                 <div style="font-weight:700;font-size:14px;color:var(--text)">${escHtml(chassis.name)}</div>
-                <div style="font-size:10px;color:var(--text-dim)">${escHtml(chassis.title)} · ${escHtml(chassis.lore)}</div>
+                <div style="font-size:10px;color:var(--text-dim)">${escHtml(dossierLine)}</div>
+                <div style="font-size:9.5px;color:var(--amber);margin-top:2px">${escHtml(mechLine)}</div>
               </div>
               <div class="stack" style="gap:3px;align-items:flex-end;flex-shrink:0">
                 <span class="tag green">Weak: ${ELEMENT_LABELS[chassis.weakness]}</span>
@@ -1104,11 +1114,11 @@ export function renderModal(
 
             <div class="row-between" style="gap:6px;margin-top:2px">
               <div style="font-size:10px;color:var(--text-dim)">
-                Daily Attempts: <strong style="color:${attemptsLeft > 0 ? 'var(--green)' : 'var(--red)'};font-family:var(--font-mono)">${attemptsLeft}/${WORLD_BOSS_RULES.dailyAttemptLimit}</strong>
+                Daily Attempts: <strong style="color:${attemptsLeft > 0 ? 'var(--green)' : 'var(--red)'};font-family:var(--font-mono)">${attemptsLeft}/${dailyCap}</strong>
                 · <span style="color:var(--cyan)">No consumables consumed</span>
               </div>
               <button class="btn btn-primary btn-sm" data-attack-world-boss="1" ${attemptsLeft <= 0 ? 'disabled' : ''}>
-                ${attemptsLeft > 0 ? 'Simulate Strike →' : '0/10 Left Today'}
+                ${attemptsLeft > 0 ? 'Strike World Boss →' : `0/${dailyCap} Left Today`}
               </button>
             </div>
           </div>
