@@ -6,6 +6,8 @@
  *   - dist/bundle.js   (esbuild bundle of wl/src/main.ts)
  *   - dist/index.html  (copied from wl/index.html)
  *   - dist/assets/     (copied from wl/assets/)
+ *   - dist/privacy-policy.html, dist/data-deletion.html, dist/support.html,
+ *     dist/app-ads.txt (copied from public/ — see below)
  */
 import { copyFileSync, cpSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -62,8 +64,27 @@ async function main() {
   copyFileSync(join(wlDir, 'index.html'), join(distDir, 'index.html'));
   cpSync(join(wlDir, 'assets'), join(distDir, 'assets'), { recursive: true });
 
+  // Compliance pages + app-ads.txt the Chef server serves from dist/
+  // even in app-only mode (COMPLIANCE_PAGES / APP_ADS_TXT_FILE in
+  // src/server/webClient.ts) — keep this list tied to those constants.
+  // Vite used to copy public/ into dist/ automatically; without this
+  // explicit copy the WL build ships a dist/ missing all four files
+  // and production 404s them (the Play privacy-policy rejection).
+  const publicDir = join(root, 'public');
+  for (const file of [
+    'privacy-policy.html',
+    'data-deletion.html',
+    'support.html',
+    'app-ads.txt',
+  ]) {
+    copyFileSync(join(publicDir, file), join(distDir, file));
+  }
+
   const sizeKb = (statSync(bundlePath).size / 1024).toFixed(1);
-  console.log(`build:wl complete -> dist/bundle.js (${sizeKb} kB), dist/index.html, dist/assets/`);
+  console.log(
+    `build:wl complete -> dist/bundle.js (${sizeKb} kB), dist/index.html, dist/assets/, ` +
+      'dist/{privacy-policy.html,data-deletion.html,support.html,app-ads.txt}',
+  );
 }
 
 main().catch((err) => {
