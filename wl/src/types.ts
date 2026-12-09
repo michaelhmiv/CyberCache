@@ -903,6 +903,15 @@ export interface WeeklyWorldBossState {
   history?: WorldBossHistorySummary[];
 }
 
+export interface GuidedMilestoneServerStatus {
+  current: number;
+  target: number;
+  completed: boolean;
+  claimed: boolean;
+  claimable: boolean;
+  claimedAt: string | null;
+}
+
 export interface MilestoneProgressState {
   claimedIds: string[];
   dismissed: boolean;
@@ -914,6 +923,10 @@ export interface MilestoneProgressState {
   cachesCracked: number;
   marketActionCount: number;
   cacheTokensSpent: number;
+  /** Server-authoritative per-milestone status from GET /api/milestones/me. */
+  serverStatus?: Record<string, GuidedMilestoneServerStatus>;
+  /** True once GET /api/milestones/me has hydrated in live mode. */
+  serverHydrated?: boolean;
 }
 
 export interface OnboardingState {

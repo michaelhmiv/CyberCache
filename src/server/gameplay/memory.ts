@@ -38,6 +38,7 @@ import {
   type ActionSkillFacts,
   type CacheRankFacts,
   type LoginStreakFacts,
+  type GuidedMilestoneFactRow,
   type ContractsFacts,
   type DispatchCandidateItem,
   type DispatchMissionRow,
@@ -176,6 +177,11 @@ import {
   resolveLoginStreakLevers,
   type LoginStreakLeverValues,
 } from '../../content/loginStreak';
+import {
+  GUIDED_MILESTONE_DEFS,
+  getGuidedMilestoneDef,
+  type GuidedMilestoneId,
+} from '../../content/guidedMilestones';
 import {
   RESEARCH_MASTERY_TRACK,
   computeResearchBonuses,
@@ -558,6 +564,18 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
   readonly standingDaily = new Map<string, number>();
   /** Manufacturer Standing weekly desk purchases (0043): `${playerId}:${manufacturer}:${isoWeek}:${kind}`. */
   readonly standingWeekly = new Set<string>();
+  /** Guided Milestone claims (0109): `${playerId}:${milestoneId}` → claim record. */
+  readonly guidedMilestoneClaims = new Map<string, {
+    claimed_at: string;
+    credits_awarded: number;
+    scrap_awarded: number;
+    cache_keys_awarded: number;
+    cache_rank_tokens_awarded: number;
+    fuel_cells_awarded: number;
+  }>();
+  /** Test hooks for predicates whose tables live on the write store in production. */
+  readonly milestoneEquipActors = new Set<string>();
+  readonly milestoneMarketActors = new Set<string>();
 
   constructor(
     private readonly now: () => Date = () => new Date(),
@@ -1238,6 +1256,148 @@ export class InMemoryChefGameplayStore implements ChefGameplayStore {
   // Mirrors cc_settle_research / cc_enroll_research /
   // cc_cancel_research: pure wall-clock progress, lazy settlement,
   // fee destroyed at enroll, cancel forfeits, NO player XP.
+
+  // ---------------------------------------------------------------------------
+  // Guided Milestones (migration 0109)
+  // ---------------------------------------------------------------------------
+
+  private isGuidedMilestoneCompleted(playerId: string, milestoneId: GuidedMilestoneId, p: InMemoryProfile): boolean {
+    switch (milestoneId) {
+      case 'ms_roam_kill':
+        return (this.contractStats.get(`${playerId}:combat.roaming_kills`) ?? 0) >= 1;
+      case 'ms_equip_upgrade':
+        return this.milestoneEquipActors.has(playerId);
+      case 'ms_first_boss': {
+        const defeated = Array.isArray((p.boss_state as Record<string, unknown>)?.defeatedBossIds)
+          ? ((p.boss_state as Record<string, unknown>).defeatedBossIds as unknown[])
+          : [];
+        return defeated.includes('dune_tyrant');
+      }
+      case 'ms_craft_item':
+        return this.craftJobs.some((j) => j.owner_user_id === playerId);
+      case 'ms_push_endless':
+        return this.endlessRuns.some((r) => r.user_id === playerId && r.depth_reached >= 1);
+      case 'ms_send_dispatch':
+        return this.dispatchMissions.some((m) => m.user_id === playerId);
+      case 'ms_start_research': {
+        if (this.researchEnrollments.has(playerId)) return true;
+        const comps = this.researchCompletions.get(playerId);
+        if (comps && comps.size > 0) return true;
+        for (const [k, v] of this.ledger.entries()) {
+          if (
+            k.includes(playerId) &&
+            v &&
+            typeof v === 'object' &&
+            (v as Record<string, unknown>).action_type === 'cc_enroll_research'
+          ) {
+            return true;
+          }
+        }
+        return false;
+      }
+      case 'ms_market_action':
+        return this.milestoneMarketActors.has(playerId);
+      case 'ms_cache_rank': {
+        const spends = p.cache_rank_spends ?? {};
+        const total = Object.values(spends).reduce((acc, v) => acc + (Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0), 0);
+        return total >= 1;
+      }
+      default:
+        return false;
+    }
+  }
+
+  async getGuidedMilestoneFacts(playerId: string): Promise<GuidedMilestoneFactRow[] | null> {
+    const p = this.profiles.get(playerId);
+    if (!p) return null;
+    return GUIDED_MILESTONE_DEFS.map((def) => {
+      const claim = this.guidedMilestoneClaims.get(`${playerId}:${def.id}`);
+      const done = Boolean(claim) || this.isGuidedMilestoneCompleted(playerId, def.id, p);
+      return {
+        id: def.id,
+        step: def.step,
+        current: done ? 1 : 0,
+        target: 1,
+        completed: done,
+        claimed: Boolean(claim),
+        claimed_at: claim?.claimed_at ?? null,
+      };
+    });
+  }
+
+  async claimGuidedMilestone(playerId: string, milestoneId: string): Promise<Json> {
+    const def = getGuidedMilestoneDef(milestoneId);
+    if (!def) throw new Error('Unknown milestone');
+    const p = this.requireProfile(playerId);
+    const key = `${playerId}:${def.id}`;
+    if (this.guidedMilestoneClaims.has(key)) {
+      throw new Error('Milestone already claimed');
+    }
+    if (!this.isGuidedMilestoneCompleted(playerId, def.id, p)) {
+      throw new Error('Milestone condition not met');
+    }
+
+    const claimedAt = this.now().toISOString();
+    this.guidedMilestoneClaims.set(key, {
+      claimed_at: claimedAt,
+      credits_awarded: def.rewards.credits,
+      scrap_awarded: def.rewards.scrap,
+      cache_keys_awarded: def.rewards.cacheKeys,
+      cache_rank_tokens_awarded: def.rewards.cacheRankTokens,
+      fuel_cells_awarded: def.rewards.fuelCells,
+    });
+
+    p.credits += def.rewards.credits;
+    if (def.rewards.scrap > 0) {
+      p.materials = {
+        ...p.materials,
+        Scrap: (p.materials.Scrap ?? 0) + def.rewards.scrap,
+      };
+    }
+    p.cache_tokens += def.rewards.cacheKeys;
+    p.cache_rank_tokens = (p.cache_rank_tokens ?? 0) + def.rewards.cacheRankTokens;
+    if (def.rewards.fuelCells > 0) {
+      p.consumables = {
+        ...p.consumables,
+        GenericFuelCell: (p.consumables.GenericFuelCell ?? 0) + def.rewards.fuelCells,
+      };
+      const existing = this.consumableBatches.find(
+        (b) =>
+          b.owner_user_id === playerId &&
+          b.consumable_type === 'GenericFuelCell' &&
+          b.quality_percent === 100,
+      );
+      if (existing) {
+        existing.quantity += def.rewards.fuelCells;
+      } else {
+        this.consumableBatches.push({
+          owner_user_id: playerId,
+          consumable_type: 'GenericFuelCell',
+          quality_percent: 100,
+          quantity: def.rewards.fuelCells,
+          created_at: claimedAt,
+        });
+      }
+    }
+
+    const milestones = (await this.getGuidedMilestoneFacts(playerId)) ?? [];
+    const rewards = {
+      credits: def.rewards.credits,
+      scrap: def.rewards.scrap,
+      cache_keys: def.rewards.cacheKeys,
+      cache_rank_tokens: def.rewards.cacheRankTokens,
+      fuel_cells: def.rewards.fuelCells,
+    };
+    const result: Json = {
+      action_type: 'cc_claim_guided_milestone',
+      milestone_id: def.id,
+      rewards,
+      profile: this.snapshot(p),
+      milestones: milestones as unknown as Json,
+    };
+    this.ledger.set(`guided-milestone:${playerId}:${def.id}`, result);
+    return result;
+  }
 
   /** cc_settle_research mirror: a due enrollment becomes a completion + the one-time mastery grant. */
   settleResearch(playerId: string): { course_id: string; completed_at: string; mastery_xp: number }[] {

@@ -10,7 +10,10 @@
 //   - Syndicate Wars & Allegiance
 //   - Market Extensions (Auctions, Buy Orders/WTB, Haggle Offers, Bundles)
 //   - Sector Mutators, Shifting Sub-Zones & Interactive Encounter Chains
-//   - Guided Milestones & Onboarding currency-minting claims (progress checklist ONLY in live mode)
+//   - Onboarding currency-minting claims (visual tour ONLY in live mode)
+//
+// Guided Milestones are server-backed (GET /api/milestones/me, POST /api/milestones/claim)
+// and enabled in live mode.
 
 declare const __WL_BACKEND_MODE__: string | undefined;
 
@@ -36,7 +39,7 @@ export interface WlFeatureFlags {
   readonly marketExtensions: boolean;
   /** Sector Mutators, Shifting Sub-Zones & Interactive Encounter Chains. */
   readonly sectorMutatorsAndEncounters: boolean;
-  /** Guided Milestones claim/mint button. False in live mode (progress checklist ONLY). */
+  /** Guided Milestones claim/mint button. Server-backed via /api/milestones/claim. */
   readonly milestonesClaim: boolean;
   /** Onboarding gift claim/mint button. False in live mode (visual tour ONLY). */
   readonly onboardingClaim: boolean;
@@ -53,7 +56,7 @@ export const FEATURE_FLAGS: WlFeatureFlags = (() => {
     syndicateWars: isMock,
     marketExtensions: isMock,
     sectorMutatorsAndEncounters: isMock,
-    milestonesClaim: isMock,
+    milestonesClaim: true,
     onboardingClaim: isMock,
   };
 })();

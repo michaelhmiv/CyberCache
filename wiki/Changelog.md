@@ -3,6 +3,7 @@
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
 ## 2026-12-09 — Wasteland Loot live wiring: Slices 1–8 complete & Mock Retirement
+- **Guided Milestones backend & live claim** — added server-authoritative Guided Milestones (`GET /api/milestones/me`, `POST /api/milestones/claim`, migration `0109_guided_milestones.sql`, `src/content/guidedMilestones.ts`). All 9 milestones evaluate purely from stored server state and grant their exact catalogued rewards (credits, unified Scrap, Cache Keys, Cache Rank tokens, and Generic Fuel Cells) atomically and once per player; `wl/` now renders server-evaluated progress and shows the Claim button only where the server reports a milestone complete and unclaimed.
 - Docs: DESIGN.md §12 decision capture for the Wasteland Loot wire-up (OD-1..OD-11, boss-ladder pacing, milestones treatment, production migration lesson); MECHANICS.md skill-point total corrected 303 → 406.
 
 - **Login Streak, Contracts, Collections, Standings, Profile Stats, Cosmetics, Push & Mock Retirement (Slice 8 — FINAL)** — the Wasteland Loot client is now 100% live against Chef for all shipped features. Wired daily login streaks (`GET /api/login-streak/me`, `POST /api/login-streak/claim` with 08:00 UTC rollover labeled in local time and quiet post-claim rendering), contracts (`GET /api/contracts/me`, `POST /api/contracts/claim` with auto-paid set bonuses, and per-contract `POST /api/contracts/reroll`), standings (`GET /api/leaderboard/weekly`, `GET /api/leaderboard`, `GET /api/mastery/summary`, `GET /api/cosmetics/looks`), Trophy Shelf weapon pinning (`POST /api/profile/showcase-pins` with owned weapon UUIDs), collections (`GET /api/collections/me`), lifetime profile stats (`GET /api/profile/stats`), public profile inspection (`GET /api/players/:id/public-profile`), read-only cosmetics (`GET /api/cosmetics/me`, keeping the 12 milestone skins device-local per OD-11), and push registration (`POST /api/push/register|disable`). Guided Milestones now render as a progress checklist only in live mode (no claim button, no client-minted rewards). Retired `LocalMockBackendAdapter` and `MockGameService` from the live adapter and production bundle completely; deferred prototype systems (Data Slots, Social Sphere, Crews, Duels, Bounties, Auctions/WTB/Haggle, Syndicate Wars, Sector Mutators/Encounters) are hidden behind feature flags and fail plainly with player-safe messages if called.
@@ -512,9 +513,9 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 395 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 396 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-09** — 10 merges
+**2026-12-09** — 11 merges
 
 - #674 — Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration
 - #675 — Fix account deletion: migration 0108 restores cc_delete_account
@@ -526,6 +527,7 @@ _Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merge
 - #681 — wl(slice-6): wire crafting workshop, extraction & dispatch
 - #682 — wl(slice-7): wire player market, vendor, service boards & manufacturer standing
 - #683 — wl(slice-8): wire streak, contracts, collections, standings, profile, cosmetics, push & retire mock
+- #684 — Docs: Wasteland Loot wire-up decision capture (DESIGN §12)
 
 **2026-12-08** — 2 merges
 

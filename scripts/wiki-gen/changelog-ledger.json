@@ -44,6 +44,10 @@
         {
           "number": 683,
           "title": "wl(slice-8): wire streak, contracts, collections, standings, profile, cosmetics, push & retire mock"
+        },
+        {
+          "number": 684,
+          "title": "Docs: Wasteland Loot wire-up decision capture (DESIGN §12)"
         }
       ]
     },

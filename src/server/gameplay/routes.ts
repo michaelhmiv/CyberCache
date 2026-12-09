@@ -39,6 +39,7 @@ import {
 } from '../routes/dispatch';
 import { createGetExtractionHandler, type ExtractionConfig } from '../routes/extraction';
 import { createClaimLoginStreakHandler, createGetLoginStreakHandler } from '../routes/loginStreak';
+import { createClaimMilestoneHandler, createGetMilestonesHandler } from '../routes/milestones';
 import { createClaimContractHandler, createGetContractsHandler, createRerollContractHandler } from '../routes/contracts';
 import {
   createCancelResearchHandler,
@@ -267,4 +268,19 @@ export function mountWorldBossRoutes(
   app.post('/api/world-boss/attempt', createWorldBossAttemptHandler(worldBossStore, gameplayStore, config));
   app.get('/api/world-boss/history', createGetWorldBossHistoryHandler(worldBossStore, config));
   console.log('[chef] world boss routes mounted: GET /api/world-boss/current, POST /api/world-boss/attempt, GET /api/world-boss/history (0107)');
+}
+
+/**
+ * Guided Milestones routes (migration 0109, owner-ruled 2026-12-09):
+ * server-evaluated progress read + atomic one-time claim on the
+ * gameplay store.
+ */
+export function mountMilestonesRoutes(
+  app: Express,
+  gameplayStore: ChefGameplayStore,
+  config: GameplayRoutesConfig,
+): void {
+  app.get('/api/milestones/me', createGetMilestonesHandler(gameplayStore, config));
+  app.post('/api/milestones/claim', createClaimMilestoneHandler(gameplayStore, config));
+  console.log('[chef] guided milestones routes mounted: GET /api/milestones/me, POST /api/milestones/claim (0109)');
 }

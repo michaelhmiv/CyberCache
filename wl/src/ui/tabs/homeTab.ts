@@ -159,7 +159,7 @@ function _renderOnboardingOrMilestoneBanner(state: GameState): string {
           <span style="color:var(--text-muted);font-size:9.5px">▸</span>
         </button>
         ${
-          canClaim && prog.ready
+          canClaim && prog.claimable
             ? `<button class="btn btn-xs btn-green" data-claim-milestone="${next.id}">Claim</button>`
             : `<button class="btn btn-xs btn-primary" data-go-milestone="${next.goAction}">Go</button>`
         }
@@ -167,7 +167,7 @@ function _renderOnboardingOrMilestoneBanner(state: GameState): string {
     `;
   }
 
-  const barPct = Math.round(((doneCount + (canClaim && prog.ready ? 0.5 : 0)) / total) * 100);
+  const barPct = Math.round(((doneCount + (canClaim && prog.claimable ? 0.5 : 0)) / total) * 100);
   return `
     <div class="milestone-banner ${prog.ready ? 'ready' : ''}" id="next-milestone-banner">
       <div class="row-between" style="gap:4px">
@@ -188,7 +188,7 @@ function _renderOnboardingOrMilestoneBanner(state: GameState): string {
           </div>
         </div>
         ${
-          canClaim && prog.ready
+          canClaim && prog.claimable
             ? `<button class="btn btn-xs btn-green pulse-new" data-claim-milestone="${next.id}" style="flex-shrink:0">Claim ✓</button>`
             : `<button class="btn btn-xs btn-primary" data-go-milestone="${next.goAction}" style="flex-shrink:0">${escHtml(next.goLabel)} →</button>`
         }

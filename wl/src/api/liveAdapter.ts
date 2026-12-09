@@ -571,6 +571,15 @@ export function mapErrorToPlayerMessage(
     if (error.code === 'unknown_course') {
       return 'Unknown research course.';
     }
+    if (error.code === 'milestone_already_claimed') {
+      return 'That milestone has already been claimed.';
+    }
+    if (error.code === 'milestone_not_complete') {
+      return 'Complete this milestone before claiming its reward.';
+    }
+    if (error.code === 'unknown_milestone') {
+      return 'Unknown milestone.';
+    }
     if (error.code === 'email_taken') return 'That email is already linked to another account.';
     if (error.code === 'identity_link_conflict') {
       return 'That sign-in method is already linked to another account.';
@@ -3812,6 +3821,34 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     if (profile.boss_state && typeof profile.boss_state === 'object') {
       applyBossStateFromProfile(profile.boss_state);
     }
+    scheduleMilestonesRefresh();
+  }
+
+  let lastMilestonesRefreshAt = 0;
+  let milestonesRefreshInFlight = false;
+  function scheduleMilestonesRefresh(): void {
+    const state = store.getState();
+    if (!state.milestones.serverHydrated) return;
+    if (state.milestones.claimedIds.length >= 9) return;
+    if (!http.session.getAccessTokenSync()) return;
+    const now = Date.now();
+    if (milestonesRefreshInFlight || now - lastMilestonesRefreshAt < 3000) return;
+    lastMilestonesRefreshAt = now;
+    milestonesRefreshInFlight = true;
+    void http
+      .request<ChefMilestonesResponse>('/milestones/me')
+      .then((res) => {
+        if (res) {
+          applyMilestonesView(res);
+          store.notifyExternalHydration();
+        }
+      })
+      .catch(() => {
+        // non-fatal background refresh
+      })
+      .finally(() => {
+        milestonesRefreshInFlight = false;
+      });
   }
 
   function applyItemRow(row: ChefItemRow | null | undefined): GearItem | null {
@@ -3991,6 +4028,47 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       tier?: number | null;
       creditsAwarded?: number;
       cacheKeysAwarded?: number;
+    };
+    profile?: ChefProfileRow | null;
+  }
+
+  interface ChefMilestoneRow {
+    id: string;
+    step: number;
+    title: string;
+    goalText: string;
+    current: number;
+    target: number;
+    completed: boolean;
+    claimed: boolean;
+    claimable: boolean;
+    claimedAt: string | null;
+    rewards?: {
+      credits?: number;
+      scrap?: number;
+      cacheKeys?: number;
+      cacheRankTokens?: number;
+      fuelCells?: number;
+    };
+  }
+
+  interface ChefMilestonesResponse {
+    verified?: boolean;
+    milestones?: ChefMilestoneRow[];
+    claimedIds?: string[];
+    completedCount?: number;
+    claimedCount?: number;
+    total?: number;
+  }
+
+  interface ChefMilestoneClaimResponse extends ChefMilestonesResponse {
+    milestoneId?: string;
+    rewards?: {
+      credits?: number;
+      scrap?: number;
+      cacheKeys?: number;
+      cacheRankTokens?: number;
+      fuelCells?: number;
     };
     profile?: ChefProfileRow | null;
   }
@@ -4262,6 +4340,32 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (idx !== undefined) idxSet.add(idx);
       }
       state.collections = [...idxSet].sort((a, b) => a - b);
+    }
+  }
+
+  function applyMilestonesView(res: ChefMilestonesResponse | null | undefined): void {
+    if (!res) return;
+    const state = store.getState();
+    const nextStatus: NonNullable<GameState['milestones']['serverStatus']> = {};
+    if (Array.isArray(res.milestones)) {
+      for (const row of res.milestones) {
+        if (!row?.id) continue;
+        nextStatus[row.id] = {
+          current: Math.max(0, Math.trunc(toFiniteNum(row.current) ?? 0)),
+          target: Math.max(1, Math.trunc(toFiniteNum(row.target) ?? 1)),
+          completed: row.completed === true,
+          claimed: row.claimed === true,
+          claimable: row.claimable === true,
+          claimedAt: typeof row.claimedAt === 'string' ? row.claimedAt : null,
+        };
+      }
+      state.milestones.serverStatus = nextStatus;
+      state.milestones.serverHydrated = true;
+    }
+    if (Array.isArray(res.claimedIds)) {
+      state.milestones.claimedIds = res.claimedIds.filter((id): id is string => typeof id === 'string');
+    } else if (Array.isArray(res.milestones)) {
+      state.milestones.claimedIds = res.milestones.filter((m) => m.claimed === true).map((m) => m.id);
     }
   }
 
@@ -4641,6 +4745,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       dispatchRes,
       loginStreakRes,
       contractsRes,
+      milestonesRes,
       collectionsRes,
       profileStatsRes,
       cosmeticsRes,
@@ -4662,6 +4767,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       http.request<ChefDispatchResponse>('/dispatch/me').catch(() => null),
       http.request<ChefLoginStreakResponse>('/login-streak/me').catch(() => null),
       http.request<ChefContractsResponse>('/contracts/me').catch(() => null),
+      http.request<ChefMilestonesResponse>('/milestones/me').catch(() => null),
       http.request<ChefCollectionsResponse>('/collections/me').catch(() => null),
       http.request<ChefProfileStatsResponse>('/profile/stats').catch(() => null),
       http.request<ChefCosmeticsMeResponse>('/cosmetics/me').catch(() => null),
@@ -4809,9 +4915,10 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         rule.enabled === false ? 'none' : fromChefRarity(rule.maxRarity ?? 'Common');
     }
 
-    // 8. Hydrate Slice 8 domain reads (login streak, contracts, collections, profile stats, cosmetics, mastery, weekly standings)
+    // 8. Hydrate Slice 8 domain reads (login streak, contracts, milestones, collections, profile stats, cosmetics, mastery, weekly standings)
     if (loginStreakRes?.loginStreak) applyLoginStreakView(loginStreakRes.loginStreak);
     if (contractsRes?.contracts) applyContractsBoard(contractsRes.contracts);
+    if (milestonesRes) applyMilestonesView(milestonesRes);
     if (collectionsRes) applyCollectionsData(collectionsRes);
     if (profileStatsRes) applyProfileStats(profileStatsRes);
     if (masteryRes) applyMasterySummary(masteryRes);
@@ -9021,10 +9128,42 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       ok: false,
       message: 'Rival Bounties are not available yet.',
     }),
-    claimMilestone: (_milestoneId: string): ActionResult => ({
-      ok: false,
-      message: 'Milestones track your progress only in live mode — rewards are earned directly from gameplay.',
-    }),
+    claimMilestone: async (milestoneId: string): Promise<ActionResult> => {
+      if (!milestoneId) return { ok: false, message: 'Select a milestone to claim.' };
+      try {
+        const res = await http.request<ChefMilestoneClaimResponse>('/milestones/claim', {
+          method: 'POST',
+          body: { milestoneId },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        applyMilestonesView(res);
+        store.notifyExternalHydration();
+        const rw = res?.rewards;
+        const parts: string[] = [];
+        const cr = Math.max(0, Math.trunc(toFiniteNum(rw?.credits) ?? 0));
+        const sc = Math.max(0, Math.trunc(toFiniteNum(rw?.scrap) ?? 0));
+        const keys = Math.max(0, Math.trunc(toFiniteNum(rw?.cacheKeys) ?? 0));
+        const tokens = Math.max(0, Math.trunc(toFiniteNum(rw?.cacheRankTokens) ?? 0));
+        const fuel = Math.max(0, Math.trunc(toFiniteNum(rw?.fuelCells) ?? 0));
+        if (cr > 0) parts.push(`+${cr.toLocaleString()} Cr`);
+        if (sc > 0) parts.push(`+${sc.toLocaleString()} Scrap`);
+        if (keys > 0) parts.push(`+${keys} Key${keys === 1 ? '' : 's'}`);
+        if (tokens > 0) parts.push(`+${tokens} Token${tokens === 1 ? '' : 's'}`);
+        if (fuel > 0) parts.push(`+${fuel} Fuel Cell${fuel === 1 ? '' : 's'}`);
+        return {
+          ok: true,
+          message: parts.length > 0 ? `Milestone Claimed: ${parts.join(' · ')}!` : 'Milestone claimed!',
+        };
+      } catch (err) {
+        // Refresh milestone state from server on refusal so UI stays in sync.
+        const fresh = await http.request<ChefMilestonesResponse>('/milestones/me').catch(() => null);
+        if (fresh) {
+          applyMilestonesView(fresh);
+          store.notifyExternalHydration();
+        }
+        return actionErrorResult(err, 'Could not claim milestone right now.');
+      }
+    },
     claimOnboardingStep: (): ActionResult => ({
       ok: false,
       message: 'Starter supplies are granted automatically by the server when your account is created.',
