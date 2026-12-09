@@ -20,6 +20,14 @@
         {
           "number": 677,
           "title": "Wasteland Loot Wire-Up Slice 3: Roaming Loop, 3s Tick Claims, Death/Resurrect & Offline Hold-and-Claim"
+        },
+        {
+          "number": 678,
+          "title": "Ops: migration probe/apply runner (production 0106+0107 gap found and closed)"
+        },
+        {
+          "number": 679,
+          "title": "Wasteland Loot Wire-Up Slice 4: Hunters, Skill Trees, Action Skills, Cache Rank & Research"
         }
       ]
     },

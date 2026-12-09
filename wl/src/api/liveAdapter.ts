@@ -1,4 +1,4 @@
-// Chef Live Adapter — Slices 1–4: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline + Hunters/Skills/Action Skills/Cache Rank/Research
+// Chef Live Adapter — Slices 1–5: Auth/Hydration + Gear/Vehicles/Caches + Roaming/3s Claims/Death/Offline + Hunters/Skills/Action Skills/Cache Rank/Research + Bosses/Endless/World Boss
 //
 // Slice 1 (Wired):
 //   - restoreSession, startSession, linkAccount, setUsername, signOutToGuest,
@@ -20,10 +20,10 @@
 //   - crackCacheBatch (sequential POST /api/ops/make-item, payment: 'key')
 // Slice 3 (Wired):
 //   - startMode('roam') (POST /api/activity/set, activity_kind: 'roaming_loot')
-//   - stopActiveMode (POST /api/activity/clear when stopping roam)
-//   - resumeLastAction (re-enters startMode('roam') when resuming roam)
+//   - stopActiveMode (POST /api/activity/clear when stopping roam/endless)
+//   - resumeLastAction (re-enters startMode('roam' | 'endless'))
 //   - selectRoamArea (POST /api/activity/set when roaming)
-//   - advanceTime (3s Chef claim scheduler, 1-20 tick batching, 409 watermark recovery; 1s visual beat only)
+//   - advanceTime (3s Chef claim scheduler, 1-20 tick batching, 409 watermark recovery; boss playback & endless encounter pacing; 1s visual beat only)
 //   - getServerTickIntervalSec (returns 3 — Chef authoritative tick cadence, OD-3)
 //   - getResurrectFee (derived from server death record areaId, matching resurrectionCostForArea)
 //   - resurrectNow (POST /api/resurrect, 'free' | 'paid', server death state authority)
@@ -36,9 +36,15 @@
 //   - toggleActionSkillSelected (POST /api/action-skill/select, GET /api/action-skill/me)
 //   - spendCacheRankToken (GET /api/cache-rank/me, POST /api/cache-rank/spend)
 //   - enrollResearch, cancelResearch (GET /api/research/me, POST /api/research/enroll, POST /api/research/cancel)
+// Slice 5 (Wired):
+//   - startMode('boss') (POST /api/verify-boss with prepared consumables, risk, fireActionSkill), leaveBossFight (playback skip only)
+//   - startMode('endless') (GET /api/endless/me, POST /api/endless/start, POST /api/endless/encounter), bankEndlessAndLeave (POST /api/endless/bank)
+//   - attackWorldBoss (GET /api/world-boss/current, POST /api/world-boss/attempt, GET /api/world-boss/history), syncSharedBackend('worldBoss')
+//   - triggerActionSkill (arms fireActionSkill intent consumed by boss/endless calls)
+//   - getBossEntryFee, getEndlessEntryFee, selectBoss, setRiskSetting
 //
-// Deliberately left mock (Slices 5-8): bosses, endless, world boss, crafting,
-// extraction, market, vendor, boards, standing, dispatch, contracts.
+// Deliberately left mock (Slices 6-8): crafting workshop, extraction, dispatch,
+// market, vendor, service boards, standing, contracts, streaks.
 // Those methods delegate to the internal MockGameService instance (hybrid pattern)
 // and are tagged with the slice that will wire them in SLICE_MAP.
 
@@ -67,12 +73,15 @@ import type {
   SyncTickBatch,
   Vehicle,
   WeaponType,
+  WorldBossChassisId,
+  WorldBossHistorySummary,
   WorldBossLiveState,
 } from '../types';
 import type { ActionResult, IGameService } from './service';
 import { MockGameService } from './mockService';
 import {
   ALL_LEGENDARY_EFFECTS,
+  BOSSES,
   CACHE_RANK_TRACKS,
   HUNTER_IDS,
   HUNTER_SKILL_TREES,
@@ -81,6 +90,7 @@ import {
   WEEKLY_RACES,
   WORLD_BOSS_CHASSIS,
   WORLD_BOSS_MODIFIERS,
+  WORLD_BOSS_RULES,
   xpToNextLevel,
 } from '../data/catalog';
 import {
@@ -1127,6 +1137,194 @@ interface ChefResearchResponse {
   profile?: ChefProfileRow | null;
 }
 
+interface ChefVerifyBossResponse {
+  verified?: boolean;
+  victory?: boolean;
+  pityIncremented?: boolean;
+  entryFee?: number;
+  creditsDelta?: number;
+  creditsReward?: number;
+  feeKind?: 'entry' | 'rematch' | null;
+  xpAwarded?: number;
+  scrapAwarded?: number;
+  unlockedBossId?: string | null;
+  bossVictoriesToday?: number;
+  consumedConsumables?: Record<string, number>;
+  items?: Array<Record<string, unknown>>;
+  result?: {
+    victory?: boolean;
+    durationSec?: number;
+    playerHpRemaining?: number;
+    bossHpRemaining?: number;
+  };
+  profile?: ChefProfileRow | null;
+  actionSkill?: ChefActionSkillView | null;
+  idempotentReplay?: boolean;
+}
+
+interface ChefEndlessRunRow {
+  id: string;
+  status?: string;
+  start_level?: number;
+  depth_reached?: number;
+  risk?: string;
+  prepared_consumables?: Record<string, number>;
+  escrow_credits?: number;
+  escrow_xp?: number;
+  escrow_scrap?: number;
+  started_at?: string;
+  ended_at?: string | null;
+}
+
+interface ChefEndlessPayout {
+  credits?: number;
+  xp?: number;
+  scrap?: number;
+  fraction?: number;
+}
+
+interface ChefEndlessMeResponse {
+  verified?: boolean;
+  intel?: {
+    entryFee?: { fee?: number; runsStartedToday?: number; multiplier?: number };
+    maxDepth?: number;
+    deathPayoutFraction?: number;
+  };
+  bestDepth?: number;
+  runsStartedToday?: number;
+  activeRun?: ChefEndlessRunRow | null;
+  actionSkill?: ChefActionSkillView | null;
+}
+
+interface ChefEndlessStartResponse {
+  verified?: boolean;
+  run?: ChefEndlessRunRow | null;
+  entryFee?: number;
+  runsStartedToday?: number;
+  abandonedSettlement?: unknown;
+  profile?: ChefProfileRow | null;
+  idempotentReplay?: boolean;
+}
+
+interface ChefEndlessEncounterResponse {
+  verified?: boolean;
+  victory?: boolean;
+  depth?: number;
+  encounter?: {
+    depth?: number;
+    name?: string;
+    isMilestone?: boolean;
+  };
+  rewards?: {
+    credits?: number;
+    xp?: number;
+    scrap?: number;
+  };
+  milestone?: boolean;
+  capReached?: boolean;
+  escrow?: {
+    credits?: number;
+    xp?: number;
+    scrap?: number;
+  };
+  runStatus?: string;
+  payout?: ChefEndlessPayout | null;
+  items?: Array<Record<string, unknown>>;
+  profile?: ChefProfileRow | null;
+  run?: ChefEndlessRunRow | null;
+  actionSkill?: ChefActionSkillView | null;
+  idempotentReplay?: boolean;
+}
+
+interface ChefEndlessBankResponse {
+  verified?: boolean;
+  ended?: boolean;
+  runId?: string;
+  depthReached?: number;
+  payout?: ChefEndlessPayout | null;
+  profile?: ChefProfileRow | null;
+  run?: ChefEndlessRunRow | null;
+  actionSkill?: ChefActionSkillView | null;
+  idempotentReplay?: boolean;
+}
+
+interface ChefWorldBossCycle {
+  isoWeek?: string;
+  weekKey?: string;
+  chassisId: string;
+  modifierIds?: string[];
+  tier1Hp: number;
+  currentTier: number;
+  tierHpMax: number;
+  tierHpRemaining: number;
+  tiersCleared?: number;
+  tiersClearedTotal?: number;
+  priorWeekParticipants?: number;
+  priorWeekMedianDamage?: number;
+  settledAt?: string | null;
+}
+
+interface ChefWorldBossContribution {
+  totalDamage?: number;
+  attemptsCount?: number;
+}
+
+interface ChefWorldBossCurrentResponse {
+  verified?: boolean;
+  cycle?: ChefWorldBossCycle | null;
+  chassis?: {
+    id: string;
+    name: string;
+    dossier?: string;
+    artKey?: string;
+    element?: string;
+    resistances?: string[];
+    weaknesses?: string[];
+    mechanic?: { id?: string; name: string; description: string; checkType?: string };
+  } | null;
+  modifiers?: Array<{ id: string; name: string; intel: string }>;
+  contribution?: ChefWorldBossContribution | null;
+  attemptsToday?: number;
+  dailyAttemptCap?: number;
+  personalMilestone?: number;
+  nextMilestone?: { milestone: number; damageRequired: number } | null;
+}
+
+interface ChefWorldBossAttemptResponse {
+  verified?: boolean;
+  damage?: number;
+  tiersCleared?: number;
+  currentTier?: number;
+  tierHpMax?: number;
+  tierHpRemaining?: number;
+  tiersClearedTotal?: number;
+  contribution?: ChefWorldBossContribution | null;
+  idempotentReplay?: boolean;
+  telemetry?: Record<string, unknown>;
+}
+
+interface ChefWorldBossHistoryRow {
+  isoWeek?: string;
+  weekKey?: string;
+  chassisId: string;
+  totalDamage?: number;
+  attemptsCount?: number;
+  tiersCleared?: number;
+  tiersClearedTotal?: number;
+  settledAt?: string | null;
+  payout?: {
+    personalMilestone?: number;
+    creditsAwarded?: number;
+    xpAwarded?: number;
+    cacheKeysAwarded?: number;
+  } | null;
+}
+
+interface ChefWorldBossHistoryResponse {
+  verified?: boolean;
+  history?: ChefWorldBossHistoryRow[];
+}
+
 type ChefSkillTreeName = 'Gunslinger' | 'Demolition' | 'Scavenger' | 'Fixer';
 
 const HUNTER_TO_CHEF_TREE: Record<HunterId, ChefSkillTreeName> = {
@@ -1641,9 +1839,9 @@ export const SLICE_MAP: Record<string, string> = {
   advanceTime: 'Slice 3 (Wired)',
   getServerTickIntervalSec: 'Slice 3 (Wired)',
   getResurrectFee: 'Slice 3 (Wired)',
-  startMode: 'Slice 3 (Wired — roam; bosses/endless/craft/extract remain mock)',
-  stopActiveMode: 'Slice 3 (Wired)',
-  resumeLastAction: 'Slice 3 (Wired)',
+  startMode: 'Slice 5 (Wired — roam, boss, endless; craft/extract remain mock)',
+  stopActiveMode: 'Slice 5 (Wired — roam, boss, endless)',
+  resumeLastAction: 'Slice 5 (Wired — roam, endless)',
   selectRoamArea: 'Slice 3 (Wired)',
   resurrectNow: 'Slice 3 (Wired)',
   claimOfflineRecap: 'Slice 3 (Wired)',
@@ -1659,13 +1857,15 @@ export const SLICE_MAP: Record<string, string> = {
   spendCacheRankToken: 'Slice 4 (Wired)',
   enrollResearch: 'Slice 4 (Wired)',
   cancelResearch: 'Slice 4 (Wired)',
-  // Slice 5: Bosses, Endless Mode & Weekly World Boss (MOCK)
-  selectBoss: 'Slice 5 (Bosses, Endless & World Boss)',
-  setRiskSetting: 'Slice 5 (Bosses, Endless & World Boss)',
-  leaveBossFight: 'Slice 5 (Bosses, Endless & World Boss)',
-  triggerActionSkill: 'Slice 5 (Bosses, Endless & World Boss)',
-  bankEndlessAndLeave: 'Slice 5 (Bosses, Endless & World Boss)',
-  attackWorldBoss: 'Slice 5 (Bosses, Endless & World Boss)',
+  // Slice 5: Bosses, Endless Mode & Weekly World Boss (WIRED)
+  getBossEntryFee: 'Slice 5 (Wired)',
+  getEndlessEntryFee: 'Slice 5 (Wired)',
+  selectBoss: 'Slice 5 (Wired)',
+  setRiskSetting: 'Slice 5 (Wired)',
+  leaveBossFight: 'Slice 5 (Wired)',
+  triggerActionSkill: 'Slice 5 (Wired)',
+  bankEndlessAndLeave: 'Slice 5 (Wired)',
+  attackWorldBoss: 'Slice 5 (Wired)',
   // Slice 6: Crafting Workshop, Extraction & Dispatch (MOCK)
   queueCraftRecipe: 'Slice 6 (Workshop, Extraction & Dispatch)',
   repeatLastCraft: 'Slice 6 (Workshop, Extraction & Dispatch)',
@@ -1718,7 +1918,7 @@ export const SLICE_MAP: Record<string, string> = {
   rerollContractSet: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
   claimWeeklyEarnings: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
   togglePinnedProof: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
-  syncSharedBackend: 'Slice 8 (Streaks, Contracts, Collections & Standings)',
+  syncSharedBackend: 'Slice 5 (Wired — worldBoss; market/standings remain mock until Slices 7–8)',
 };
 
 export interface LiveGameServiceConfig {
@@ -1778,6 +1978,355 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   function resetSlice4State(): void {
     activeResearchEnrollment = null;
     researchSettleInFlight = false;
+  }
+
+  // Slice 5 server-authority state (bosses, endless, world boss, action skill arming)
+  const ENDLESS_ENCOUNTER_INTERVAL_MS = 8_500;
+  let actionSkillArmed = false;
+  let bossAttemptInFlight = false;
+  let bossPlayback: {
+    bossId: string;
+    bossName: string;
+    victory: boolean;
+    elapsedSec: number;
+    durationSec: number;
+    startHp: number;
+    endHp: number;
+  } | null = null;
+  let bossVictoriesDayKey = new Date().toISOString().slice(0, 10);
+  let bossVictoriesTodayByBoss: Record<string, number> = {};
+  let endlessDayKey = new Date().toISOString().slice(0, 10);
+  let endlessRunsStartedToday = 0;
+  let endlessActiveRunId: string | null = null;
+  let endlessEncounterInFlight = false;
+  let endlessLastEncounterMs = 0;
+  let endlessBackoffUntilMs = 0;
+  let worldBossAttemptInFlight = false;
+
+  function resetSlice5State(): void {
+    actionSkillArmed = false;
+    bossAttemptInFlight = false;
+    bossPlayback = null;
+    bossVictoriesDayKey = new Date().toISOString().slice(0, 10);
+    bossVictoriesTodayByBoss = {};
+    endlessDayKey = new Date().toISOString().slice(0, 10);
+    endlessRunsStartedToday = 0;
+    endlessActiveRunId = null;
+    endlessEncounterInFlight = false;
+    endlessLastEncounterMs = 0;
+    endlessBackoffUntilMs = 0;
+    worldBossAttemptInFlight = false;
+  }
+
+  function utcDayKeyNow(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function normalizeWorldBossChassisId(raw: string | null | undefined): WorldBossChassisId {
+    if (!raw) return 'wb_foundry_leviathan';
+    const trimmed = raw.trim();
+    if (
+      trimmed === 'wb_foundry_leviathan' ||
+      trimmed === 'wb_void_choir' ||
+      trimmed === 'wb_thornmother' ||
+      trimmed === 'wb_storm_regent'
+    ) {
+      return trimmed;
+    }
+    const prefixed = `wb_${trimmed}` as WorldBossChassisId;
+    if (
+      prefixed === 'wb_foundry_leviathan' ||
+      prefixed === 'wb_void_choir' ||
+      prefixed === 'wb_thornmother' ||
+      prefixed === 'wb_storm_regent'
+    ) {
+      return prefixed;
+    }
+    return 'wb_foundry_leviathan';
+  }
+
+  function collectPreparedBeltConsumables(): Record<string, number> {
+    const state = mock.getState();
+    const prepared: Record<string, number> = {};
+    const beltStackIds = [state.belt.pre, state.belt.mid, state.belt.emergency];
+    for (const stackId of beltStackIds) {
+      if (!stackId) continue;
+      const stk = state.stacks.find((s) => s.id === stackId && s.category === 'consumable');
+      if (!stk || stk.qty <= 0) continue;
+      const nextCount = (prepared[stk.id] ?? 0) + 1;
+      if (nextCount <= stk.qty) {
+        prepared[stk.id] = nextCount;
+      }
+    }
+    return prepared;
+  }
+
+  function consumeFireActionSkillIntent(): boolean {
+    const state = mock.getState();
+    const h = state.hunters[state.activeHunterId];
+    const ready = Boolean(h?.actionSkillSelected) && state.run.actionSkillCharge >= 100;
+    const shouldFire = ready && (actionSkillArmed || state.run.actionSkillAutoFire);
+    if (actionSkillArmed) {
+      actionSkillArmed = false;
+      state.run.actionSkillArmed = false;
+    }
+    return shouldFire;
+  }
+
+  function applyBossStateFromProfile(bossState: Record<string, unknown> | null | undefined): void {
+    if (!bossState || typeof bossState !== 'object') return;
+    const state = mock.getState();
+    const unlockedIds = Array.isArray(bossState.unlockedBossIds)
+      ? bossState.unlockedBossIds.filter((id): id is string => typeof id === 'string')
+      : [];
+    const defeatedIds = Array.isArray(bossState.defeatedBossIds)
+      ? bossState.defeatedBossIds.filter((id): id is string => typeof id === 'string')
+      : [];
+    if (defeatedIds.length > 0 || Array.isArray(bossState.defeatedBossIds)) {
+      state.run.bossFirstClearedIds = [...defeatedIds];
+    }
+    let maxUnlockedIdx = 0;
+    for (const id of [...unlockedIds, ...defeatedIds]) {
+      const idx = BOSSES.findIndex((b) => b.id === id);
+      if (idx > maxUnlockedIdx) maxUnlockedIdx = idx;
+    }
+    state.run.unlockedBossIdx = maxUnlockedIdx;
+    if (bossState.pityCounters && typeof bossState.pityCounters === 'object') {
+      const nextFailures: Record<string, number> = {};
+      for (const [bossId, raw] of Object.entries(bossState.pityCounters as Record<string, unknown>)) {
+        const n = toFiniteNum(raw);
+        if (n !== null && n >= 0) nextFailures[bossId] = Math.trunc(n);
+      }
+      state.run.bossFailures = nextFailures;
+    }
+  }
+
+  function applyEndlessRunRow(run: ChefEndlessRunRow | null | undefined): void {
+    const state = mock.getState();
+    if (!run || (run.status && run.status !== 'active')) {
+      endlessActiveRunId = null;
+      return;
+    }
+    endlessActiveRunId = run.id;
+    const depth = toFiniteNum(run.depth_reached);
+    if (depth !== null) {
+      state.run.endlessDepth = Math.max(0, Math.trunc(depth));
+      if (state.run.endlessDepth > state.lifetime.bestEndlessDepth) {
+        state.lifetime.bestEndlessDepth = state.run.endlessDepth;
+      }
+    }
+    const cr = toFiniteNum(run.escrow_credits);
+    if (cr !== null) state.run.endlessEscrowCr = Math.max(0, Math.trunc(cr));
+    const scrap = toFiniteNum(run.escrow_scrap);
+    if (scrap !== null) state.run.endlessEscrowScrap = Math.max(0, Math.trunc(scrap));
+    const xp = toFiniteNum(run.escrow_xp);
+    if (xp !== null) state.run.endlessEscrowXp = Math.max(0, Math.trunc(xp));
+    if (typeof run.risk === 'string' && run.risk) {
+      state.run.riskSetting = fromChefRisk(run.risk);
+    }
+  }
+
+  function applyEndlessMeView(res: ChefEndlessMeResponse | null | undefined): void {
+    if (!res) return;
+    const state = mock.getState();
+    const today = utcDayKeyNow();
+    endlessDayKey = today;
+    const runsToday = toFiniteNum(res.runsStartedToday) ?? toFiniteNum(res.intel?.entryFee?.runsStartedToday);
+    if (runsToday !== null) {
+      endlessRunsStartedToday = Math.max(0, Math.trunc(runsToday));
+      state.run.endlessEntryToday = { day: today, count: endlessRunsStartedToday };
+    }
+    const best = toFiniteNum(res.bestDepth);
+    if (best !== null && best > state.lifetime.bestEndlessDepth) {
+      state.lifetime.bestEndlessDepth = Math.max(0, Math.trunc(best));
+    }
+    if (res.activeRun) {
+      applyEndlessRunRow(res.activeRun);
+    } else {
+      endlessActiveRunId = null;
+    }
+    if (res.actionSkill) {
+      applyActionSkillView(res.actionSkill);
+    }
+  }
+
+  function applyWorldBossCurrent(
+    res: ChefWorldBossCurrentResponse | null | undefined,
+    history?: ChefWorldBossHistoryRow[] | null,
+  ): void {
+    if (!res?.cycle) return;
+    const state = mock.getState();
+    const cycle = res.cycle;
+    const chassisId = normalizeWorldBossChassisId(res.chassis?.id ?? cycle.chassisId);
+    const modDetails = Array.isArray(res.modifiers)
+      ? res.modifiers.map((m) => ({ id: m.id, name: m.name, intel: m.intel }))
+      : undefined;
+    const modIds = modDetails
+      ? modDetails.map((m) => m.id)
+      : Array.isArray(cycle.modifierIds)
+        ? [...cycle.modifierIds]
+        : state.worldBoss.modifierIds;
+    const milestoneCount = Math.max(0, Math.trunc(toFiniteNum(res.personalMilestone) ?? 0));
+    const claimedPersonalMilestones: number[] = [];
+    for (let i = 0; i < milestoneCount; i += 1) {
+      claimedPersonalMilestones.push(i);
+    }
+    const dailyCap = Math.max(1, Math.trunc(toFiniteNum(res.dailyAttemptCap) ?? WORLD_BOSS_RULES.dailyAttemptLimit));
+    const attemptsToday = Math.max(0, Math.trunc(toFiniteNum(res.attemptsToday) ?? 0));
+    const personalDmg = Math.max(0, Math.trunc(toFiniteNum(res.contribution?.totalDamage) ?? 0));
+    const tier1Hp = Math.max(1, Math.trunc(toFiniteNum(cycle.tier1Hp) ?? state.worldBoss.tier1Hp));
+    const currentTier = Math.max(1, Math.trunc(toFiniteNum(cycle.currentTier) ?? 1));
+    const tierHpMax = Math.max(1, Math.trunc(toFiniteNum(cycle.tierHpMax) ?? tier1Hp));
+    const tierHpRemaining = Math.max(0, Math.trunc(toFiniteNum(cycle.tierHpRemaining) ?? tierHpMax));
+    const mappedHistory: WorldBossHistorySummary[] | undefined = Array.isArray(history)
+      ? history.map((row) => ({
+          weekKey: row.isoWeek ?? row.weekKey ?? '',
+          chassisId: row.chassisId,
+          totalDamage: Math.max(0, Math.trunc(toFiniteNum(row.totalDamage) ?? 0)),
+          attemptsCount: Math.max(0, Math.trunc(toFiniteNum(row.attemptsCount) ?? 0)),
+          tiersClearedTotal: Math.max(0, Math.trunc(toFiniteNum(row.tiersCleared ?? row.tiersClearedTotal) ?? 0)),
+          settledAt: row.settledAt ?? null,
+          payout: row.payout
+            ? {
+                personalMilestone: Math.max(0, Math.trunc(toFiniteNum(row.payout.personalMilestone) ?? 0)),
+                creditsAwarded: Math.max(0, Math.trunc(toFiniteNum(row.payout.creditsAwarded) ?? 0)),
+                xpAwarded: Math.max(0, Math.trunc(toFiniteNum(row.payout.xpAwarded) ?? 0)),
+                cacheKeysAwarded: Math.max(0, Math.trunc(toFiniteNum(row.payout.cacheKeysAwarded) ?? 0)),
+              }
+            : null,
+        }))
+      : state.worldBoss.history;
+
+    state.worldBoss = {
+      ...state.worldBoss,
+      weekKey: cycle.isoWeek ?? cycle.weekKey ?? state.worldBoss.weekKey,
+      chassisId,
+      modifierIds: modIds,
+      modifierDetails: modDetails ?? state.worldBoss.modifierDetails,
+      chassisDossier: res.chassis?.dossier ?? state.worldBoss.chassisDossier,
+      chassisMechanic: res.chassis?.mechanic
+        ? { name: res.chassis.mechanic.name, description: res.chassis.mechanic.description }
+        : state.worldBoss.chassisMechanic,
+      participants: Math.max(0, Math.trunc(toFiniteNum(cycle.priorWeekParticipants) ?? state.worldBoss.participants)),
+      priorMedianDamage: Math.max(0, Math.trunc(toFiniteNum(cycle.priorWeekMedianDamage) ?? state.worldBoss.priorMedianDamage)),
+      tier1Hp,
+      currentTier,
+      tierHpMax,
+      tierHpRemaining,
+      personalDamage: personalDmg,
+      attemptsDay: utcDayKeyNow(),
+      attemptsUsedToday: attemptsToday,
+      dailyAttemptCap: dailyCap,
+      claimedPersonalMilestones,
+      tiersClearedPaid: Math.max(
+        0,
+        Math.trunc(toFiniteNum(cycle.tiersCleared ?? cycle.tiersClearedTotal) ?? Math.max(0, currentTier - 1)),
+      ),
+      history: mappedHistory,
+    };
+  }
+
+  async function refreshWorldBossFromServer(): Promise<boolean> {
+    try {
+      const [currentRes, historyRes] = await Promise.all([
+        http.request<ChefWorldBossCurrentResponse>('/world-boss/current'),
+        http.request<ChefWorldBossHistoryResponse>('/world-boss/history?limit=6').catch(() => null),
+      ]);
+      if (currentRes?.cycle) {
+        applyWorldBossCurrent(currentRes, historyRes?.history ?? null);
+        mock.notifyExternalHydration();
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  async function advanceEndlessEncounter(): Promise<void> {
+    if (endlessEncounterInFlight || !endlessActiveRunId || !session.getAccessTokenSync()) return;
+    const state = mock.getState();
+    if (state.run.activeMode !== 'endless' || !state.run.running) return;
+    endlessEncounterInFlight = true;
+    endlessLastEncounterMs = Date.now();
+    const fireIntent = consumeFireActionSkillIntent();
+    try {
+      const res = await http.request<ChefEndlessEncounterResponse>('/endless/encounter', {
+        method: 'POST',
+        body: {
+          nonce: makeNonce('endless-enc'),
+          ...(fireIntent ? { fireActionSkill: true } : {}),
+        },
+      });
+      if (res?.profile) applyProfileSnapshot(res.profile);
+      if (res?.actionSkill) applyActionSkillView(res.actionSkill);
+      if (res?.run) applyEndlessRunRow(res.run);
+      if (res?.escrow) {
+        const cr = toFiniteNum(res.escrow.credits);
+        if (cr !== null) state.run.endlessEscrowCr = Math.max(0, Math.trunc(cr));
+        const sc = toFiniteNum(res.escrow.scrap);
+        if (sc !== null) state.run.endlessEscrowScrap = Math.max(0, Math.trunc(sc));
+        const xp = toFiniteNum(res.escrow.xp);
+        if (xp !== null) state.run.endlessEscrowXp = Math.max(0, Math.trunc(xp));
+      }
+      const reachedDepth = toFiniteNum(res?.depth) ?? toFiniteNum(res?.encounter?.depth) ?? toFiniteNum(res?.run?.depth_reached);
+      if (reachedDepth !== null) {
+        state.run.endlessDepth = Math.max(state.run.endlessDepth, Math.trunc(reachedDepth));
+        if (state.run.endlessDepth > state.lifetime.bestEndlessDepth) {
+          state.lifetime.bestEndlessDepth = state.run.endlessDepth;
+        }
+      }
+      if (Array.isArray(res?.items) && res.items.length > 0) {
+        const prevIds = new Set(state.inventory.map((it) => it.id));
+        const freshItems = await http.request<ChefItemRow[]>('/runtime/items').catch(() => null);
+        if (Array.isArray(freshItems)) {
+          applyItemsList(freshItems);
+          const newlyAdded = mock.getState().inventory.filter((it) => !prevIds.has(it.id));
+          if (newlyAdded.length > 0) {
+            state.run.endlessEscrowItems = [...newlyAdded, ...state.run.endlessEscrowItems].slice(0, 12);
+          }
+        }
+      }
+      const nextStatus = res?.runStatus ?? res?.run?.status ?? 'active';
+      if (nextStatus !== 'active') {
+        endlessActiveRunId = null;
+        state.run.running = false;
+        state.run.activeMode = null;
+        state.run.endlessEscrowCr = 0;
+        state.run.endlessEscrowScrap = 0;
+        state.run.endlessEscrowXp = 0;
+        state.run.endlessEscrowItems = [];
+        void refreshActivityLogFromServer(true);
+      } else {
+        const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
+        const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
+        mock.emitExternalFx({
+          kind: res?.victory ? 'kill' : 'shot',
+          element: primary?.element ?? 'kinetic',
+          rarity: primary?.rarity ?? 'common',
+        });
+      }
+      mock.notifyExternalHydration();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 429) {
+          endlessBackoffUntilMs = Date.now() + ENDLESS_ENCOUNTER_INTERVAL_MS;
+        } else if (err.status === 409) {
+          // Run ended or lost the action slot on the server — pause locally and sync /endless/me
+          state.run.running = false;
+          if (state.run.activeMode === 'endless') state.run.activeMode = null;
+          void http
+            .request<ChefEndlessMeResponse>('/endless/me')
+            .then((me) => {
+              applyEndlessMeView(me);
+              mock.notifyExternalHydration();
+            })
+            .catch(() => {});
+        }
+      }
+    } finally {
+      endlessEncounterInFlight = false;
+    }
   }
 
   function applySkillSpends(spends: Record<string, number> | null | undefined): void {
@@ -2226,6 +2775,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
       state.account.cacheRankPerks = perks;
     }
+    if (profile.boss_state && typeof profile.boss_state === 'object') {
+      applyBossStateFromProfile(profile.boss_state);
+    }
   }
 
   function applyItemRow(row: ChefItemRow | null | undefined): GearItem | null {
@@ -2387,18 +2939,30 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       initialBundleSettledForAccount = activeSession.account.id;
     }
 
-    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage, activity log, action skill, cache rank, research.
-    const [items, activity, snapshot, autoSalvageRes, activityLogPage, actionSkillRes, cacheRankRes, researchRes] =
-      await Promise.all([
-        http.request<ChefItemRow[]>('/runtime/items').catch(() => [] as ChefItemRow[]),
-        http.request<ChefActivityRow | null>('/activity/me').catch(() => null),
-        http.request<ChefSnapshotPayload | null>('/runtime/snapshot').catch(() => null),
-        http.request<ChefAutoSalvageResponse>('/profile/auto-salvage').catch(() => null),
-        http.request<ChefActivityLogPage>('/activity-log/me?limit=40').catch(() => null),
-        http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null),
-        http.request<ChefCacheRankResponse>('/cache-rank/me').catch(() => null),
-        http.request<ChefResearchResponse>('/research/me').catch(() => null),
-      ]);
+    // 2. Parallel canonical reads: runtime items, active activity, display snapshot, auto-salvage, activity log, action skill, cache rank, research, endless, world boss.
+    const [
+      items,
+      activity,
+      snapshot,
+      autoSalvageRes,
+      activityLogPage,
+      actionSkillRes,
+      cacheRankRes,
+      researchRes,
+      endlessRes,
+      worldBossRes,
+    ] = await Promise.all([
+      http.request<ChefItemRow[]>('/runtime/items').catch(() => [] as ChefItemRow[]),
+      http.request<ChefActivityRow | null>('/activity/me').catch(() => null),
+      http.request<ChefSnapshotPayload | null>('/runtime/snapshot').catch(() => null),
+      http.request<ChefAutoSalvageResponse>('/profile/auto-salvage').catch(() => null),
+      http.request<ChefActivityLogPage>('/activity-log/me?limit=40').catch(() => null),
+      http.request<ChefActionSkillResponse>('/action-skill/me').catch(() => null),
+      http.request<ChefCacheRankResponse>('/cache-rank/me').catch(() => null),
+      http.request<ChefResearchResponse>('/research/me').catch(() => null),
+      http.request<ChefEndlessMeResponse>('/endless/me').catch(() => null),
+      http.request<ChefWorldBossCurrentResponse>('/world-boss/current').catch(() => null),
+    ]);
 
     const state = mock.getState();
 
@@ -2458,10 +3022,12 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     // 5. Hydrate Vehicles & Gear Inventory (canonical from /api/runtime/items)
     applyItemsList(Array.isArray(items) ? items : []);
 
-    // 5b. Hydrate Slice 4 views: Action Skill, Cache Rank (observe-and-grant), Research (lazy-settled)
+    // 5b. Hydrate Slice 4 & Slice 5 views: Action Skill, Cache Rank, Research, Endless, World Boss
     if (actionSkillRes?.actionSkill) applyActionSkillView(actionSkillRes.actionSkill);
     if (cacheRankRes?.cacheRank) applyCacheRankView(cacheRankRes.cacheRank);
     if (researchRes?.research) applyResearchView(researchRes.research);
+    if (endlessRes) applyEndlessMeView(endlessRes);
+    if (worldBossRes?.cycle) applyWorldBossCurrent(worldBossRes);
 
     // 6. Hydrate Active Activity (from /api/activity/me)
     if (activity && activity.active_action) {
@@ -3031,6 +3597,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       junkItemIds.clear();
       resetSlice3State();
       resetSlice4State();
+      resetSlice5State();
       mock.resetForFreshSession(true);
 
       try {
@@ -3060,6 +3627,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         junkItemIds.clear();
         resetSlice3State();
         resetSlice4State();
+      resetSlice5State();
         mock.resetForFreshSession(false);
         return { ok: true, message: 'Account data permanently deleted.' };
       } catch (err) {
@@ -3566,12 +4134,262 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       return resurrectionCostForChefArea(areaId);
     },
 
+    getBossEntryFee(bossId: string): number {
+      const state = mock.getState();
+      const boss = BOSSES.find((b) => b.id === bossId) ?? BOSSES[0];
+      const defeated = state.run.bossFirstClearedIds.includes(boss.id);
+      if (!defeated) {
+        return Math.floor(boss.entryFeeCr / 2);
+      }
+      const today = utcDayKeyNow();
+      if (bossVictoriesDayKey !== today) {
+        bossVictoriesDayKey = today;
+        bossVictoriesTodayByBoss = {};
+      }
+      const victoriesToday = bossVictoriesTodayByBoss[boss.id] ?? 0;
+      const mult = Math.min(8, Math.pow(2, victoriesToday));
+      return Math.round(boss.rematchFeeCr * mult);
+    },
+
+    getEndlessEntryFee(): number {
+      const state = mock.getState();
+      const today = utcDayKeyNow();
+      if (endlessDayKey !== today) {
+        endlessDayKey = today;
+        endlessRunsStartedToday = 0;
+      }
+      const mult = Math.min(8, Math.pow(2, endlessRunsStartedToday));
+      return Math.round(10 * Math.max(1, state.account.level) * mult);
+    },
+
+    selectBoss(bossId: string): ActionResult {
+      const idx = BOSSES.findIndex((b) => b.id === bossId);
+      if (idx < 0) return { ok: false, message: 'Unknown boss.' };
+      const state = mock.getState();
+      const boss = BOSSES[idx];
+      if (idx > state.run.unlockedBossIdx && !state.run.bossFirstClearedIds.includes(boss.id)) {
+        return { ok: false, message: `${boss.name} is locked. Defeat the previous boss to unlock it.` };
+      }
+      state.run.preppedBossId = boss.id;
+      state.run.viewMode = 'boss';
+      mock.notifyExternalHydration();
+      return { ok: true, message: `Prepped: ${boss.name}` };
+    },
+
+    setRiskSetting(risk: RiskSetting): ActionResult {
+      const state = mock.getState();
+      state.run.riskSetting = risk;
+      mock.notifyExternalHydration();
+      return { ok: true, message: `Risk stance: ${risk}` };
+    },
+
     async startMode(mode: ActivityMode): Promise<ActionResult> {
-      // Bosses, endless, crafting, and extraction remain mock until Slices 5–6.
-      if (mode !== 'roam') {
+      // Crafting and extraction remain mock until Slice 6.
+      if (mode !== 'roam' && mode !== 'boss' && mode !== 'endless') {
         roamingActivityConfirmed = false;
         return mock.startMode(mode);
       }
+
+      if (mode === 'boss') {
+        if (bossAttemptInFlight) {
+          return { ok: false, message: 'Boss attempt already in flight.' };
+        }
+        const activeSession = session.getSessionSync();
+        if (!activeSession) return { ok: false, message: 'Sign in first to challenge a boss.' };
+        const state = mock.getState();
+        const boss = BOSSES.find((b) => b.id === state.run.preppedBossId) ?? BOSSES[0];
+        const preparedConsumables = collectPreparedBeltConsumables();
+        const fireIntent = consumeFireActionSkillIntent();
+        bossAttemptInFlight = true;
+        try {
+          const res = await http.request<ChefVerifyBossResponse>('/verify-boss', {
+            method: 'POST',
+            body: {
+              playerId: activeSession.account.id,
+              bossId: boss.id,
+              attemptNonce: Date.now(),
+              risk: toChefRisk(state.run.riskSetting),
+              consumables: preparedConsumables,
+              ...(fireIntent ? { fireActionSkill: true } : {}),
+            },
+          });
+
+          // Apply server-authoritative profile, action skill, and daily victory count
+          if (res?.profile) applyProfileSnapshot(res.profile);
+          if (res?.actionSkill) applyActionSkillView(res.actionSkill);
+          const today = utcDayKeyNow();
+          if (bossVictoriesDayKey !== today) {
+            bossVictoriesDayKey = today;
+            bossVictoriesTodayByBoss = {};
+          }
+          const victoriesToday = toFiniteNum(res?.bossVictoriesToday);
+          if (victoriesToday !== null) {
+            bossVictoriesTodayByBoss[boss.id] = Math.max(0, Math.trunc(victoriesToday));
+            state.run.bossAttemptsToday = {
+              day: today,
+              counts: { ...bossVictoriesTodayByBoss },
+            };
+          }
+
+          // Sync server-generated loot items if any dropped
+          let bestDrop: GearItem | null = null;
+          if (Array.isArray(res?.items) && res.items.length > 0) {
+            const prevIds = new Set(state.inventory.map((it) => it.id));
+            const freshItems = await http.request<ChefItemRow[]>('/runtime/items').catch(() => null);
+            if (Array.isArray(freshItems)) {
+              applyItemsList(freshItems);
+              const added = mock.getState().inventory.filter((it) => !prevIds.has(it.id));
+              bestDrop =
+                added.find((it) => it.rarity === 'legendary') ??
+                added.find((it) => it.rarity === 'epic') ??
+                added[0] ??
+                null;
+              if (bestDrop && (bestDrop.rarity === 'legendary' || bestDrop.rarity === 'epic')) {
+                state.run.majorLootReveal = bestDrop;
+              }
+            }
+          }
+
+          const victory = res?.victory === true || res?.result?.victory === true;
+          const xpAwarded = Math.max(0, Math.trunc(toFiniteNum(res?.xpAwarded) ?? 0));
+          const creditsReward = Math.max(0, Math.trunc(toFiniteNum(res?.creditsReward) ?? 0));
+          const entryFee = Math.max(0, Math.trunc(toFiniteNum(res?.entryFee) ?? 0));
+          const scrapAwarded = Math.max(0, Math.trunc(toFiniteNum(res?.scrapAwarded) ?? 0));
+
+          if (victory) {
+            state.lifetime.bossesCleared += 1;
+          }
+
+          // Cosmetic playback ONLY — the server result already stands
+          roamingActivityConfirmed = false;
+          state.run.viewMode = 'boss';
+          state.run.activeMode = 'boss';
+          state.run.running = true;
+          state.run.bossFightActive = true;
+          state.run.enemyName = boss.name;
+          state.run.enemyMaxHp = boss.hp;
+          state.run.enemyHp = boss.hp;
+          bossPlayback = {
+            bossId: boss.id,
+            bossName: boss.name,
+            victory,
+            elapsedSec: 0,
+            durationSec: 3.0,
+            startHp: boss.hp,
+            endHp: victory ? 0 : Math.max(1, Math.round(boss.hp * 0.28)),
+          };
+          state.run.tickGainToast = victory
+            ? { cr: creditsReward, scrap: scrapAwarded, xp: xpAwarded, ts: Date.now() }
+            : null;
+
+          mock.notifyExternalHydration();
+          void refreshActivityLogFromServer(true);
+
+          const unlockedName = res?.unlockedBossId
+            ? BOSSES.find((b) => b.id === res.unlockedBossId)?.name ?? res.unlockedBossId
+            : null;
+          if (victory) {
+            const parts: string[] = [`Defeated ${boss.name}!`];
+            if (creditsReward > 0) parts.push(`+${creditsReward.toLocaleString()} Cr`);
+            if (xpAwarded > 0) parts.push(`+${xpAwarded.toLocaleString()} XP`);
+            if (bestDrop) parts.push(`Loot: ${bestDrop.name}`);
+            if (unlockedName) parts.push(`Unlocked ${unlockedName}`);
+            return { ok: true, message: parts.join(' · ') };
+          }
+          const defeatMsg =
+            entryFee > 0
+              ? `Defeated by ${boss.name} (-${entryFee.toLocaleString()} Cr fee · Pity +3%)`
+              : `Defeated by ${boss.name} (Pity +3%)`;
+          return { ok: true, message: defeatMsg };
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 429) {
+            return { ok: false, message: 'Boss cooldown active — wait 15 seconds between attempts.' };
+          }
+          return actionErrorResult(err, 'Could not challenge boss right now. Try again.');
+        } finally {
+          bossAttemptInFlight = false;
+        }
+      }
+
+      if (mode === 'endless') {
+        const state = mock.getState();
+        try {
+          // Check server state first so a paused active run can be resumed cleanly.
+          const me = await http.request<ChefEndlessMeResponse>('/endless/me').catch(() => null);
+          if (me) applyEndlessMeView(me);
+
+          if (endlessActiveRunId) {
+            // Try re-acquiring the personal action slot for the paused run
+            try {
+              await http.request('/activity/set', {
+                method: 'POST',
+                body: {
+                  nonce: makeNonce('act-set'),
+                  activity_kind: 'endless_run',
+                  target_type: 'endless',
+                  target_id: endlessActiveRunId,
+                  target_label: 'Chaos Chamber',
+                },
+              });
+              roamingActivityConfirmed = false;
+              state.run.activeMode = 'endless';
+              state.run.viewMode = 'endless';
+              state.run.running = true;
+              state.run.bossFightActive = false;
+              endlessLastEncounterMs = 0;
+              endlessBackoffUntilMs = 0;
+              mock.notifyExternalHydration();
+              return { ok: true, message: `Resumed Chaos Chamber at D-${state.run.endlessDepth}` };
+            } catch {
+              // Fall through to start a fresh run
+            }
+          }
+
+          const preparedConsumables = collectPreparedBeltConsumables();
+          const startRes = await http.request<ChefEndlessStartResponse>('/endless/start', {
+            method: 'POST',
+            body: {
+              nonce: makeNonce('endless-start'),
+              risk: toChefRisk(state.run.riskSetting),
+              consumables: preparedConsumables,
+            },
+          });
+          if (startRes?.profile) applyProfileSnapshot(startRes.profile);
+          if (startRes?.run) applyEndlessRunRow(startRes.run);
+          const runsToday = toFiniteNum(startRes?.runsStartedToday);
+          if (runsToday !== null) {
+            const today = utcDayKeyNow();
+            endlessDayKey = today;
+            endlessRunsStartedToday = Math.max(0, Math.trunc(runsToday));
+            state.run.endlessEntryToday = { day: today, count: endlessRunsStartedToday };
+          }
+
+          roamingActivityConfirmed = false;
+          state.run.activeMode = 'endless';
+          state.run.viewMode = 'endless';
+          state.run.running = true;
+          state.run.bossFightActive = false;
+          state.run.endlessEscrowItems = [];
+          endlessLastEncounterMs = 0;
+          endlessBackoffUntilMs = 0;
+          mock.notifyExternalHydration();
+
+          // Trigger the first encounter immediately (server allows encounter right after start)
+          void advanceEndlessEncounter();
+
+          const feePaid = Math.max(0, Math.trunc(toFiniteNum(startRes?.entryFee) ?? 0));
+          return {
+            ok: true,
+            message: feePaid > 0 ? `Entered Chaos Chamber (-${feePaid.toLocaleString()} Cr)` : 'Entered Chaos Chamber',
+          };
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 429) {
+            return { ok: false, message: 'Wait a moment before starting another Chaos Chamber run.' };
+          }
+          return actionErrorResult(err, 'Could not start Chaos Chamber run right now.');
+        }
+      }
+
       const state = mock.getState();
       const area = ROAM_AREAS.find((a) => a.id === state.run.roamAreaId) ?? ROAM_AREAS[0];
       if (!area) return { ok: false, message: 'Select a valid roaming area first.' };
@@ -3608,8 +4426,17 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     async stopActiveMode(): Promise<ActionResult> {
       const state = mock.getState();
       const prev = state.run.activeMode;
-      // Non-roam modes stay mock until Slices 5–6
-      if (prev && prev !== 'roam') {
+      // Boss playback is local-only (server result already stands)
+      if (prev === 'boss') {
+        bossPlayback = null;
+        state.run.bossFightActive = false;
+        state.run.running = false;
+        state.run.activeMode = null;
+        mock.notifyExternalHydration();
+        return { ok: true, message: 'Skipped boss playback' };
+      }
+      // Unwired modes (craft, extract) stay mock until Slice 6
+      if (prev && prev !== 'roam' && prev !== 'endless') {
         return mock.stopActiveMode();
       }
       try {
@@ -3625,7 +4452,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         state.run.tickStreak = 0;
         if (prev) state.run.lastInterruptedMode = prev;
         mock.notifyExternalHydration();
-        return { ok: true, message: 'Occupation paused' };
+        return { ok: true, message: prev === 'endless' ? 'Chaos Chamber paused (escrow preserved)' : 'Occupation paused' };
       } catch (err) {
         return actionErrorResult(err, 'Could not pause activity right now. Try again.');
       }
@@ -3635,8 +4462,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       const state = mock.getState();
       const mode = state.run.lastInterruptedMode ?? 'roam';
       state.run.lastInterruptedMode = null;
-      if (mode === 'roam') {
-        return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)('roam');
+      if (mode === 'roam' || mode === 'endless') {
+        return (slice1Overrides.startMode as (m: ActivityMode) => Promise<ActionResult>)(mode);
       }
       return mock.startMode(mode);
     },
@@ -3737,7 +4564,69 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         return;
       }
 
-      // Unwired modes (boss, endless, craft, extract, or idle) delegate to MockGameService until Slices 5–6.
+      // Boss mode: cosmetic playback ONLY — server result from POST /api/verify-boss already stands.
+      if (state.run.activeMode === 'boss') {
+        if (!bossPlayback) {
+          state.run.bossFightActive = false;
+          state.run.running = false;
+          state.run.activeMode = null;
+          return;
+        }
+        bossPlayback.elapsedSec += dtSeconds;
+        const frac = Math.min(1, bossPlayback.elapsedSec / Math.max(0.1, bossPlayback.durationSec));
+        state.run.enemyHp = Math.max(
+          0,
+          Math.round(bossPlayback.startHp + (bossPlayback.endHp - bossPlayback.startHp) * frac),
+        );
+        state.run.tickProgress += dtSeconds;
+        if (state.run.tickProgress >= 0.7) {
+          state.run.tickProgress = state.run.tickProgress % 0.7;
+          const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
+          const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
+          mock.emitExternalFx({
+            kind: frac >= 1 && bossPlayback.victory ? 'kill' : 'shot',
+            element: primary?.element ?? 'kinetic',
+            rarity: primary?.rarity ?? 'common',
+          });
+        }
+        if (frac >= 1) {
+          bossPlayback = null;
+          state.run.bossFightActive = false;
+          state.run.running = false;
+          state.run.activeMode = null;
+          mock.notifyExternalHydration();
+        }
+        return;
+      }
+
+      // Endless mode: 1s visual beat + real wall-clock Chef POST /api/endless/encounter scheduler (8.5s cadence).
+      if (state.run.activeMode === 'endless') {
+        if (!state.run.running || !endlessActiveRunId || !session.getAccessTokenSync()) {
+          return;
+        }
+        state.run.tickProgress += dtSeconds;
+        if (state.run.tickProgress >= 1) {
+          state.run.tickProgress = state.run.tickProgress % 1;
+          const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
+          const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
+          mock.emitExternalFx({
+            kind: 'shot',
+            element: primary?.element ?? 'kinetic',
+            rarity: primary?.rarity ?? 'common',
+          });
+        }
+        const now = Date.now();
+        if (
+          !endlessEncounterInFlight &&
+          now >= endlessBackoffUntilMs &&
+          (endlessLastEncounterMs === 0 || now - endlessLastEncounterMs >= ENDLESS_ENCOUNTER_INTERVAL_MS)
+        ) {
+          void advanceEndlessEncounter();
+        }
+        return;
+      }
+
+      // Unwired modes (craft, extract, or idle) delegate to MockGameService until Slice 6.
       const prevResearchCompleted = [...state.research.completedIds];
       const prevJustCompleted = state.research.justCompletedCourseId;
       mock.advanceTime(dtSeconds);
@@ -4163,6 +5052,203 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         return actionErrorResult(err, 'Could not cancel research course.');
       }
     },
+
+    // ---- Slice 5: Boss playback skip, Action Skill arming, Endless bank, World Boss ----
+    leaveBossFight(): ActionResult {
+      const state = mock.getState();
+      bossPlayback = null;
+      state.run.bossFightActive = false;
+      if (state.run.activeMode === 'boss') {
+        state.run.running = false;
+        state.run.activeMode = null;
+      }
+      mock.notifyExternalHydration();
+      return { ok: true, message: 'Skipped playback (server fight result already stands).' };
+    },
+
+    triggerActionSkill(): ActionResult {
+      const state = mock.getState();
+      const h = state.hunters[state.activeHunterId];
+      if (!h?.actionSkillSelected) {
+        return { ok: false, message: 'Select an Action Skill on the Hunter tab first.' };
+      }
+      if (state.run.actionSkillCharge < 100) {
+        return {
+          ok: false,
+          message: `${h.actionSkillName} is charging (${Math.floor(state.run.actionSkillCharge)}/100).`,
+        };
+      }
+      actionSkillArmed = !actionSkillArmed;
+      state.run.actionSkillArmed = actionSkillArmed;
+      mock.notifyExternalHydration();
+      return {
+        ok: true,
+        message: actionSkillArmed
+          ? `${h.actionSkillName} armed — will fire on next Boss or Endless attempt`
+          : `${h.actionSkillName} disarmed`,
+      };
+    },
+
+    async bankEndlessAndLeave(): Promise<ActionResult> {
+      const state = mock.getState();
+      try {
+        const res = await http.request<ChefEndlessBankResponse>('/endless/bank', {
+          method: 'POST',
+          body: { nonce: makeNonce('endless-bank') },
+        });
+        if (res?.profile) applyProfileSnapshot(res.profile);
+        if (res?.actionSkill) applyActionSkillView(res.actionSkill);
+        endlessActiveRunId = null;
+        state.run.running = false;
+        if (state.run.activeMode === 'endless') state.run.activeMode = null;
+        state.run.endlessEscrowCr = 0;
+        state.run.endlessEscrowScrap = 0;
+        state.run.endlessEscrowXp = 0;
+        state.run.endlessEscrowItems = [];
+        const depthReached = toFiniteNum(res?.depthReached);
+        if (depthReached !== null && depthReached > state.lifetime.bestEndlessDepth) {
+          state.lifetime.bestEndlessDepth = Math.trunc(depthReached);
+        }
+        mock.notifyExternalHydration();
+        void refreshActivityLogFromServer(true);
+        const cr = Math.max(0, Math.trunc(toFiniteNum(res?.payout?.credits) ?? 0));
+        const sc = Math.max(0, Math.trunc(toFiniteNum(res?.payout?.scrap) ?? 0));
+        const xp = Math.max(0, Math.trunc(toFiniteNum(res?.payout?.xp) ?? 0));
+        return {
+          ok: true,
+          message: `Banked D-${depthReached ?? state.run.endlessDepth}: +${cr.toLocaleString()} Cr · +${sc.toLocaleString()} Scrap · +${xp.toLocaleString()} XP`,
+        };
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          endlessActiveRunId = null;
+          state.run.running = false;
+          if (state.run.activeMode === 'endless') state.run.activeMode = null;
+          state.run.endlessEscrowCr = 0;
+          state.run.endlessEscrowScrap = 0;
+          state.run.endlessEscrowXp = 0;
+          state.run.endlessEscrowItems = [];
+          mock.notifyExternalHydration();
+          return { ok: false, message: 'No active Chaos Chamber run to bank.' };
+        }
+        return actionErrorResult(err, 'Could not bank Chaos Chamber run right now.');
+      }
+    },
+
+    async syncSharedBackend(
+      scope: 'market' | 'worldBoss' | 'standings',
+    ): Promise<{ ok: boolean; syncedAt: number; source: 'local-mock' | 'remote-http' }> {
+      if (scope === 'worldBoss') {
+        const ok = await refreshWorldBossFromServer();
+        return { ok, syncedAt: Date.now(), source: 'remote-http' };
+      }
+      // Market and standings remain mock until Slices 7–8.
+      return mock.syncSharedBackend(scope);
+    },
+
+    async attackWorldBoss(): Promise<
+      ActionResult<{
+        dmg: number;
+        isCrit: boolean;
+        element: ElementType;
+        tiersCleared: number;
+        milestonesHit: number[];
+        crEarned: number;
+        xpEarned: number;
+        keysEarned: number;
+      }>
+    > {
+      if (worldBossAttemptInFlight) {
+        return { ok: false, message: 'World Boss strike already in flight.' };
+      }
+      const state = mock.getState();
+      worldBossAttemptInFlight = true;
+      try {
+        const prevMilestones = new Set(state.worldBoss.claimedPersonalMilestones);
+        const res = await http.request<ChefWorldBossAttemptResponse>('/world-boss/attempt', {
+          method: 'POST',
+          body: {
+            nonce: makeNonce('wb-attempt'),
+            risk: toChefRisk(state.run.riskSetting),
+          },
+        });
+        const dmg = Math.max(0, Math.trunc(toFiniteNum(res?.damage) ?? 0));
+        const tiersCleared = Math.max(0, Math.trunc(toFiniteNum(res?.tiersCleared) ?? 0));
+        const currentTier = Math.max(1, Math.trunc(toFiniteNum(res?.currentTier) ?? state.worldBoss.currentTier));
+        const tierHpMax = Math.max(1, Math.trunc(toFiniteNum(res?.tierHpMax) ?? state.worldBoss.tierHpMax));
+        const tierHpRemaining = Math.max(0, Math.trunc(toFiniteNum(res?.tierHpRemaining) ?? state.worldBoss.tierHpRemaining));
+        const personalDmg = Math.max(0, Math.trunc(toFiniteNum(res?.contribution?.totalDamage) ?? state.worldBoss.personalDamage + dmg));
+
+        state.worldBoss.currentTier = currentTier;
+        state.worldBoss.tierHpMax = tierHpMax;
+        state.worldBoss.tierHpRemaining = tierHpRemaining;
+        state.worldBoss.personalDamage = personalDmg;
+        if (!res?.idempotentReplay) {
+          state.worldBoss.attemptsUsedToday = state.worldBoss.attemptsUsedToday + 1;
+        }
+        state.worldBoss.tiersClearedPaid = Math.max(
+          0,
+          Math.trunc(toFiniteNum(res?.tiersClearedTotal) ?? Math.max(0, currentTier - 1)),
+        );
+
+        const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
+        const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
+        const element: ElementType = primary?.element ?? 'kinetic';
+
+        state.worldBoss.recentAttackLog = [
+          {
+            id: `wb_${Date.now().toString(36)}`,
+            ts: Date.now(),
+            dmg,
+            isCrit: false,
+            element,
+            tierAtHit: currentTier,
+            tierCleared: tiersCleared > 0,
+            note: tiersCleared > 0 ? `Cleared ${tiersCleared} tier${tiersCleared === 1 ? '' : 's'}!` : `Tier ${currentTier} strike`,
+          },
+          ...state.worldBoss.recentAttackLog,
+        ].slice(0, 12);
+
+        // Refresh full current view so server personalMilestone & attemptsToday stay exact
+        await refreshWorldBossFromServer();
+
+        const milestonesHit = mock
+          .getState()
+          .worldBoss.claimedPersonalMilestones.filter((idx) => !prevMilestones.has(idx));
+
+        mock.notifyExternalHydration();
+        const tierNote = tiersCleared > 0 ? ` · ${tiersCleared} Tier${tiersCleared === 1 ? '' : 's'} Cleared!` : '';
+        return {
+          ok: true,
+          message: `World Boss Strike: ${dmg.toLocaleString()} DMG${tierNote} (payouts settle weekly)`,
+          data: {
+            dmg,
+            isCrit: false,
+            element,
+            tiersCleared,
+            milestonesHit,
+            crEarned: 0,
+            xpEarned: 0,
+            keysEarned: 0,
+          },
+        };
+      } catch (err) {
+        if (err instanceof ApiError) {
+          if (err.status === 429) {
+            const detail = String(err.body?.detail ?? err.body?.error ?? '');
+            if (detail.includes('world_boss_daily_cap')) {
+              return { ok: false, message: 'Daily World Boss attempt limit reached. Resets at 00:00 UTC.' };
+            }
+            return { ok: false, message: 'Wait 8 seconds between World Boss attempts.' };
+          }
+          if (err.status === 409) {
+            return actionErrorResult(err, 'Cannot attempt World Boss right now.');
+          }
+        }
+        return actionErrorResult(err, 'Could not complete World Boss attempt right now.');
+      } finally {
+        worldBossAttemptInFlight = false;
+      }
+    },
   };
 
   return new Proxy(slice1Overrides, {
@@ -4226,8 +5312,8 @@ export class LocalMockBackendAdapter implements ILiveSharedBackendAdapter {
   private globalDrops: GlobalDropTickerEntry[] = [...GLOBAL_DROP_TICKER];
   private lastSyncedAt = Date.now();
   private worldBoss: WorldBossLiveState = {
-    bossId: 'foundry_leviathan',
-    chassisId: 'foundry_leviathan',
+    bossId: 'wb_foundry_leviathan',
+    chassisId: 'wb_foundry_leviathan',
     bossName: 'Foundry Leviathan [WORLD BOSS]',
     tier: 1,
     modifiers: [],

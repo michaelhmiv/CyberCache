@@ -31,7 +31,6 @@ import {
 } from '../components';
 import { getAreaSubZones, MANUFACTURER_GIMMICKS, SHIFTING_SUBZONES } from '../../data/procedural';
 import {
-  computeEndlessBreakpoint,
   detectBuildSynergies,
 } from '../../data/buildAnalytics';
 import {
@@ -687,11 +686,12 @@ function renderModeWorkspace(
   skillDesc: string,
 ): string {
   const skillReady = state.run.actionSkillCharge >= 100;
+  const skillArmed = Boolean(state.run.actionSkillArmed) && skillReady;
   const skillControls = `
     <div class="row" style="gap:4px;flex:1">
-      <button class="btn skill-btn btn-xs ${skillReady ? 'ready' : ''}" data-trigger-skill="1" title="${escHtml(skillDesc)}">
+      <button class="btn skill-btn btn-xs ${skillReady ? 'ready' : ''} ${skillArmed ? 'btn-amber' : ''}" data-trigger-skill="1" title="${escHtml(skillDesc)}">
         <span class="skill-fill" style="width:${state.run.actionSkillCharge}%"></span>
-        <span style="position:relative;z-index:1">${icon('bolt', 10)} ${!skillSelected ? 'No Skill' : skillReady ? skillName : `${Math.floor(state.run.actionSkillCharge)}%`}</span>
+        <span style="position:relative;z-index:1">${icon('bolt', 10)} ${!skillSelected ? 'No Skill' : skillArmed ? `ARMED · ${skillName}` : skillReady ? skillName : `${Math.floor(state.run.actionSkillCharge)}%`}</span>
       </button>
       <button class="btn btn-xs ${state.run.actionSkillAutoFire ? 'btn-cyan' : ''}" data-toggle-autofire="1" title="Auto-fire Action Skill at 100% charge">
         Auto: ${state.run.actionSkillAutoFire ? 'ON' : 'OFF'}
@@ -881,7 +881,8 @@ function renderModeWorkspace(
     const bossRival = getBossRivalBenchmark(boss.id);
     const wb = meta.sharedSnapshot.worldBoss;
     const wbPct = Math.max(0, Math.min(100, Math.round((wb.hpRemaining / Math.max(1, wb.hpMax)) * 100)));
-    const wbAttemptsLeft = Math.max(0, 10 - (state.worldBoss?.attemptsUsedToday ?? 0));
+    const wbCap = state.worldBoss?.dailyAttemptCap ?? 10;
+    const wbAttemptsLeft = Math.max(0, wbCap - (state.worldBoss?.attemptsUsedToday ?? 0));
     return `
       <div class="panel-hi stack" style="border-color:var(--red);background:linear-gradient(135deg, rgba(255,85,102,0.12), var(--panel-hi));gap:4px">
         <div class="row-between" style="gap:6px">
@@ -890,7 +891,7 @@ function renderModeWorkspace(
               ${icon('skull', 11, 'var(--red)')} T${state.worldBoss?.currentTier ?? 1} ${escHtml(wb.bossName.replace(/\s*\[.*\]/, ''))} · ${wbPct}%
             </div>
           </div>
-          <button class="btn btn-xs btn-primary" data-open-modal="worldBoss" style="flex-shrink:0">Raid (${wbAttemptsLeft}/10)</button>
+          <button class="btn btn-xs btn-primary" data-open-modal="worldBoss" style="flex-shrink:0">Raid (${wbAttemptsLeft}/${wbCap})</button>
         </div>
         <div class="mini-bar" style="height:4px;margin:0"><div class="mini-bar-fill" style="width:${wbPct}%;background:var(--red)"></div></div>
       </div>
@@ -948,8 +949,6 @@ function renderModeWorkspace(
     const nextBossMult = (1 + (nextBossDepth - 1) * 0.04).toFixed(2);
     const deathCr = Math.round(state.run.endlessEscrowCr * 0.5);
     const bankCr = Math.round(state.run.endlessEscrowCr);
-    const bp = computeEndlessBreakpoint(state, stats);
-    const bpTone = bp.status === 'danger' ? 'red' : bp.status === 'approaching' ? 'amber' : 'cyan';
     const endlessRival = getEndlessRivalBenchmark(Math.max(state.lifetime.bestEndlessDepth, state.run.endlessDepth));
 
     return `
@@ -968,11 +967,11 @@ function renderModeWorkspace(
           <div class="stat-cell"><div class="k">Escrow Cr</div><div class="v" style="color:var(--r-legendary)">${fmtNum(bankCr)}</div></div>
           <div class="stat-cell"><div class="k">Escrow Sc</div><div class="v">${fmtNum(state.run.endlessEscrowScrap)}</div></div>
         </div>
-        <div class="panel-hi row-between" style="border-color:var(--${bpTone});gap:5px">
-          <span style="font-size:10px;color:var(--${bpTone})">
-            ${bp.status !== 'safe' ? icon('alert', 10, `var(--${bpTone})`) + ' ' : ''}${escHtml(bp.summary)}
+        <div class="panel-hi row-between" style="border-color:var(--border-hi);gap:5px">
+          <span style="font-size:10px;color:var(--text-dim)">
+            Scaling: +6% HP / +3% DPS / +4% reward per depth · Milestone gear every 5 depths
           </span>
-          <span class="tag ${bpTone}">D-${bp.breakpointDepth}</span>
+          <span class="tag cyan">Intel Only</span>
         </div>
         <div class="seg-bar">
           ${RISK_SETTINGS.map((r) => `<button class="seg-btn ${state.run.riskSetting === r.id ? 'active' : ''}" data-set-risk="${r.id}" title="${r.desc}">${r.label}</button>`).join('')}
@@ -998,7 +997,7 @@ function renderModeWorkspace(
         }
         <div class="row">
           ${!isActive ? `<button class="btn btn-primary btn-sm" data-start-mode="endless" style="flex:1">Enter (-${fmtNum(meta.endlessEntryFee)} Cr)</button>` : ''}
-          <button class="btn btn-green btn-sm" data-bank-endless="1" style="flex:1" ${bankCr === 0 && items.length === 0 ? 'disabled' : ''}>
+          <button class="btn btn-green btn-sm" data-bank-endless="1" style="flex:1" ${!isActive && bankCr === 0 && items.length === 0 ? 'disabled' : ''}>
             Bank 100% (+${fmtNum(bankCr)})
           </button>
         </div>

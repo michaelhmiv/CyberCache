@@ -1638,44 +1638,44 @@ export interface WorldBossChassisDef {
 
 export const WORLD_BOSS_CHASSIS: WorldBossChassisDef[] = [
   {
-    id: 'foundry_leviathan',
+    id: 'wb_foundry_leviathan',
     name: 'Foundry Leviathan',
     title: 'Slag-Furnace Dreadnought',
-    weakness: 'cryo',
+    weakness: 'shock',
     resistance: 'fire',
     accentHex: '#ff6b2b',
-    signatureMechanic: 'Molten Hull Venting: Fire hits suffer -30%; Cryo shatters thermal plating (+30%).',
-    lore: 'An automated ore-smelting colossus dragging a mobile blast kiln across the Rust Flats.',
+    signatureMechanic: 'Siege Plate: Layered pour-plate armor sheds glancing hits; break pressure strips it fastest.',
+    lore: 'A smelter that learned to walk. Its hull is poured from the wrecks it eats.',
   },
   {
-    id: 'void_choir',
-    name: 'Void Choir',
+    id: 'wb_void_choir',
+    name: 'The Void Choir',
     title: 'Harmonic Singularity Array',
-    weakness: 'shock',
+    weakness: 'kinetic',
     resistance: 'void',
     accentHex: '#b975ff',
-    signatureMechanic: 'Phase Resonance: Void hits suffer -30%; Shock arcs disrupt harmonic shields (+30%).',
-    lore: 'Seven linked HelixWorks relay spires humming in dissonant unison above Capacitor Rift.',
+    signatureMechanic: 'Unmaking Hymn: A resonant shield hymn re-knits its barrier; shield break ends the verse.',
+    lore: 'It sings in frequencies that unmake shields first and crews second.',
   },
   {
-    id: 'thornmother',
+    id: 'wb_thornmother',
     name: 'Thornmother',
     title: 'Barbed Scrap-Vine Matriarch',
     weakness: 'fire',
     resistance: 'corrosive',
     accentHex: '#7ee342',
-    signatureMechanic: 'Caustic Briars: Corrosive hits suffer -30%; Fire scorches barbed cable coils (+30%).',
-    lore: 'A sprawling salvage crane overgrown with self-welding barbed cable tendrils.',
+    signatureMechanic: 'Rootgrasp: Tendrils pace the fight to her growth cycle; sustained damage keeps her pruned.',
+    lore: 'A corrosive rootmind that treats hulls as soil and crews as weather.',
   },
   {
-    id: 'storm_regent',
+    id: 'wb_storm_regent',
     name: 'Storm Regent',
     title: 'High-Voltage Sovereign Rig',
     weakness: 'corrosive',
     resistance: 'shock',
     accentHex: '#3fd6e8',
-    signatureMechanic: 'Faraday Crown: Shock hits suffer -30%; Corrosive etches capacitor conduits (+30%).',
-    lore: 'A towering grid-relay monarch that harvests lightning from Crane Spine storms.',
+    signatureMechanic: 'Crown Discharge: Stored charge arcs off its shield in bursts; survival through the discharge wins the lull after.',
+    lore: 'A decommissioned weather engine that crowned itself and kept the lightning.',
   },
 ];
 
@@ -1689,12 +1689,16 @@ export interface WorldBossModifierDef {
 }
 
 export const WORLD_BOSS_MODIFIERS: WorldBossModifierDef[] = [
-  { id: 'wb_mod_overpressure', name: 'Overpressure Vent', desc: '+18% Crit Damage vs exposed vents', dpsMult: 1.12, critBonus: 6, tone: 'amber' },
-  { id: 'wb_mod_heavy_plate', name: 'Reinforced Bulkhead', desc: 'Boss armor reduces non-crit hits by 12%', dpsMult: 0.92, critBonus: 0, tone: 'red' },
-  { id: 'wb_mod_arc_conduit', name: 'Arc Conduit Surge', desc: 'Elemental hits surge for +15% bonus damage', dpsMult: 1.15, critBonus: 3, tone: 'cyan' },
-  { id: 'wb_mod_static_jam', name: 'Static Jammer', desc: 'Targeting interference (-8% DPS, +10% Crit)', dpsMult: 0.94, critBonus: 10, tone: 'amber' },
-  { id: 'wb_mod_volatile_core', name: 'Volatile Core', desc: 'High-yield raid window (+20% strike damage)', dpsMult: 1.2, critBonus: 4, tone: 'green' },
-  { id: 'wb_mod_thermal_shield', name: 'Thermal Dampener', desc: 'Dampened chassis (-10% raw DPS)', dpsMult: 0.9, critBonus: 2, tone: 'red' },
+  { id: 'wb_mod_thermal_hardening', name: 'Thermal Hardening', desc: 'The chassis resists Fire this week.', dpsMult: 1, critBonus: 0, tone: 'red' },
+  { id: 'wb_mod_shield_overcharge', name: 'Shield Overcharge', desc: 'Shield pool share is up 15 points this week.', dpsMult: 1, critBonus: 0, tone: 'cyan' },
+  { id: 'wb_mod_kinetic_swarm', name: 'Kinetic Swarm', desc: 'The chassis hits 15% harder this week.', dpsMult: 1, critBonus: 0, tone: 'red' },
+  { id: 'wb_mod_bleed_attrition', name: 'Bleed Attrition', desc: 'Attempts land 10% less damage this week.', dpsMult: 0.9, critBonus: 0, tone: 'red' },
+  { id: 'wb_mod_plated_hide', name: 'Plated Hide', desc: 'Armor pool share is up 15 points this week.', dpsMult: 1, critBonus: 0, tone: 'amber' },
+  { id: 'wb_mod_void_surge', name: 'Void Surge', desc: 'The chassis resists Void this week.', dpsMult: 1, critBonus: 0, tone: 'red' },
+  { id: 'wb_mod_glass_cannon', name: 'Glass Cannon', desc: 'The chassis hits 25% harder; attempts land 10% more damage.', dpsMult: 1.1, critBonus: 0, tone: 'amber' },
+  { id: 'wb_mod_corrosive_rain', name: 'Corrosive Rain', desc: 'The chassis resists Corrosive this week.', dpsMult: 1, critBonus: 0, tone: 'red' },
+  { id: 'wb_mod_cryo_core', name: 'Cryo Core', desc: 'The chassis resists Cryo this week.', dpsMult: 1, critBonus: 0, tone: 'cyan' },
+  { id: 'wb_mod_overclocked_servos', name: 'Overclocked Servos', desc: 'The chassis hits 10% harder; attempts land 5% more damage.', dpsMult: 1.05, critBonus: 0, tone: 'green' },
 ];
 
 export const WORLD_BOSS_PERSONAL_MILESTONES: Array<{
@@ -1704,11 +1708,11 @@ export const WORLD_BOSS_PERSONAL_MILESTONES: Array<{
   rewardXp: number;
   rewardKeys: number;
 }> = [
-  { idx: 0, pct: 1, rewardCr: 350, rewardXp: 180, rewardKeys: 0 },
-  { idx: 1, pct: 3, rewardCr: 650, rewardXp: 320, rewardKeys: 0 },
-  { idx: 2, pct: 6, rewardCr: 1100, rewardXp: 550, rewardKeys: 0 },
-  { idx: 3, pct: 12, rewardCr: 1800, rewardXp: 900, rewardKeys: 0 },
-  { idx: 4, pct: 25, rewardCr: 2800, rewardXp: 1400, rewardKeys: 1 },
+  { idx: 0, pct: 1, rewardCr: 200, rewardXp: 100, rewardKeys: 0 },
+  { idx: 1, pct: 3, rewardCr: 400, rewardXp: 200, rewardKeys: 0 },
+  { idx: 2, pct: 6, rewardCr: 800, rewardXp: 400, rewardKeys: 0 },
+  { idx: 3, pct: 12, rewardCr: 1600, rewardXp: 800, rewardKeys: 0 },
+  { idx: 4, pct: 25, rewardCr: 3200, rewardXp: 1600, rewardKeys: 1 },
 ];
 
 export const WORLD_BOSS_RULES = {

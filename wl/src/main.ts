@@ -1607,6 +1607,11 @@ class CyberCacheApp {
       }
       if (d.openModal) {
         this.pushModal({ type: d.openModal } as Exclude<ModalSpec, null>);
+        if (d.openModal === 'worldBoss') {
+          void this.api.syncSharedBackend('worldBoss').then(() => {
+            if (this.activeModal?.type === 'worldBoss') this.renderModalSheet(false);
+          });
+        }
         audio.playClick();
         return;
       }
