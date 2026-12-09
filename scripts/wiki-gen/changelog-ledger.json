@@ -56,6 +56,10 @@
         {
           "number": 686,
           "title": "feat(wl): native Capacitor AdMob rewarded ad adapter"
+        },
+        {
+          "number": 687,
+          "title": "chore: remove retired React/Vite client"
         }
       ]
     },
