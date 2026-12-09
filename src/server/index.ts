@@ -12,7 +12,7 @@
 
 import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
-import { mountActionSkillRoutes, mountCacheRankRoutes, mountChefHealthRoute, mountContractsRoutes, mountCosmeticsRoutes, mountDispatchRoutes, mountExtractionRoutes, mountGameplayRoutes, mountLoginStreakRoutes, mountResearchRoutes, mountStandingRoutes, mountWorldBossRoutes } from './gameplay/routes';
+import { mountActionSkillRoutes, mountCacheRankRoutes, mountChefHealthRoute, mountContractsRoutes, mountCosmeticsRoutes, mountDispatchRoutes, mountExtractionRoutes, mountGameplayRoutes, mountLoginStreakRoutes, mountMilestonesRoutes, mountResearchRoutes, mountStandingRoutes, mountWorldBossRoutes } from './gameplay/routes';
 import { PgChefGameplayStore } from './gameplay/store';
 import { mountAuthRoutes } from './auth/routes';
 import { PgAuthStore } from './auth/store';
@@ -153,6 +153,12 @@ async function boot(): Promise<void> {
       // Login streak routes (0036): the daily check-in
       // (observe-and-record) on the gameplay store.
       mountLoginStreakRoutes(app, gameplayStore, {
+        jwtSecret: chefJwtSecret,
+        economyConfig,
+      });
+      // Guided Milestones routes (0109): server-evaluated progress +
+      // atomic one-time reward claim on the gameplay store.
+      mountMilestonesRoutes(app, gameplayStore, {
         jwtSecret: chefJwtSecret,
         economyConfig,
       });

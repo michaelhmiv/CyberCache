@@ -2976,8 +2976,8 @@ function renderMilestonesModal(state: GameState): { title: string; body: string;
     }
   }
 
-  const readyList = canClaimMilestones ? enriched.filter((x) => !x.claimed && x.prog.ready) : [];
-  const pendingList = enriched.filter((x) => !x.done && !(canClaimMilestones && x.prog.ready));
+  const readyList = canClaimMilestones ? enriched.filter((x) => !x.claimed && x.prog.claimable) : [];
+  const pendingList = enriched.filter((x) => !x.done && !(canClaimMilestones && x.prog.claimable));
   const completedList = enriched.filter((x) => x.done);
 
   const renderRow = (entry: (typeof enriched)[number]) => {
@@ -2998,7 +2998,7 @@ function renderMilestonesModal(state: GameState): { title: string; body: string;
         ${
           done
             ? `<span class="tag green" style="flex-shrink:0">${canClaimMilestones && claimed ? '✓ Claimed' : '✓ Done'}</span>`
-            : canClaimMilestones && prog.ready
+            : canClaimMilestones && prog.claimable
               ? `<button class="btn btn-xs btn-green pulse-new" data-claim-milestone="${m.id}" style="flex-shrink:0">Claim ✓</button>`
               : `<button class="btn btn-xs btn-primary" data-go-milestone="${m.goAction}" style="flex-shrink:0">${escHtml(m.goLabel)} →</button>`
         }

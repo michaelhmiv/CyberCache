@@ -193,6 +193,20 @@ export interface CacheRankFacts {
 }
 
 /**
+ * Guided Milestone facts (migration 0109) returned by
+ * cc_evaluate_guided_milestones for GET /api/milestones/me.
+ */
+export interface GuidedMilestoneFactRow {
+  id: string;
+  step: number;
+  current: number;
+  target: number;
+  completed: boolean;
+  claimed: boolean;
+  claimed_at: string | null;
+}
+
+/**
  * Login-streak facts (0036) for the /api/login-streak routes: the
  * standing state row plus today's claim row when it exists. `today`
  * is the SERVER's UTC day (the store's own clock — DB time on Pg),
@@ -766,6 +780,17 @@ export interface ChefGameplayStore {
    * 'No streak reward recorded today' when no row exists.
    */
   claimLoginStreakDay(playerId: string): Promise<Json>;
+  /**
+   * Server-evaluated Guided Milestone facts (migration 0109) for
+   * GET /api/milestones/me. Returns null if the profile does not exist.
+   */
+  getGuidedMilestoneFacts(playerId: string): Promise<GuidedMilestoneFactRow[] | null>;
+  /**
+   * Atomically verify completion, record the claim, and grant exact
+   * catalog rewards for one Guided Milestone (cc_claim_guided_milestone,
+   * migration 0109).
+   */
+  claimGuidedMilestone(playerId: string, milestoneId: string): Promise<Json>;
   /**
    * Contracts-board facts (0042): both current sets with evaluated
    * progress. Facts only — issuance happens through issueContracts.
@@ -1347,6 +1372,35 @@ export class PgChefGameplayStore implements ChefGameplayStore {
 
   claimLoginStreakDay(playerId: string): Promise<Json> {
     return this.callJson('select public.cc_claim_login_streak_day($1) as result', [playerId]);
+  }
+
+  async getGuidedMilestoneFacts(playerId: string): Promise<GuidedMilestoneFactRow[] | null> {
+    const res = await this.pool.query<{ result: unknown }>(
+      'select public.cc_evaluate_guided_milestones($1) as result',
+      [playerId],
+    );
+    const raw = res.rows[0]?.result;
+    if (raw == null) return null;
+    if (!Array.isArray(raw)) return [];
+    return raw.map((entry) => {
+      const rec = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+      return {
+        id: String(rec.id ?? ''),
+        step: num(rec.step),
+        current: num(rec.current),
+        target: num(rec.target) || 1,
+        completed: rec.completed === true,
+        claimed: rec.claimed === true,
+        claimed_at: typeof rec.claimed_at === 'string' ? rec.claimed_at : null,
+      };
+    });
+  }
+
+  claimGuidedMilestone(playerId: string, milestoneId: string): Promise<Json> {
+    return this.callJson('select public.cc_claim_guided_milestone($1, $2) as result', [
+      playerId,
+      milestoneId,
+    ]);
   }
 
   issueContracts(playerId: string, periodKind: 'daily' | 'weekly'): Promise<Json> {

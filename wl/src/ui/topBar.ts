@@ -93,7 +93,7 @@ export function renderTopBar(
   const obReady = obActive && isOnboardingStepReady(state, state.onboarding.step);
   const readyMilestones = FEATURE_FLAGS.milestonesClaim
     ? GUIDED_MILESTONES.filter(
-        (m) => !state.milestones.claimedIds.includes(m.id) && getMilestoneProgress(state, m.id).ready,
+        (m) => !state.milestones.claimedIds.includes(m.id) && getMilestoneProgress(state, m.id).claimable,
       ).length
     : 0;
   const readyContracts = state.claimables.contracts.filter((c) => !c.claimed && c.progress >= c.target).length;
