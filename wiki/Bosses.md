@@ -4,6 +4,8 @@ Bosses are the game's named fights: **13 of them**, each with its own sprite, ar
 
 Boss fights occupy your personal action slot while they resolve (see [[Actions and Occupations]]), and the fight itself is a 30-second model of the loadout you bring — every decision happens at prep. How damage and survival are calculated is covered in [[Combat]].
 
+The stage and fight panel show the same boss HP. The fight plays back after the server resolves it. On victory the bar reaches zero. On a loss it stops at the remaining percentage reported for the attempt.
+
 ## The ladder
 
 You do not pick any boss you like from a menu. The ladder is sequential: **defeating a boss unlocks the next one.** The first boss, Harrow, the Dune Tyrant, is a level-5 tutorial fight; the ladder then climbs steadily to Vaultkeeper Omega at level 75. A boss's level is the level of the fight — its health, damage, and rewards are built for a hunter around that level.

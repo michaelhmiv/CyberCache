@@ -823,6 +823,12 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    /* Keep both exact values readable on narrow phones and high-level builds. */
+    .stat-pop-hp .v, .stat-pop-shield .v {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-overflow: clip;
+    }
     .stat-mod {
       font-family: var(--font-mono);
       font-size: 9px;

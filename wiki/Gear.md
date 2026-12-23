@@ -171,6 +171,8 @@ Legendary weapons can additionally carry one named
 
 ## The one gear home
 
+Home’s **Loot Feed** lists recent gear drops you still own. Auto-salvage applies from the first roaming tick. Items it recycles go straight to your salvage rewards. You can check remaining consumables, materials and essences on Gear.
+
 Everything gear lives on the **Gear tab**, as one merged page — the
 Loadout page. Everything below is on it, in one scroll:
 

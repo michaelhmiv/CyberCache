@@ -1,3 +1,4 @@
+import { REGION_1_BOSSES } from '../../../src/constants/bosses';
 import type {
   ActivityLogTag,
   ElementType,
@@ -701,7 +702,7 @@ export interface BossDef {
   entryFeeCr: number;
   rematchFeeCr: number;
   weakness: ElementType;
-  resistance: ElementType;
+  resistance: ElementType | null;
   mechanics: string[];
   signatureDrop: string;
   signatureEffect: string;
@@ -709,22 +710,38 @@ export interface BossDef {
   rewardXp: number;
 }
 
-// 13 sequential Chef bosses (OD-6, exact IDs/names/levels/fees from constants/bosses.ts)
-export const BOSSES: BossDef[] = [
-  { id: 'dune_tyrant', order: 1, name: 'Harrow, the Dune Tyrant', title: 'Dustwaste Warlord', level: 5, hp: 1150, entryFeeCr: 0, rematchFeeCr: 100, weakness: 'corrosive', resistance: 'fire', mechanics: ['Dune charge every 3 ticks', 'Rusted plate (-30% Fire)'], signatureDrop: 'Debt Collector Sidearm', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[0].desc, rewardCr: 5 * 150, rewardXp: 5 * 50 },
-  { id: 'siltstalker', order: 2, name: 'The Siltstalker', title: 'Dune Ambush Predator', level: 10, hp: 2200, entryFeeCr: 200, rematchFeeCr: 300, weakness: 'fire', resistance: 'cryo', mechanics: ['Enrage Protocol at 50% HP', 'High cadence burst'], signatureDrop: 'Bad Decision Shotgun', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[3].desc, rewardCr: 10 * 150, rewardXp: 10 * 50 },
-  { id: 'heap_guard', order: 3, name: 'Gromm, the Heap Guard', title: 'Scrapyard Enforcer', level: 15, hp: 3800, entryFeeCr: 400, rematchFeeCr: 500, weakness: 'shock', resistance: 'fire', mechanics: ['Rapid Shield Regen', 'Aegis Slam'], signatureDrop: 'Ricochet Gospel Rifle', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[2].desc, rewardCr: 15 * 150, rewardXp: 15 * 50 },
-  { id: 'ashgut', order: 4, name: 'Ashgut', title: 'Scorched Kiln Horror', level: 22, hp: 6200, entryFeeCr: 600, rematchFeeCr: 700, weakness: 'corrosive', resistance: 'fire', mechanics: ['Burning Ground attrition', 'Eruption'], signatureDrop: 'Salvage Rights Launcher', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[9].desc, rewardCr: 22 * 150, rewardXp: 22 * 50 },
-  { id: 'mirage_duster', order: 5, name: 'The Mirage Duster', title: 'Phase-Shift Phantom', level: 28, hp: 9400, entryFeeCr: 1000, rematchFeeCr: 1200, weakness: 'shock', resistance: 'kinetic', mechanics: ['Phase Out (stagger/scanner pin)', 'Mirage Flurry'], signatureDrop: 'Borrowed Time Pistol', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[11].desc, rewardCr: 28 * 150, rewardXp: 28 * 50 },
-  { id: 'rust_prophet', order: 6, name: 'The Rust Prophet', title: 'Scrapyard Preacher', level: 35, hp: 13800, entryFeeCr: 1500, rematchFeeCr: 1800, weakness: 'corrosive', resistance: 'shock', mechanics: ['Heavy Repair armor loop', "Prophet's Hammer"], signatureDrop: 'Vampiric Ledger SMG', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[13].desc, rewardCr: 35 * 150, rewardXp: 35 * 50 },
-  { id: 'scrap_bishop', order: 7, name: 'Scrap Bishop', title: 'Labyrinth Prelate', level: 45, hp: 19200, entryFeeCr: 2500, rematchFeeCr: 3000, weakness: 'corrosive', resistance: 'fire', mechanics: ['Three-Phase Siege (Shield -> Armor -> Enrage)', 'Siege Barrage'], signatureDrop: 'Chain Lightning Beam', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[3].desc, rewardCr: 45 * 150, rewardXp: 45 * 50 },
-  { id: 'spinneret_widow', order: 8, name: 'Widow-9, the Spinneret', title: 'ThrowTech Web-Yard', level: 50, hp: 26000, entryFeeCr: 3500, rematchFeeCr: 4200, weakness: 'fire', resistance: 'shock', mechanics: ['Spinneret Overclock (scales with TTK)', 'Web Nova'], signatureDrop: 'Hot Swapper SMG', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[2].desc, rewardCr: 50 * 150, rewardXp: 50 * 50 },
-  { id: 'mnemosyne_mirror', order: 9, name: 'The Mnemosyne Mirror', title: 'Prismatek Refraction Hall', level: 55, hp: 34500, entryFeeCr: 5000, rematchFeeCr: 6000, weakness: 'kinetic', resistance: 'cryo', mechanics: ['Adaptive Plating (shifts resistance)', 'Refraction Burst'], signatureDrop: 'Phase Shifter Beam', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[1].desc, rewardCr: 55 * 150, rewardXp: 55 * 50 },
-  { id: 'static_choir', order: 10, name: 'The Static Choir', title: 'Redline Broadcast Straight', level: 60, hp: 44000, entryFeeCr: 7000, rematchFeeCr: 8400, weakness: 'cryo', resistance: 'fire', mechanics: ['Harmonic Shroud (stagger trait check)', 'Feedback Wail'], signatureDrop: 'Cryo Stasis Beam', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[5].desc, rewardCr: 60 * 150, rewardXp: 60 * 50 },
-  { id: 'verdant_maw', order: 11, name: 'The Verdant Maw', title: 'Ironwood Heartwood Grove', level: 65, hp: 56000, entryFeeCr: 9500, rematchFeeCr: 11500, weakness: 'fire', resistance: 'cryo', mechanics: ['Living Armor (corrosive counter)', 'The Maw Opens'], signatureDrop: 'Molten Core Sniper', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[4].desc, rewardCr: 65 * 150, rewardXp: 65 * 50 },
-  { id: 'sister_null', order: 12, name: 'Sister Null, the Void Anchor', title: 'HelixWorks Void Lab', level: 70, hp: 71000, entryFeeCr: 13000, rematchFeeCr: 15500, weakness: 'void', resistance: 'kinetic', mechanics: ['Rift Anchor (status trait check)', 'Event Horizon'], signatureDrop: 'Void Bargain Pistol', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[6].desc, rewardCr: 70 * 150, rewardXp: 70 * 50 },
-  { id: 'vaultkeeper_omega', order: 13, name: 'Vaultkeeper Omega', title: 'The First Cache Vault', level: 75, hp: 92000, entryFeeCr: 18000, rematchFeeCr: 21000, weakness: 'void', resistance: 'fire', mechanics: ['Final Overclock (scales with TTK)', 'Tri-elemental vault strike'], signatureDrop: 'Jackpot Vault SMG', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[7].desc, rewardCr: 75 * 150, rewardXp: 75 * 50 },
-];
+// Keep presentation copy here. Combat facts come from the same roster Chef resolves.
+const bossCopy: Record<string, Pick<BossDef, 'title' | 'signatureDrop' | 'signatureEffect'>> = {
+  dune_tyrant: { title: 'Dustwaste Warlord', signatureDrop: 'Debt Collector Sidearm', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[0].desc },
+  siltstalker: { title: 'Dune Ambush Predator', signatureDrop: 'Bad Decision Shotgun', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[3].desc },
+  heap_guard: { title: 'Scrapyard Enforcer', signatureDrop: 'Ricochet Gospel Rifle', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[2].desc },
+  ashgut: { title: 'Scorched Kiln Horror', signatureDrop: 'Salvage Rights Launcher', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[9].desc },
+  mirage_duster: { title: 'Phase-Shift Phantom', signatureDrop: 'Borrowed Time Pistol', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[11].desc },
+  rust_prophet: { title: 'Scrapyard Preacher', signatureDrop: 'Vampiric Ledger SMG', signatureEffect: BOSS_ONLY_LEGENDARY_EFFECTS[13].desc },
+  scrap_bishop: { title: 'Labyrinth Prelate', signatureDrop: 'Chain Lightning Beam', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[3].desc },
+  spinneret_widow: { title: 'ThrowTech Web-Yard', signatureDrop: 'Hot Swapper SMG', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[2].desc },
+  mnemosyne_mirror: { title: 'Prismatek Refraction Hall', signatureDrop: 'Phase Shifter Beam', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[1].desc },
+  static_choir: { title: 'Redline Broadcast Straight', signatureDrop: 'Cryo Stasis Beam', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[5].desc },
+  verdant_maw: { title: 'Ironwood Heartwood Grove', signatureDrop: 'Molten Core Sniper', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[4].desc },
+  sister_null: { title: 'HelixWorks Void Lab', signatureDrop: 'Void Bargain Pistol', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[6].desc },
+  vaultkeeper_omega: { title: 'The First Cache Vault', signatureDrop: 'Jackpot Vault SMG', signatureEffect: CACHE_FORGE_LEGENDARY_EFFECTS[7].desc },
+};
+
+export const BOSSES: BossDef[] = REGION_1_BOSSES.map((boss, index) => ({
+  ...bossCopy[boss.id],
+  id: boss.id,
+  order: index + 1,
+  name: boss.name,
+  level: boss.level,
+  hp: boss.health,
+  entryFeeCr: boss.entryCost,
+  rematchFeeCr: boss.rematchCost,
+  weakness: boss.weaknesses[0].toLowerCase() as ElementType,
+  resistance: boss.resistances[0]?.toLowerCase() as ElementType | undefined ?? null,
+  mechanics: [boss.mechanic.name],
+  rewardCr: boss.level * 150,
+  rewardXp: boss.level * 50,
+}));
 
 export interface ExtractSiteDef {
   id: string;

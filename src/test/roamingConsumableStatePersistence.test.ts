@@ -115,6 +115,7 @@ describe('roaming consumable state persistence (0096)', () => {
         expect(res.body.consumedConsumables).toEqual({});
       } else {
         expect(res.body.consumedConsumables).toEqual({ AmmoPack: 1 });
+        expect(res.body.profile).toMatchObject({ consumables: { AmmoPack: 2 } });
       }
     }
     expect(store.profiles.get(PLAYER_A)?.consumables).toEqual({ AmmoPack: 2 });

@@ -566,7 +566,8 @@ export interface RunSession {
   viewMode: ActivityMode; // what user is viewing/prepping on Home
   running: boolean;
   tickProgress: number; // 0..1 second attack tick
-  serverSyncProgressSec: number; // 0..15 second micro-batch sync window
+  serverSyncProgressSec: number; // wall-clock progress toward the next claim
+  syncStalled?: boolean;
   pendingSyncBatch: SyncTickBatch;
   lastBatchSync?: BatchSyncReceipt | null;
   lastTickSyncedAt: number;
@@ -578,6 +579,7 @@ export interface RunSession {
   novaArmed: boolean;
   shieldRechargeDelayTicks: number;
   killedSinceLastDeath: boolean;
+  enemyMode?: ActivityMode;
   enemyName: string;
   enemyHp: number;
   enemyMaxHp: number;
@@ -647,6 +649,7 @@ export interface RunSession {
 export interface CombatTickLogEntry {
   id: string;
   tickNum: number;
+  effectiveDps?: number;
   ts: number;
   enemyName: string;
   totalDmg: number;
@@ -691,6 +694,7 @@ export interface GameState {
     cacheRankXpToNext: number;
     cacheTokens: number;
     cacheRankPerks: Record<string, number>;
+    maxHpPerRank?: number;
     lastSavedAt: number;
   };
   wallet: {
@@ -1036,7 +1040,7 @@ export type RundownStatKey =
   | 'shieldBreak'
   | 'killSpeed';
 
-export type StatWaterfallBucket = 'Base' | 'Gear' | 'Skill Tree' | 'Cache Rank' | 'Active Buffs';
+export type StatWaterfallBucket = 'Last tick' | 'Base' | 'Gear' | 'Skill Tree' | 'Cache Rank' | 'Active Buffs';
 
 export interface StatWaterfallRow {
   bucket: StatWaterfallBucket;
@@ -1057,6 +1061,7 @@ export interface DmgTickEquation {
 }
 
 export interface ComputedStats {
+  confirmedTick?: number;
   dps: number;
   baseDps: number;
   bossDps: number;

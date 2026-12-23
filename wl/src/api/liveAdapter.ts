@@ -15,6 +15,10 @@
 //   - Mock retirement: zero MockGameService or LocalMockBackendAdapter imports/delegation.
 //     Cut/deferred §2 methods fail plainly with player-safe messages.
 
+import { CONSUMABLES } from '../../../src/constants/consumables';
+import { firstClearEntryFee, escalatedBossFee } from '../../../src/lib/bossFees';
+import type { RoamingCombatTick, RoamingKillCycle } from '../../../src/types/roamingCombat';
+import { RoamingPlayback, bossEndHp, recordCombatTicks, showRoamingTarget } from './combatDisplay';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { SocialLogin } from '@capgo/capacitor-social-login';
@@ -66,6 +70,8 @@ import {
   BOSSES,
   CACHE_RANK_TRACKS,
   CHEF_VENDOR_MATERIALS,
+  CONSUMABLE_CATALOG,
+  UPGRADE_MATERIALS,
   CRAFT_RECIPES,
   EXTRACT_SITES,
   HUNTER_IDS,
@@ -904,15 +910,6 @@ interface ChefDeathRecord {
   freeReadyAtMs: number;
 }
 
-interface ChefKillCycle {
-  currentTargetId: string | null;
-  currentTargetHp: number;
-  currentTargetHpMax: number;
-  monstersKilledCount: number;
-  totalKills: number;
-  lastKilledMonsterId: string | null;
-}
-
 interface ChefClaimResponse {
   profile?: ChefProfileRow | null;
   rewards?: {
@@ -927,8 +924,11 @@ interface ChefClaimResponse {
   };
   items?: Array<Record<string, unknown>>;
   feedEvents?: Array<Record<string, unknown>>;
-  killCycle?: ChefKillCycle;
+  killCycle?: RoamingKillCycle;
+  combatTicks?: RoamingCombatTick[];
   survival?: {
+    maxHp?: number;
+    maxShield?: number;
     currentHp?: number;
     shieldHp?: number;
     isDead?: boolean;
@@ -1052,6 +1052,7 @@ interface ChefActivityLogPage {
 }
 
 interface ChefProfileRow {
+  boss_victories_today?: Record<string, number>;
   id: string;
   username?: string | null;
   display_name?: string | null;
@@ -1111,6 +1112,7 @@ interface ChefActionSkillResponse {
 interface ChefCacheRankTrackView {
   id: string;
   ranks?: number;
+  perRank?: number;
   maxRanks?: number;
   nextCost?: number | null;
 }
@@ -1243,7 +1245,9 @@ interface ChefEndlessEncounterResponse {
     depth?: number;
     name?: string;
     isMilestone?: boolean;
+    health?: number;
   };
+  result?: { bossHpRemaining?: number };
   rewards?: {
     credits?: number;
     xp?: number;
@@ -2332,8 +2336,10 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   let claimInFlight = false;
   let claimBackoffUntilMs = 0;
   let consecutiveClaimFailures = 0;
-  let firstClaimDoneSinceStart = false;
-  let lastKillCycle: ChefKillCycle | null = null;
+  const roamingPlayback = new RoamingPlayback();
+  let lastKillCycle: RoamingKillCycle | null = null;
+  let hasSurvival = false;
+  let roamGeneration = 0;
   let lastRoamingConsumableState: Record<string, unknown> | null = null;
   let serverDeathRecord: ChefDeathRecord | null = null;
   let autoFreeResurrectAttemptedForDiedAt: number | null = null;
@@ -2360,8 +2366,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
   let actionSkillArmed = false;
   let bossAttemptInFlight = false;
   let bossPlayback: {
-    bossId: string;
-    bossName: string;
+    mode: 'boss' | 'endless';
     victory: boolean;
     elapsedSec: number;
     durationSec: number;
@@ -3313,14 +3318,27 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         const prevIds = new Set(state.inventory.map((it) => it.id));
         const freshItems = await http.request<ChefItemRow[]>('/runtime/items').catch(() => null);
         if (Array.isArray(freshItems)) {
-          applyItemsList(freshItems);
+          applyItemsList(freshItems, res.items);
           const newlyAdded = store.getState().inventory.filter((it) => !prevIds.has(it.id));
           if (newlyAdded.length > 0) {
             state.run.endlessEscrowItems = [...newlyAdded, ...state.run.endlessEscrowItems].slice(0, 12);
           }
         }
       }
+      if (state.run.activeMode !== 'endless' || !state.run.running) return;
       const nextStatus = res?.runStatus ?? res?.run?.status ?? 'active';
+      const max = toFiniteNum(res.encounter?.health);
+      if (max && res.encounter?.name) {
+        const victory = res.victory === true;
+        const endHp = bossEndHp(max, victory, res.result?.bossHpRemaining);
+        state.run.enemyMode = 'endless';
+        state.run.enemyName = res.encounter.name;
+        state.run.enemyMaxHp = max;
+        state.run.enemyHp = nextStatus === 'active' ? max : endHp;
+        bossPlayback = nextStatus === 'active'
+          ? { mode: 'endless', victory, elapsedSec: 0, durationSec: 3, startHp: max, endHp }
+          : null;
+      }
       if (nextStatus !== 'active') {
         endlessActiveRunId = null;
         state.run.running = false;
@@ -3330,14 +3348,6 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         state.run.endlessEscrowXp = 0;
         state.run.endlessEscrowItems = [];
         void refreshActivityLogFromServer(true);
-      } else {
-        const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
-        const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
-        store.emitExternalFx({
-          kind: res?.victory ? 'kill' : 'shot',
-          element: primary?.element ?? 'kinetic',
-          rarity: primary?.rarity ?? 'common',
-        });
       }
       store.notifyExternalHydration();
     } catch (err) {
@@ -3417,6 +3427,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       const perks: Record<string, number> = {};
       for (const tr of view.tracks) {
         if (typeof tr.id === 'string' && tr.id) {
+          if (tr.id === 'maxHp') state.account.maxHpPerRank = toFiniteNum(tr.perRank) ?? undefined;
           perks[tr.id] = Math.max(0, Math.trunc(toFiniteNum(tr.ranks) ?? 0));
         }
       }
@@ -3509,8 +3520,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     claimInFlight = false;
     claimBackoffUntilMs = 0;
     consecutiveClaimFailures = 0;
-    firstClaimDoneSinceStart = false;
-    lastKillCycle = null;
+    hasSurvival = false;
+    resetRoamingDisplay();
     lastRoamingConsumableState = null;
     serverDeathRecord = null;
     autoFreeResurrectAttemptedForDiedAt = null;
@@ -3531,6 +3542,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     state.run.deathOverlaySec = remainingSec;
     state.run.hp = 0;
     state.run.shield = 0;
+    state.run.shieldBroken = state.run.maxShield > 0;
     state.run.killedSinceLastDeath = false;
     const forensics = state.social.deathForensics ?? [];
     if (!forensics.some((f) => f.ts === record.diedAtMs)) {
@@ -3631,17 +3643,26 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     ]);
     if (profile) applyProfileSnapshot(profile);
     if (Array.isArray(items)) applyItemsList(items);
-    recomputeVitals(store.getState());
+    if (profile) restoreVitals(profile);
+    else recomputeVitals(store.getState());
     store.notifyExternalHydration();
   }
 
-  function setVisualAreaEnemy(areaId: string): void {
-    const state = store.getState();
-    const area = ROAM_AREAS.find((a) => a.id === areaId) ?? ROAM_AREAS[0];
-    if (!area) return;
-    state.run.enemyName = area.enemyPool[0] ?? `${area.name} Hostile`;
-    state.run.enemyMaxHp = Math.max(40, area.level * 55);
-    state.run.enemyHp = state.run.enemyMaxHp;
+  function resetRoamingDisplay(resume = false): void {
+    const { run } = store.getState();
+    roamGeneration++;
+    roamingPlayback.clear();
+    if (!resume) {
+      lastKillCycle = null;
+      run.recentTickKills = [];
+      run.recentTickLogs = [];
+    }
+    run.syncStalled = false;
+    run.serverSyncProgressSec = 0;
+    run.tickProgress = 0;
+    consecutiveClaimFailures = 0;
+    claimBackoffUntilMs = 0;
+    showRoamingTarget(run, lastKillCycle);
   }
 
   function pickDisplayPrefs(settings: GameState['settings']): Partial<GameState['settings']> {
@@ -3703,12 +3724,29 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     }, 300);
   }
 
-  function recomputeVitals(state: GameState): void {
+  function recomputeVitals(state: GameState, survival?: ChefClaimResponse['survival']): void {
     const stats = store.getComputedStats();
-    state.run.maxHp = stats.maxHp;
-    state.run.hp = Math.min(state.run.hp || stats.maxHp, stats.maxHp);
-    state.run.maxShield = stats.maxShield;
-    state.run.shield = Math.min(state.run.shield || stats.maxShield, stats.maxShield);
+    const { run } = state;
+    run.maxHp = Math.max(1, toFiniteNum(survival?.maxHp) ?? stats.maxHp);
+    run.maxShield = Math.max(0, toFiniteNum(survival?.maxShield) ?? stats.maxShield);
+    const hp = toFiniteNum(survival?.currentHp) ?? (hasSurvival ? run.hp : run.maxHp);
+    const shield = toFiniteNum(survival?.shieldHp) ?? (hasSurvival ? run.shield : run.maxShield);
+    run.hp = serverDeathRecord ? 0 : Math.max(0, Math.min(run.maxHp, hp));
+    run.shield = serverDeathRecord ? 0 : Math.max(0, Math.min(run.maxShield, shield));
+    run.shieldBroken = run.maxShield > 0 && run.shield === 0;
+    if (survival) hasSurvival = true;
+    run.novaArmed = survival?.shieldNovaArmed ?? (hasSurvival ? run.novaArmed : run.shield > 0);
+    run.killedSinceLastDeath = !serverDeathRecord && (survival?.trickleArmed ?? (!hasSurvival || run.killedSinceLastDeath));
+  }
+
+  function restoreVitals(profile: ChefProfileRow): void {
+    const stored = profile.roaming_survival_state;
+    if (stored && (toFiniteNum(stored.tickCount) ?? -1) >= lastClaimedTick) {
+      recomputeVitals(store.getState(), stored);
+    } else {
+      hasSurvival = false;
+      recomputeVitals(store.getState());
+    }
   }
 
   function toFiniteNum(val: unknown): number | null {
@@ -3718,6 +3756,32 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       if (Number.isFinite(n)) return n;
     }
     return null;
+  }
+
+  // Each supplied map is a complete balance for that category. An omitted
+  // map in a partial response leaves that category untouched.
+  function syncStacks(category: GameState['stacks'][number]['category'], balances?: Record<string, number> | null): void {
+    if (!balances) return;
+    const state = store.getState();
+    state.stacks = state.stacks.filter((stack) => stack.category !== category);
+    for (const [id, raw] of Object.entries(balances)) {
+      const qty = Math.max(0, Math.trunc(toFiniteNum(raw) ?? 0));
+      if (!qty || id === 'Scrap') continue;
+      const consumable = category === 'consumable' ? CONSUMABLES[id] : undefined;
+      const belt = consumable && CONSUMABLE_CATALOG.find((entry) => entry.id === id);
+      const material = category === 'material' ? UPGRADE_MATERIALS.find((entry) => entry.id === id) : undefined;
+      const recipe = CRAFT_RECIPES.find((entry) => entry.resultStackId === id);
+      state.stacks.push({
+        ...belt,
+        id, category, qty,
+        name: consumable?.name ?? material?.name ?? recipe?.name ?? id.replace(/([a-z])([A-Z])/g, '$1 $2'),
+        effect: consumable?.shortDescription ?? recipe?.desc ?? (category === 'essence' ? 'Elemental essence' : 'Crafting material'),
+        valueCr: consumable?.basePrice ?? material?.valueCr ?? 0,
+        quality: consumable ? findConsumableBatchFor(id, 1)?.quality_percent ?? 100 : 100,
+        craftRecipeId: recipe?.id,
+        sourceHint: material?.sourceHint,
+      });
+    }
   }
 
   function applyProfileSnapshot(profile: ChefProfileRow | null | undefined): void {
@@ -3758,13 +3822,6 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         veh.maxFuel = state.wallet.vehicleFuelMax;
       }
     }
-    if (profile.consumables && typeof profile.consumables === 'object') {
-      for (const stk of state.stacks) {
-        if (stk.category !== 'consumable') continue;
-        const serverQty = toFiniteNum(profile.consumables[stk.id]);
-        stk.qty = serverQty !== null ? Math.max(0, serverQty) : 0;
-      }
-    }
     if (Array.isArray(profile.consumable_batches)) {
       consumableBatches = profile.consumable_batches
         .filter((b): b is ChefConsumableBatch => Boolean(b && typeof b.id === 'string' && typeof b.consumable_type === 'string' && (b.quantity ?? 0) > 0))
@@ -3775,20 +3832,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     if (buybackRate !== null && buybackRate > 0 && buybackRate <= 0.95) {
       state.market.vendorBuybackRate = buybackRate;
     }
-    if (profile.materials && typeof profile.materials === 'object') {
-      for (const stk of state.stacks) {
-        if (stk.category !== 'material') continue;
-        const serverQty = toFiniteNum(profile.materials[stk.id]);
-        if (serverQty !== null) stk.qty = Math.max(0, serverQty);
-      }
-    }
-    if (profile.essences && typeof profile.essences === 'object') {
-      for (const stk of state.stacks) {
-        if (stk.category !== 'essence') continue;
-        const serverQty = toFiniteNum(profile.essences[stk.id]);
-        if (serverQty !== null) stk.qty = Math.max(0, serverQty);
-      }
-    }
+    syncStacks('consumable', profile.consumables);
+    syncStacks('material', profile.materials);
+    syncStacks('essence', profile.essences);
     const watermark = toFiniteNum(profile.last_claimed_tick);
     if (watermark !== null && watermark >= 0) {
       lastClaimedTick = Math.max(lastClaimedTick, Math.floor(watermark));
@@ -3822,9 +3868,15 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       }
       state.account.cacheRankPerks = perks;
     }
+    if (profile.boss_victories_today) {
+      bossVictoriesDayKey = utcDayKeyNow();
+      bossVictoriesTodayByBoss = { ...profile.boss_victories_today };
+      state.run.bossAttemptsToday = { day: bossVictoriesDayKey, counts: { ...bossVictoriesTodayByBoss } };
+    }
     if (profile.boss_state && typeof profile.boss_state === 'object') {
       applyBossStateFromProfile(profile.boss_state);
     }
+    recomputeVitals(state);
     scheduleMilestonesRefresh();
   }
 
@@ -3853,6 +3905,17 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       .finally(() => {
         milestonesRefreshInFlight = false;
       });
+  }
+
+  function removeGear(id: string): void {
+    const state = store.getState();
+    state.inventory = state.inventory.filter((g) => g.id !== id);
+    state.recentDrops = state.recentDrops.filter((g) => g.id !== id);
+    junkItemIds.delete(id);
+    const loadout = state.hunters[state.activeHunterId].loadout;
+    for (const slot of VALID_GEAR_SLOTS) {
+      if (loadout[slot] === id) delete loadout[slot];
+    }
   }
 
   function applyItemRow(row: ChefItemRow | null | undefined): GearItem | null {
@@ -3884,12 +3947,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     }
 
     if (removed) {
-      state.inventory = state.inventory.filter((g) => g.id !== row.id);
-      junkItemIds.delete(row.id);
-      const loadout = state.hunters[state.activeHunterId].loadout;
-      for (const slot of VALID_GEAR_SLOTS) {
-        if (loadout[slot] === row.id) delete loadout[slot];
-      }
+      removeGear(row.id);
       return null;
     }
 
@@ -3899,6 +3957,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     const idx = state.inventory.findIndex((g) => g.id === gear.id);
     if (idx >= 0) state.inventory[idx] = gear;
     else state.inventory.unshift(gear);
+    const drop = state.recentDrops.findIndex((item) => item.id === gear.id);
+    if (drop >= 0) state.recentDrops[drop] = gear;
     return gear;
   }
 
@@ -3936,7 +3996,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     return primaryGear;
   }
 
-  function applyItemsList(rows: ChefItemRow[]): void {
+  function applyItemsList(rows: ChefItemRow[], drops: Record<string, unknown>[] = []): void {
     const state = store.getState();
     const serverVehicles: Vehicle[] = [];
     const serverGear: GearItem[] = [];
@@ -3967,12 +4027,18 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     state.vehicles = serverVehicles;
     state.equippedVehicleId = equippedVehicleId;
     state.inventory = serverGear;
+    // Feed actions must use the current owned item (including lock state).
+    // Reconcile only the IDs the server actually returned as kept drops.
+    const byId = new Map(serverGear.map((item) => [item.id, item]));
+    const ids = new Set([...drops.map((item) => String(item.id)), ...state.recentDrops.map((item) => item.id)]);
+    state.recentDrops = [...ids].flatMap((id) => byId.get(id) ?? []).slice(0, 14);
     state.hunters[state.activeHunterId].loadout = equippedSlots;
   }
 
-  async function refreshItemsFromServer(): Promise<void> {
+  async function refreshItemsFromServer(drops?: Record<string, unknown>[]): Promise<void> {
     const items = await http.request<ChefItemRow[]>('/runtime/items');
-    applyItemsList(Array.isArray(items) ? items : []);
+    if (!Array.isArray(items)) return;
+    applyItemsList(items, drops);
     recomputeVitals(store.getState());
     store.notifyExternalHydration();
   }
@@ -4874,7 +4940,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         roamingActivityConfirmed = true;
         lastTickWallMs = Date.now();
         pendingServerTicks = 0;
-        setVisualAreaEnemy(activity.target_id);
+        resetRoamingDisplay();
       } else {
         roamingActivityConfirmed = false;
       }
@@ -4941,23 +5007,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     // cosmeticsRes (/api/cosmetics/me) is read-only server state; 12 milestone whole skins stay device-local (OD-11).
     void cosmeticsRes;
 
-    // Recompute combat vitals from hydrated state (respecting server-persisted survival & death state)
-    const stats = store.getComputedStats();
-    state.run.maxHp = stats.maxHp;
-    state.run.maxShield = stats.maxShield;
-    if (serverDeathRecord) {
-      state.run.hp = 0;
-      state.run.shield = 0;
-    } else {
-      const srvSurv = profile.roaming_survival_state as Record<string, unknown> | null | undefined;
-      const srvHp = toFiniteNum(srvSurv?.currentHp);
-      const srvShield = toFiniteNum(srvSurv?.shieldHp);
-      state.run.hp = srvHp !== null ? Math.max(0, Math.min(stats.maxHp, srvHp)) : Math.min(state.run.hp || stats.maxHp, stats.maxHp);
-      state.run.shield = srvShield !== null ? Math.max(0, Math.min(stats.maxShield, srvShield)) : Math.min(state.run.shield || stats.maxShield, stats.maxShield);
-      if (typeof srvSurv?.trickleArmed === 'boolean') {
-        state.run.killedSinceLastDeath = !srvSurv.trickleArmed;
-      }
-    }
+    restoreVitals(profile);
 
     // 8. Offline Hold-and-Claim settlement on boot (POST /api/settle-offline)
     // Computes away time server-side; roaming rewards are HELD unpaid until claimOfflineRecap() calls POST /api/claim-offline.
@@ -4977,6 +5027,9 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         lastClaimedTick = Math.floor(endTick);
       }
       if (settle?.settled && settle.held) {
+        // Offline handoff clears the persisted foreground survival state.
+        hasSurvival = false;
+        recomputeVitals(state);
         const holdObj: ChefOfflineHold = settle.hold ?? {
           credits: settle.rewards?.creditsAwarded ?? 0,
           scrap: settle.rewards?.scrapAwarded ?? 0,
@@ -5029,8 +5082,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     const state = store.getState();
     lastClaimedTick = Math.max(lastClaimedTick, sentTickCount);
     pendingServerTicks = Math.max(0, pendingServerTicks - sentTicks);
-    firstClaimDoneSinceStart = true;
     consecutiveClaimFailures = 0;
+    state.run.syncStalled = false;
 
     if (res.profile) {
       applyProfileSnapshot(res.profile);
@@ -5039,38 +5092,29 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       lastRoamingConsumableState = res.roamingConsumableState;
     }
 
-    // Sync server-authoritative kill cycle & visual enemy bar
+    const ticks = res.combatTicks ?? [];
     if (res.killCycle) {
+      const previousKills = lastKillCycle?.monstersKilledCount ?? 0;
       lastKillCycle = res.killCycle;
-      const maxHp = Math.max(1, Math.round(res.killCycle.currentTargetHpMax || state.run.enemyMaxHp || 100));
-      state.run.enemyMaxHp = maxHp;
-      state.run.enemyHp = Math.max(0, Math.min(maxHp, Math.round(res.killCycle.currentTargetHp)));
-      if (res.killCycle.currentTargetId) {
-        const pretty = res.killCycle.currentTargetId
-          .split('_')
-          .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
-          .join(' ');
-        state.run.enemyName = pretty;
+      showRoamingTarget(state.run, lastKillCycle);
+      recordCombatTicks(state, ticks, Date.now(), CHEF_SERVER_TICK_MS);
+      // Older servers only return the settled target. A reward roll alone
+      // never proves that target died.
+      if (!res.survival?.isDead) {
+        roamingPlayback.start(state.run, ticks);
+        if (!ticks.length && lastKillCycle.monstersKilledCount > previousKills && state.run.viewMode === 'roam') {
+          store.emitExternalFx({ kind: 'kill' });
+        }
+      } else {
+        roamingPlayback.clear();
       }
     }
 
-    // Sync server-authoritative survival HP/shield/death
     if (res.survival) {
-      const stats = store.getComputedStats();
-      state.run.maxHp = stats.maxHp;
-      state.run.maxShield = stats.maxShield;
-      const curHp = toFiniteNum(res.survival.currentHp);
-      const curShield = toFiniteNum(res.survival.shieldHp);
-      if (curHp !== null) state.run.hp = Math.max(0, Math.min(stats.maxHp, Math.round(curHp)));
-      if (curShield !== null) {
-        state.run.shield = Math.max(0, Math.min(stats.maxShield, Math.round(curShield)));
-        state.run.shieldBroken = stats.maxShield > 0 && state.run.shield <= 0;
-      }
-      if (typeof res.survival.shieldNovaArmed === 'boolean') {
-        state.run.novaArmed = res.survival.shieldNovaArmed;
-      }
-      if (typeof res.survival.trickleArmed === 'boolean') {
-        state.run.killedSinceLastDeath = !res.survival.trickleArmed;
+      const wasBroken = state.run.shieldBroken;
+      recomputeVitals(state, res.survival);
+      if (state.run.viewMode === 'roam' && wasBroken !== state.run.shieldBroken && state.run.maxShield > 0) {
+        store.emitExternalFx({ kind: state.run.shieldBroken ? 'shieldBreak' : 'shieldRecharge' });
       }
       if (res.survival.isDead) {
         const parsedDeath = parseChefDeathState(res.death) ?? (
@@ -5137,19 +5181,18 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     const sc = Math.max(0, Math.round(toFiniteNum(rw?.scrapAwarded) ?? 0));
     const xp = Math.max(0, Math.round(toFiniteNum(rw?.xpAwarded) ?? 0));
     const kills = Math.max(0, Math.round(toFiniteNum(rw?.killsRecorded) ?? 0));
+    // The profile ledger counts reward kills separately from target damage.
     if (kills > 0) {
       state.run.kills += kills;
       state.lifetime.totalKills += kills;
-      state.run.killedSinceLastDeath = true;
-      store.emitExternalFx({ kind: 'kill' });
     }
     if (cr > 0 || sc > 0 || xp > 0) {
       state.run.tickGainToast = { cr, scrap: sc, xp, ts: Date.now() };
       state.lifetime.creditsEarned += cr;
     }
     state.run.lastBatchSync = {
-      ticks: sentTicks,
-      damage: 0,
+      ticks: rw?.ticks ?? sentTicks,
+      damage: ticks.flatMap((tick) => tick.hits).reduce((sum, hit) => sum + hit.damage, 0),
       kills,
       cr,
       scrap: sc,
@@ -5166,7 +5209,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         const rarity = typeof rawItem.rarity === 'string' ? fromChefRarity(rawItem.rarity) : 'common';
         store.emitExternalFx({ kind: 'loot', rarity });
       }
-      void refreshItemsFromServer().catch(() => {});
+      void refreshItemsFromServer(res.items).catch(() => {});
     }
 
     // Feed real server events into activityLog
@@ -5187,6 +5230,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     }
     const ticks = Math.min(CHEF_MAX_CLAIM_TICKS, Math.max(1, pendingServerTicks));
     const tickCount = lastClaimedTick + ticks;
+    const generation = roamGeneration;
     const payload = {
       playerId: activeSession.account.id,
       areaId: state.run.roamAreaId,
@@ -5216,25 +5260,37 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         // Safe single retry with identical tickCount (server 409 watermark guard prevents double-pay)
         res = await attemptSend();
       }
+      if (state !== store.getState()) return;
+      if (generation !== roamGeneration || state.run.activeMode !== 'roam' || !state.run.running) {
+        // A settled prior action still advances the account, never the new target or its clock.
+        lastClaimedTick = Math.max(lastClaimedTick, tickCount);
+        await refreshProfileAndItems();
+        return;
+      }
       applyRoamingClaimResponse(res, ticks, tickCount);
     } catch (err) {
+      if (generation !== roamGeneration || state !== store.getState()) return;
       if (err instanceof ApiError) {
         // 409 watermark recovery (ARCHITECTURE.md §1 & WIREUP.md §4.2)
         if (err.status === 409 && err.code === 'tick_count already claimed') {
           const serverWatermark = toFiniteNum(err.body?.lastClaimedTick);
           if (serverWatermark !== null) {
+            if (serverWatermark >= tickCount) {
+              // We missed the outcome. Never carry an older, already-hit target forward.
+              resetRoamingDisplay();
+            }
             if (serverWatermark === tickCount) {
               // Prior attempt landed and only its response was lost — adopt watermark & re-sync
               lastClaimedTick = serverWatermark;
               pendingServerTicks = Math.max(0, pendingServerTicks - ticks);
               consecutiveClaimFailures = 0;
-              void refreshProfileAndItems();
+              await refreshProfileAndItems();
             } else if (serverWatermark > tickCount) {
               // Offline settle or another session advanced watermark ahead of us — rebase
               lastClaimedTick = serverWatermark;
               pendingServerTicks = 0;
               consecutiveClaimFailures += 1;
-              void refreshProfileAndItems();
+              await refreshProfileAndItems();
             } else {
               lastClaimedTick = Math.max(lastClaimedTick, serverWatermark);
               consecutiveClaimFailures += 1;
@@ -5246,10 +5302,13 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           roamingActivityConfirmed = false;
           try {
             const act = await http.request<ChefActivityRow | null>('/activity/me');
+            if (generation !== roamGeneration || state !== store.getState()) return;
             if (act?.active_action === 'roaming_loot' && act.target_id) {
               state.run.roamAreaId = act.target_id;
               roamingActivityConfirmed = true;
-              setVisualAreaEnemy(act.target_id);
+              resetRoamingDisplay();
+              pendingServerTicks = 0;
+              lastTickWallMs = Date.now();
             } else {
               state.run.running = false;
               state.run.activeMode = mapChefActivityToMode(act?.active_action);
@@ -5262,6 +5321,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           return;
         }
         if (err.status === 429 || err.code === 'claim_rate_limited') {
+          consecutiveClaimFailures += 1;
           claimBackoffUntilMs = Date.now() + CHEF_SERVER_TICK_MS * 2;
           return;
         }
@@ -5270,6 +5330,10 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       claimBackoffUntilMs = Date.now() + Math.min(15_000, CHEF_SERVER_TICK_MS * Math.max(1, consecutiveClaimFailures));
     } finally {
       claimInFlight = false;
+      if (generation === roamGeneration && consecutiveClaimFailures >= 2 && !state.run.syncStalled) {
+        state.run.syncStalled = true;
+        store.notifyExternalHydration();
+      }
     }
   }
 
@@ -6024,16 +6088,16 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       const boss = BOSSES.find((b) => b.id === bossId) ?? BOSSES[0];
       const defeated = state.run.bossFirstClearedIds.includes(boss.id);
       if (!defeated) {
-        return Math.floor(boss.entryFeeCr / 2);
+        return firstClearEntryFee(boss.entryFeeCr);
       }
       const today = utcDayKeyNow();
       if (bossVictoriesDayKey !== today) {
         bossVictoriesDayKey = today;
         bossVictoriesTodayByBoss = {};
+        state.run.bossAttemptsToday = { day: today, counts: {} };
       }
       const victoriesToday = bossVictoriesTodayByBoss[boss.id] ?? 0;
-      const mult = Math.min(8, Math.pow(2, victoriesToday));
-      return Math.round(boss.rematchFeeCr * mult);
+      return escalatedBossFee(boss.rematchFeeCr, victoriesToday);
     },
 
     getEndlessEntryFee(): number {
@@ -6176,7 +6240,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             const prevIds = new Set(state.inventory.map((it) => it.id));
             const freshItems = await http.request<ChefItemRow[]>('/runtime/items').catch(() => null);
             if (Array.isArray(freshItems)) {
-              applyItemsList(freshItems);
+              applyItemsList(freshItems, res.items);
               const added = store.getState().inventory.filter((it) => !prevIds.has(it.id));
               bestDrop =
                 added.find((it) => it.rarity === 'legendary') ??
@@ -6205,17 +6269,17 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.activeMode = 'boss';
           state.run.running = true;
           state.run.bossFightActive = true;
+          state.run.enemyMode = 'boss';
           state.run.enemyName = boss.name;
           state.run.enemyMaxHp = boss.hp;
           state.run.enemyHp = boss.hp;
           bossPlayback = {
-            bossId: boss.id,
-            bossName: boss.name,
+            mode: 'boss',
             victory,
             elapsedSec: 0,
             durationSec: 3.0,
             startHp: boss.hp,
-            endHp: victory ? 0 : Math.max(1, Math.round(boss.hp * 0.28)),
+            endHp: bossEndHp(boss.hp, victory, res.result?.bossHpRemaining),
           };
           state.run.tickGainToast = victory
             ? { cr: creditsReward, scrap: scrapAwarded, xp: xpAwarded, ts: Date.now() }
@@ -6271,6 +6335,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
                 },
               });
               roamingActivityConfirmed = false;
+              bossPlayback = null;
+              state.run.enemyMaxHp = 0;
               state.run.activeMode = 'endless';
               state.run.viewMode = 'endless';
               state.run.running = true;
@@ -6304,6 +6370,8 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           }
 
           roamingActivityConfirmed = false;
+          bossPlayback = null;
+          state.run.enemyMaxHp = 0;
           state.run.activeMode = 'endless';
           state.run.viewMode = 'endless';
           state.run.running = true;
@@ -6353,8 +6421,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         roamingActivityConfirmed = true;
         pendingServerTicks = 0;
         lastTickWallMs = Date.now();
-        firstClaimDoneSinceStart = false;
-        setVisualAreaEnemy(area.id);
+        resetRoamingDisplay(true);
         store.notifyExternalHydration();
         return { ok: true, message: `Roaming ${area.name}` };
       } catch (err) {
@@ -6367,6 +6434,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       const prev = state.run.activeMode;
       // Boss playback is local-only (server result already stands)
       if (prev === 'boss') {
+        if (bossPlayback) state.run.enemyHp = bossPlayback.endHp;
         bossPlayback = null;
         state.run.bossFightActive = false;
         state.run.running = false;
@@ -6386,6 +6454,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         state.run.activeMode = null;
         state.run.bossFightActive = false;
         state.run.tickStreak = 0;
+        if (prev === 'roam') resetRoamingDisplay(true);
         if (prev) state.run.lastInterruptedMode = prev;
         if (prev === 'craft') {
           await refreshWorkshopFromServer(true);
@@ -6434,17 +6503,20 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
             },
           });
           roamingActivityConfirmed = true;
-          lastKillCycle = null;
           pendingServerTicks = 0;
           lastTickWallMs = Date.now();
-          firstClaimDoneSinceStart = false;
           state.run.serverSyncProgressSec = 0;
         } catch (err) {
           return actionErrorResult(err, 'Could not change roaming area. Try again.');
         }
       }
       state.run.roamAreaId = area.id;
-      setVisualAreaEnemy(area.id);
+      if (wasRoaming || !state.run.running) resetRoamingDisplay();
+      else {
+        lastKillCycle = null;
+        state.run.recentTickKills = [];
+        state.run.recentTickLogs = [];
+      }
       store.notifyExternalHydration();
       return { ok: true, message: wasRoaming ? `Relocated to ${area.name}` : `Selected ${area.name}` };
     },
@@ -6465,12 +6537,18 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
       // Server-owned death state: reflect countdown only; never clear death locally without POST /api/resurrect.
       if (serverDeathRecord) {
         const remainingSec = (serverDeathRecord.freeReadyAtMs - Date.now()) / 1000;
+        const previousSecond = Math.ceil(state.run.deathOverlaySec);
         state.run.deathOverlaySec = Math.max(0.01, remainingSec);
+        if (Math.ceil(state.run.deathOverlaySec) !== previousSecond) store.notifyExternalHydration();
         if (remainingSec <= 0 && autoFreeResurrectAttemptedForDiedAt !== serverDeathRecord.diedAtMs) {
           autoFreeResurrectAttemptedForDiedAt = serverDeathRecord.diedAtMs;
           void (liveService.resurrectNow as () => Promise<ActionResult>)();
         }
         return;
+      }
+
+      if (state.run.activeMode === 'roam' && state.run.running) {
+        roamingPlayback.advance(state, dtSeconds, lastKillCycle, (fx) => store.emitExternalFx(fx));
       }
 
       // Roaming mode: 1s visual beat only + 3s real-wall-clock Chef claim scheduler.
@@ -6484,7 +6562,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.tickProgress = state.run.tickProgress % 1;
           const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
           const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
-          store.emitExternalFx({
+          if (state.run.viewMode === state.run.activeMode) store.emitExternalFx({
             kind: 'shot',
             element: primary?.element ?? 'kinetic',
             rarity: primary?.rarity ?? 'common',
@@ -6501,26 +6579,19 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           lastTickWallMs += gained * CHEF_SERVER_TICK_MS;
         }
 
-        const flushThreshold = firstClaimDoneSinceStart ? 2 : 1;
         state.run.serverSyncProgressSec = Math.min(
-          flushThreshold * CHEF_SERVER_TICK_SEC,
+          CHEF_SERVER_TICK_SEC,
           pendingServerTicks * CHEF_SERVER_TICK_SEC + Math.min(CHEF_SERVER_TICK_MS, Math.max(0, now - lastTickWallMs)) / 1000,
         );
 
-        if (!claimInFlight && pendingServerTicks >= flushThreshold && now >= claimBackoffUntilMs) {
+        if (!claimInFlight && pendingServerTicks >= 1 && now >= claimBackoffUntilMs) {
           void flushRoamingClaim();
         }
         return;
       }
 
-      // Boss mode: cosmetic playback ONLY — server result from POST /api/verify-boss already stands.
-      if (state.run.activeMode === 'boss') {
-        if (!bossPlayback) {
-          state.run.bossFightActive = false;
-          state.run.running = false;
-          state.run.activeMode = null;
-          return;
-        }
+      // Boss and Chamber playback animate only the resolved server outcome.
+      if (bossPlayback && bossPlayback.mode === state.run.activeMode && state.run.running) {
         bossPlayback.elapsedSec += dtSeconds;
         const frac = Math.min(1, bossPlayback.elapsedSec / Math.max(0.1, bossPlayback.durationSec));
         state.run.enemyHp = Math.max(
@@ -6532,37 +6603,29 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           state.run.tickProgress = state.run.tickProgress % 0.7;
           const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
           const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
-          store.emitExternalFx({
-            kind: frac >= 1 && bossPlayback.victory ? 'kill' : 'shot',
+          if (state.run.viewMode === state.run.activeMode) store.emitExternalFx({
+            kind: 'shot',
             element: primary?.element ?? 'kinetic',
             rarity: primary?.rarity ?? 'common',
           });
         }
         if (frac >= 1) {
+          if (bossPlayback.victory && state.run.viewMode === bossPlayback.mode) store.emitExternalFx({ kind: 'kill' });
+          if (bossPlayback.mode === 'boss') {
+            state.run.bossFightActive = false;
+            state.run.running = false;
+            state.run.activeMode = null;
+          }
           bossPlayback = null;
-          state.run.bossFightActive = false;
-          state.run.running = false;
-          state.run.activeMode = null;
           store.notifyExternalHydration();
         }
         return;
       }
 
-      // Endless mode: 1s visual beat + real wall-clock Chef POST /api/endless/encounter scheduler (8.5s cadence).
+      // Endless mode: only fire during resolved playback above. Use the wall-clock Chef POST /api/endless/encounter scheduler (8.5s cadence).
       if (state.run.activeMode === 'endless') {
         if (!state.run.running || !endlessActiveRunId || !session.getAccessTokenSync()) {
           return;
-        }
-        state.run.tickProgress += dtSeconds;
-        if (state.run.tickProgress >= 1) {
-          state.run.tickProgress = state.run.tickProgress % 1;
-          const primaryId = state.hunters[state.activeHunterId]?.loadout.primary;
-          const primary = primaryId ? state.inventory.find((i) => i.id === primaryId) : undefined;
-          store.emitExternalFx({
-            kind: 'shot',
-            element: primary?.element ?? 'kinetic',
-            rarity: primary?.rarity ?? 'common',
-          });
         }
         const now = Date.now();
         if (
@@ -6639,13 +6702,10 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         applyDeathRecord(null);
         if (res.profile) applyProfileSnapshot(res.profile);
         const state = store.getState();
-        const stats = store.getComputedStats();
-        state.run.maxHp = stats.maxHp;
-        state.run.hp = stats.maxHp;
-        state.run.maxShield = stats.maxShield;
-        state.run.shield = stats.maxShield;
-        state.run.shieldBroken = false;
-        state.run.novaArmed = true;
+        hasSurvival = false;
+        recomputeVitals(state);
+        lastTickWallMs = Date.now();
+        pendingServerTicks = 0;
         store.notifyExternalHydration();
         void refreshActivityLogFromServer(true);
         const charged = Math.max(0, Number(res.creditsCharged ?? 0) || 0);
@@ -6696,7 +6756,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           prependFeedEvents(res.feedEvents);
         }
         if (Array.isArray(res.items) && res.items.length > 0) {
-          await refreshItemsFromServer().catch(() => {});
+          await refreshItemsFromServer(res.items).catch(() => {});
         }
         state.claimables.offlineRecap = null;
         offlineHoldIsRoam = false;
@@ -8167,8 +8227,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         if (res?.profile) applyProfileSnapshot(res.profile);
         if (res?.item) applyItemRow(res.item);
         else {
-          state.inventory = state.inventory.filter((i) => i.id !== itemId);
-          junkItemIds.delete(itemId);
+          removeGear(itemId);
         }
         store.notifyExternalHydration();
         const payout = toFiniteNum(res?.total_payout) ?? 0;
@@ -8314,8 +8373,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
           if (res?.profile) applyProfileSnapshot(res.profile);
           if (res?.item) applyItemRow(res.item);
           else {
-            state.inventory = state.inventory.filter((i) => i.id !== item.id);
-            junkItemIds.delete(item.id);
+            removeGear(item.id);
           }
           soldCount += 1;
           totalCredits += toFiniteNum(res?.total_payout) ?? 0;
@@ -8557,11 +8615,7 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
         });
         if (res?.profile) applyProfileSnapshot(res.profile);
         if (res?.item) applyItemRow(res.item);
-        else {
-          const state = store.getState();
-          state.inventory = state.inventory.filter((i) => i.id !== itemId);
-          junkItemIds.delete(itemId);
-        }
+        else removeGear(itemId);
         if (res?.standing) applyStandingView(res.standing);
         store.notifyExternalHydration();
         const awarded = toFiniteNum(res?.turnedIn?.standingAwarded) ?? 0;
@@ -8975,7 +9029,28 @@ export function createLiveGameService(config: LiveGameServiceConfig = {}): LiveG
     getState: () => store.getState(),
     subscribe: (listener: () => void) => store.subscribe(listener),
     onStageFx: (listener: (ev: StageFxEvent) => void) => store.onStageFx(listener),
-    getComputedStats: (hunterId?: HunterId) => store.getComputedStats(hunterId),
+    getComputedStats(hunterId?: HunterId) {
+      const stats = store.getComputedStats(hunterId);
+      const { run } = store.getState();
+      const tick = run.recentTickLogs?.[0];
+      // Keep comparisons on the preview model. Only the active roaming
+      // rundown can report confirmed, post-mitigation damage for a tick.
+      if (hunterId || run.activeMode !== 'roam' || !run.running || run.viewMode !== 'roam'
+        || tick?.effectiveDps == null || !Number.isFinite(tick.effectiveDps)) return stats;
+      stats.confirmedTick = tick.tickNum;
+      stats.dps = tick.effectiveDps;
+      stats.dmgPerTick = tick.totalDmg;
+      stats.mitigationPct = tick.mitigatedPct;
+      stats.ehp = Math.round(run.maxHp / (1 - tick.mitigatedPct / 100));
+      for (const [key, detail, value] of [
+        ['dps', 'Effective DPS before enemy defense', stats.dps],
+        ['dmgPerTick', tick.enemyName || 'No target', stats.dmgPerTick],
+        ['mitigation', 'Damage reduction (%)', stats.mitigationPct],
+      ] as const) {
+        stats.waterfall[key] = [{ bucket: 'Last tick', detail, value, display: String(value) }];
+      }
+      return stats;
+    },
     getClassModBoosts: (hunterId?: HunterId) => store.getClassModBoosts(hunterId),
     getAreaDuel: (areaId: string) => store.getAreaDuel(areaId),
     getCraftingXpPerUnit: (secPerUnit: number) => store.getCraftingXpPerUnit(secPerUnit),

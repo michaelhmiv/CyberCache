@@ -97,6 +97,8 @@ Every displayed or awarded gameplay number must point to one owner:
 ## 2. Allowed Mutation Paths
 
 ### Tick rewards (roaming)
+
+The live client in `wl/src/api/liveAdapter.ts` sends foreground claims at the three-second server cadence. Chef records ordered hit results in `combatTicks` (see `src/types/roamingCombat.ts`), plus the settled `killCycle` and `survival` pools. Only the settled cycle carries forward to the next request. `wl/src/api/combatDisplay.ts` presents recent hits and updates the rolling log. The Home HUD reads these values between full renders. Only confirmed fatal hits trigger target deaths in this playback. Reward rolls remain separate. Offline settlement skips the presentation records.
 ```
 idleTickerSlice.tickNow()
   -> rollPreviewEvents()          # cosmetic feed only, no progression mutation

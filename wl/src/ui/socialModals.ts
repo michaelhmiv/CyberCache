@@ -596,7 +596,7 @@ export function renderNotificationsModal(
           </button>
           <button class="stat-cell" data-info-pill="idleCue" style="text-align:left;cursor:pointer">
             <div class="k">${icon('clock', 10, 'var(--amber)')} Attack Tick</div>
-            <div class="v" style="font-size:11px;color:var(--amber)">${tickSec}s · 15s Sync</div>
+            <div class="v" style="font-size:11px;color:var(--amber)">${tickSec}s combat tick</div>
           </button>
         </div>
         <div class="grid-3" style="gap:4px">

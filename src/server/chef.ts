@@ -110,6 +110,7 @@ import {
 import { resolveRarityWeights } from '../content/lootResolver';
 import type { BossAttemptResult } from '../types/boss';
 import { resolveAreaMonsters, pickAreaMonster } from '../lib/combat/areaMonsterSelector';
+import type { RoamingCombatTick, RoamingKillCycle } from '../types/roamingCombat';
 import { pickNextTarget } from '../lib/combat/killCycleHelpers';
 import { computePlayerDamageVsMonster } from '../lib/combat/damageContract';
 import { computeMonsterDamageVsHunter, type HunterSurvivalStats } from '../lib/combat/damageContract';
@@ -184,14 +185,7 @@ export interface ClaimRequest {
   /** Effective DPS from the client's loadout (for kill cycle simulation). */
   effectiveDps?: number;
   /** Current kill cycle state from the client (for server-authoritative simulation). */
-  killCycle?: {
-    currentTargetId: string | null;
-    currentTargetHp: number;
-    currentTargetHpMax: number;
-    monstersKilledCount: number;
-    totalKills: number;
-    lastKilledMonsterId: string | null;
-  };
+  killCycle?: RoamingKillCycle;
   /**
    * Authoritative starting survival HP and shield for the claim.
    * Foreground routes populate this exclusively from server-persisted
@@ -361,16 +355,13 @@ export interface ClaimResult {
   items: Array<GearItem | Vehicle>;
   feedEvents: unknown[];
   /** Server-authoritative kill cycle state for client synchronization. */
-  killCycle: {
-    currentTargetId: string | null;
-    currentTargetHp: number;
-    currentTargetHpMax: number;
-    monstersKilledCount: number;
-    totalKills: number;
-    lastKilledMonsterId: string | null;
-  };
+  killCycle: RoamingKillCycle;
+  /** Ordered hit receipts for playback, separate from the reward rolls. */
+  combatTicks?: RoamingCombatTick[];
   /** Server-authoritative survival HP for client synchronization. */
   survival: {
+    maxHp: number;
+    maxShield: number;
     currentHp: number;
     shieldHp: number;
     isDead: boolean;
@@ -845,6 +836,20 @@ export function processRoamingClaim(
   // defaults to 0 there, which is an absent input, not a corpse —
   // and such claims pay exactly as they did before the guard.
   const survivalModeled = request.survival != null;
+  const combatTicks: RoamingCombatTick[] | undefined = request.source === 'roam' ? [] : undefined;
+  const damageTarget = (damage: number): void => {
+    const before = kcTargetHp;
+    kcTargetHp -= damage;
+    if (combatTicks && kcTargetId && damage > 0) {
+      combatTicks[combatTicks.length - 1].hits.push({
+        targetId: kcTargetId,
+        maxHp: kcTargetHpMax,
+        before,
+        after: Math.max(0, kcTargetHp),
+        damage,
+      });
+    }
+  };
   let trickleArmed = survivalModeled
     ? !survDead && (request.survival?.trickleArmed ?? true)
     : true;
@@ -1513,7 +1518,7 @@ export function processRoamingClaim(
           const target = roster.find((m) => m.id === kcTargetId);
           if (target) {
             const dmg = Math.round(tickEffectiveDps * 3);
-            kcTargetHp -= dmg;
+            damageTarget(dmg);
             feedEvents.push({
               at,
               tone: 'hit',
@@ -1906,6 +1911,8 @@ export function processRoamingClaim(
     // it is not weapon attacks and does not speed up.
     const tickEffectiveDps =
       (effectiveDps * consumableMods.dpsMultiplier * consumableMods.attackSpeedMultiplier + consumableMods.ordnanceBonusDps) * tickAmpMult;
+    const mitigation = Math.min(0.8, serverMitigation + consumableMods.damageReductionPct);
+    combatTicks?.push({ tick: tickNumber, hits: [], damageTaken: 0, effectiveDps: tickEffectiveDps, mitigation });
     if (!survDead && tickEffectiveDps > 0 && roster.length > 0) {
       // Spawn a target if none exists (event-aware: bounties, elite
       // patrols, escalation, and weakpoint marking all apply here)
@@ -1926,7 +1933,7 @@ export function processRoamingClaim(
           let dmg = computePlayerDamageVsMonster({ effectiveDps: tickEffectiveDps }, monster, damageRng);
           // Armor-Break Window (event): brutes take double damage.
           if (evBreakTicks > 0 && monster.archetype === 'brute') dmg *= 2;
-          kcTargetHp -= dmg;
+          damageTarget(dmg);
 
           // Feed event: hunter damaged the enemy
           if (dmg > 0) {
@@ -2033,7 +2040,7 @@ export function processRoamingClaim(
         const hunter: HunterSurvivalStats = {
           maxHp: survMaxHp,
           shieldHp: survShield,
-          mitigation: Math.min(0.8, serverMitigation + consumableMods.damageReductionPct),
+          mitigation,
           shieldBehavior,
           shieldCapacity,
           shieldNovaArmed,
@@ -2133,7 +2140,7 @@ export function processRoamingClaim(
             if (kcTargetId) {
               const novaTarget = roster.find((m) => m.id === kcTargetId);
               if (novaTarget) {
-                kcTargetHp -= hit.novaDamage;
+                damageTarget(hit.novaDamage);
                 if (kcTargetHp <= 0) {
                   kcMonstersKilled += 1;
                   // A kill re-arms the presence trickle (death-loop
@@ -2296,6 +2303,7 @@ export function processRoamingClaim(
         survShield += restored;
       }
     }
+    if (combatTicks) combatTicks[tickIdx].damageTaken = tickDamageTaken;
   }
 
   // Compute buffer consumption from absorption (flat stacking model),
@@ -2354,6 +2362,7 @@ export function processRoamingClaim(
     },
     items: generatedItems,
     feedEvents,
+    ...(combatTicks ? { combatTicks } : {}),
     // Server-authoritative kill cycle state for client synchronization
     killCycle: {
       currentTargetId: kcTargetId,
@@ -2367,6 +2376,8 @@ export function processRoamingClaim(
     survival: (() => {
       const ss = roamingState ? getSurvivalState(roamingState, { maxHp: survMaxHp, shieldCapacity }) : null;
       return {
+        maxHp: survMaxHp,
+        maxShield: shieldCapacity,
         currentHp: survHp,
         shieldHp: survShield,
         isDead: survDead,
