@@ -33,7 +33,7 @@ jobs:
     concurrency:
       group: cybercache-ios-signing
       cancel-in-progress: false
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
