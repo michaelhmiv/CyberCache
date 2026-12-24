@@ -460,7 +460,8 @@ export function createClaimHandler(
         try {
           const salvage = (await store.applyAutoSalvage(
             playerId,
-            `claim:${body.tickCount}`,
+            // cc_auto_salvage_claim_items requires at least eight characters, even on tick 1.
+            `claim:${String(body.tickCount).padStart(2, '0')}`,
             'roam',
             result.items.map((item) => String((item as { id?: unknown }).id ?? '')),
           )) as Record<string, unknown>;
@@ -506,7 +507,12 @@ export function createClaimHandler(
       const consumedConsumables = result.consumedConsumables;
       if (consumedConsumables && Object.keys(consumedConsumables).length > 0) {
         try {
-          await store.consumeRoamingConsumables(playerId, consumedConsumables as Json, body.areaId, body.tickCount);
+          const consumed = await store.consumeRoamingConsumables(playerId, consumedConsumables as Json, body.areaId, body.tickCount);
+          // The reward snapshot predates the inventory debit. Return the
+          // applier's settled quantities so the belt and bag agree immediately.
+          if (consumed.consumables && typeof responseProfile === 'object' && responseProfile) {
+            responseProfile = { ...responseProfile, consumables: consumed.consumables };
+          }
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           console.error('[chef] Failed to consume roaming consumables:', message);

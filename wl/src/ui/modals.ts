@@ -656,7 +656,7 @@ export function renderModal(
     }
     case 'switchAction': {
       const modes: Array<{ id: 'roam' | 'boss' | 'endless' | 'extract' | 'craft'; label: string; desc: string }> = [
-        { id: 'roam', label: 'Roam', desc: 'Hunt scrapyard flats on 1s attack ticks (15s batched sync) for gear, XP & credits.' },
+        { id: 'roam', label: 'Roam', desc: 'Hunt scrapyard flats for gear, XP & credits every 3 seconds.' },
         { id: 'boss', label: 'Boss', desc: 'Target 13 sequential Foundry Bosses for signature drops.' },
         { id: 'endless', label: 'Endless', desc: 'Push Chaos waves into Escrow (50% death/abandon, D-250 cap).' },
         { id: 'extract', label: 'Extract', desc: '10m passes (192 draws/hr, 0.75x XP, Accounts only).' },
@@ -1012,7 +1012,7 @@ export function renderModal(
             <div class="grid-3">
               <div class="stat-cell"><div class="k">Boss HP</div><div class="v" style="color:var(--red)">${fmtNum(previewBoss.hp)}</div></div>
               <div class="stat-cell"><div class="k">Weakness</div><div class="v" style="color:var(--green)">${ELEMENT_LABELS[previewBoss.weakness]}</div></div>
-              <div class="stat-cell"><div class="k">Resistance</div><div class="v" style="color:var(--red)">${ELEMENT_LABELS[previewBoss.resistance]}</div></div>
+              <div class="stat-cell"><div class="k">Resistance</div><div class="v" style="color:var(--red)">${previewBoss.resistance ? ELEMENT_LABELS[previewBoss.resistance] : 'None'}</div></div>
             </div>
             <div style="font-size:10px;color:var(--text-dim)">${previewBoss.mechanics.map((m) => `• ${escHtml(m)}`).join(' · ')}</div>
             <div style="font-size:9.5px;color:var(--r-legendary)">Dedicated Drop (${BOSS_DROP_RATES.dedicatedLegendaryPct.toFixed(0)}% on guaranteed boss roll): ${escHtml(previewBoss.signatureDrop)}</div>
@@ -1045,7 +1045,7 @@ export function renderModal(
                   </div>
                   <div class="row wrap" style="gap:3px">
                     <span class="tag green">Weak: ${ELEMENT_LABELS[b.weakness]}</span>
-                    <span class="tag red">Res: ${ELEMENT_LABELS[b.resistance]}</span>
+                    <span class="tag red">Res: ${b.resistance ? ELEMENT_LABELS[b.resistance] : 'None'}</span>
                     ${feeScale >= 4 ? `<span class="tag red">${feeScale}× Rematch Fee!</span>` : ''}
                   </div>
                   <div style="font-size:10px;color:var(--text-dim)">HP ${fmtNum(b.hp)} · Fee: ${fmtNum(fee)} Cr · Drop: ${escHtml(b.signatureDrop)}</div>
@@ -1684,7 +1684,8 @@ export function renderModal(
         { k: 'mitigation', lbl: 'Mitigation' },
       ];
 
-      const filteredSources = stats.sources.filter((s) => !s.statKey || s.statKey === focus);
+      const confirmed = stats.confirmedTick && ['dps', 'dmgPerTick', 'mitigation'].includes(wfKey);
+      const filteredSources = confirmed ? [] : stats.sources.filter((s) => !s.statKey || s.statKey === focus);
       const killsPerMin = Number((stats.projectedKillsPerTick * 20).toFixed(1));
       return {
         title: `Waterfall Breakdown · ${focus === 'killSpeed' ? 'KILL SPEED' : focus.toUpperCase()}`,
@@ -1725,10 +1726,10 @@ export function renderModal(
           }
 
           ${
-            focus === 'dmgPerTick'
+            focus === 'dmgPerTick' && !confirmed
               ? `
             <div class="panel-hi stack" style="border-color:var(--amber);gap:4px">
-              <div class="section-title" style="color:var(--amber)">Exact 1-Second Attack Tick Equation (${escHtml(eq.targetName)})</div>
+              <div class="section-title" style="color:var(--amber)">Loadout estimate (${escHtml(eq.targetName)})</div>
               <div style="font-size:10px;color:var(--text-dim)">Weapon Base × (1 + Skill/Mod %) × Crit Avg × Element Matchup × Mutator × 0.48</div>
               <div style="font-family:var(--font-mono);font-size:11px;color:var(--cyan);background:var(--bg-base);border:1px solid var(--border);border-radius:3px;padding:5px 7px">
                 ${eq.weaponBase} × ${eq.skillModMult.toFixed(2)} × ${eq.critAvgMult.toFixed(2)} × ${eq.elementMult.toFixed(2)} × ${eq.mutatorMult.toFixed(2)} × 0.48 = <strong style="color:var(--amber)">${fmtNum(eq.total)} / tick</strong>
@@ -1739,7 +1740,7 @@ export function renderModal(
           }
 
           ${
-            focus === 'dps'
+            focus === 'dps' && !confirmed
               ? `
             <div class="panel-hi row-between" style="border-color:var(--cyan);font-size:10.5px">
               <span><strong>Weapon Split:</strong> Primary <strong style="color:var(--amber)">+${fmtNum(stats.primaryDps)} DPS</strong></span>
@@ -1767,7 +1768,7 @@ export function renderModal(
           }
 
           <div class="panel stack" style="gap:4px">
-            <div class="section-title">Waterfall: Base + Gear + Skill Tree + Cache Rank + Active Buffs</div>
+            <div class="section-title">${confirmed ? `Confirmed roaming tick #${stats.confirmedTick}` : 'Loadout breakdown'}</div>
             ${wfRows
               .map((row) => {
                 const pct = row.value > 0 ? Math.max(6, Math.round((row.value / wfMax) * 100)) : 0;
@@ -1794,7 +1795,7 @@ export function renderModal(
               .join('')}
           </div>
 
-          <div class="section-title" style="margin-top:2px">Active Modifier Sources</div>
+          ${filteredSources.length ? '<div class="section-title" style="margin-top:2px">Active Modifier Sources</div>' : ''}
           ${filteredSources.map((s) => `<div class="row-between" style="font-size:10.5px;padding:2px 0;border-bottom:1px solid var(--border)"><span>${escHtml(s.label)}</span><strong style="color:var(--amber)">${escHtml(s.value)}</strong></div>`).join('')}
         `,
         foot:
@@ -2938,12 +2939,12 @@ function renderInfoPillModal(
     case 'idleCue':
     default: {
       return {
-        title: `${helpers.getTickIntervalSec()}s Attack Tick · 15s Sync`,
+        title: `${helpers.getTickIntervalSec()}s Combat Tick`,
         body: `
           <div class="panel-hi stack" style="gap:5px;border-color:var(--cyan)">
-            <div class="row" style="gap:6px">${icon('bolt', 14, 'var(--cyan)')} <strong style="font-size:12.5px">Fast 1s Combat + Batched Server Sync</strong></div>
+            <div class="row" style="gap:6px">${icon('bolt', 14, 'var(--cyan)')} <strong style="font-size:12.5px">Roaming combat and server updates</strong></div>
             <div style="font-size:10.5px;color:var(--text-dim);line-height:1.35">
-              Your Hunter attacks, loots, and progresses crafting every <strong>${helpers.getTickIntervalSec()}s</strong> for fast, punchy action. Server claims micro-batch cleanly every <strong>15s</strong> in the background—even while away (up to your <strong>${stats.offlineCapHours}h</strong> Away Cap).
+              While roaming, the server resolves combat every <strong>${helpers.getTickIntervalSec()}s</strong>. Shots between updates are visual. Time away settles when you return, up to your <strong>${stats.offlineCapHours}h</strong> Away Cap.
             </div>
           </div>
         `,

@@ -19,9 +19,10 @@ import express from 'express';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROAMING_AREAS } from '@/constants/roamingAreas';
 import { computeCanonicalMaxHp } from '@/lib/combat/damageContract';
+import { buildStarterWeaponPayload } from '../server/lib/starterWeapon';
 import { issueAccessToken } from '../server/auth/tokens';
 import { InMemoryChefGameplayStore } from '../server/gameplay/memory';
 import { mountGameplayRoutes } from '../server/gameplay/routes';
@@ -112,6 +113,30 @@ async function post(
 }
 
 describe('roaming server authority (R01, #557, migration 0106)', () => {
+  it('returns the ordered hits even when both kills have already spawned a full-health replacement', async () => {
+    const store = new InMemoryChefGameplayStore();
+    const salvage = vi.spyOn(store, 'applyAutoSalvage');
+    store.seedProfile({ id: PLAYER_A, player_level: 12 });
+    store.seedActiveAction({ user_id: PLAYER_A, active_action: 'roaming_loot', target_id: SAFE_AREA.id });
+    store.seedItem({
+      id: 'starter', owner_user_id: PLAYER_A, runtime_state: 'equipped', equipped_slot: 'primary',
+      payload: buildStarterWeaponPayload('starter'),
+    });
+    const { base, tokenA } = await makeFullServer(store);
+    const { status, json } = await post(base, '/api/claim', { areaId: SAFE_AREA.id, ticks: 2, tickCount: 2 }, tokenA);
+    expect(status).toBe(200);
+    // This seed drops gear on the second tick. Even single-digit claim
+    // numbers must pass the settlement nonce validator.
+    expect(salvage).toHaveBeenCalledOnce();
+    await expect(salvage.mock.results[0].value).resolves.toBeDefined();
+    expect(json.combatTicks).toMatchObject([
+      { tick: 1, hits: [{ targetId: 'dustwaste_raider', before: 45, maxHp: 45, after: 0 }] },
+      { tick: 2, hits: [{ targetId: 'dustwaste_drone', before: 35, maxHp: 35, after: 0 }] },
+    ]);
+    expect(json.killCycle).toMatchObject({ currentTargetHp: 80, currentTargetHpMax: 80, monstersKilledCount: 2 });
+    expect(json.survival).toMatchObject({ maxHp: computeCanonicalMaxHp(12, 0, 0), maxShield: 0 });
+  });
+
   it('1. ignores forged or omitted body.survival and uses server-persisted roaming_survival_state', async () => {
     const store = new InMemoryChefGameplayStore();
     const { base, tokenA, tokenB, tokenC } = await makeFullServer(store);

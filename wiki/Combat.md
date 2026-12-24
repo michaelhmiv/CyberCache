@@ -4,6 +4,12 @@ Combat in CyberCache is resolved for you: roaming ticks, boss attempts, and endl
 
 For how a specific fight reads before you commit, see [[Bosses|boss intel]]. For where fights fit in your day, see [[Actions and Occupations]].
 
+## Reading the roaming stage
+
+While roaming, **Last Dmg** totals the hits in the last confirmed three-second tick. Damage can exceed the target’s remaining HP. **Eff. DPS** shows the damage rate before enemy defense and hit variation. The combat log also shows damage taken and counts the enemies actually brought to zero. Shots between updates are visual.
+
+The HP and shield bars show current and maximum values. A depleted shield stays empty when you check your gear. It can recharge after a damage-free tick. The area picker shows the health of a baseline enemy in each area's roster. Elites and event targets can have more HP.
+
 ## The DPS chain
 
 Every damage-per-second number in the game — gear inspect, loadout screen, boss prep — comes from one chain, applied to each weapon in this order:

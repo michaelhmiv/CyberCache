@@ -1,3 +1,4 @@
+import { bossFeeMultiplier, FIRST_CLEAR_FEE_FRACTION } from '../../../../src/lib/bossFees';
 import type { ActivityMode, ComputedStats, GameState, RundownStatKey, SharedBackendSnapshot } from '../../types';
 import { FEATURE_FLAGS } from '../../data/featureFlags';
 import {
@@ -217,6 +218,61 @@ function renderFirstFiveMinBanner(state: GameState): string {
   `;
 }
 
+function hpPercent(current: number, maximum: number): number {
+  return maximum > 0 ? Math.max(0, Math.min(100, Math.round(10000 * current / maximum) / 100)) : 0;
+}
+
+function stageTarget({ run }: GameState) {
+  if (run.viewMode === 'boss' && !run.bossFightActive) {
+    const boss = BOSSES.find((b) => b.id === run.preppedBossId) ?? BOSSES[0];
+    if (run.enemyMode !== 'boss' || run.enemyName !== boss.name) {
+      return { name: boss.name, hp: boss.hp, max: boss.hp };
+    }
+  }
+  if (run.enemyMode && run.enemyMode !== run.viewMode) return null;
+  if (run.enemyMaxHp <= 0) return null;
+  return { name: run.enemyName, hp: run.enemyHp, max: run.enemyMaxHp };
+}
+
+function stageClock(state: GameState, tickSeconds: number): string {
+  const { run } = state;
+  if (run.deathOverlaySec > 0) return 'DOWN';
+  if (!run.running || !run.activeMode) return 'IDLE';
+  if (run.viewMode !== run.activeMode || run.activeMode !== 'roam') return run.activeMode.toUpperCase();
+  if (run.syncStalled) return 'RETRYING';
+  const left = tickSeconds - run.serverSyncProgressSec;
+  return left <= 0 ? 'SYNC' : `${left.toFixed(1)}s`;
+}
+
+// The canvas has its own frame loop. Keep the HTML readouts in step
+// between server notifications without replacing the canvas or the controls.
+export function updateHomeCombatHud(state: GameState, tickSeconds: number): void {
+  const stage = document.getElementById('home-stage-wrap');
+  if (!stage) return;
+  const setText = (node: Element | null, value: string) => {
+    if (node && node.textContent !== value) node.textContent = value;
+  };
+  setText(stage.querySelector('.stage-hud-tr'), stageClock(state, tickSeconds));
+  if (!state.run.tickGainToast) stage.querySelector('.stage-tick-toast')?.remove();
+  const target = stageTarget(state);
+  if (!target) return;
+  const isBoss = state.run.viewMode === 'boss';
+  if (state.run.enemyMode && state.run.enemyMode === state.run.viewMode) {
+    setText(stage.querySelector('.seh-name'), isBoss ? 'BOSS · ' + target.name.split(',')[0] : target.name);
+  }
+  const hp = fmtNum(Math.round(target.hp));
+  const max = fmtNum(Math.round(target.max));
+  setText(stage.querySelector('.seh-hp'), `${hp}/${max}`);
+  const fill = stage.querySelector<HTMLElement>('.seh-fill');
+  const width = hpPercent(target.hp, target.max) + '%';
+  if (fill && fill.style.width !== width) fill.style.width = width;
+  if (isBoss) {
+    setText(document.getElementById('boss-hp'), `${hp} / ${max}`);
+    const bossFill = document.getElementById('boss-hp-fill');
+    if (bossFill && bossFill.style.width !== width) bossFill.style.width = width;
+  }
+}
+
 export function renderHomeTab(
   state: GameState,
   stats: ComputedStats,
@@ -225,7 +281,6 @@ export function renderHomeTab(
 ): string {
   const viewMode = state.run.viewMode;
   const activeMode = state.run.activeMode;
-  const isViewingRunning = state.run.running && activeMode === viewMode;
   const hunter = state.hunters[state.activeHunterId];
 
   // 1. Mode Rail (Roam · Boss · Endless · Extract · Craft)
@@ -256,16 +311,16 @@ export function renderHomeTab(
   const site = EXTRACT_SITES.find((s) => s.id === state.run.extractSiteId) ?? EXTRACT_SITES[0];
   const stageTitle =
     viewMode === 'roam'
-      ? `${subZone.name} · ${state.run.enemyName}`
+      ? `${subZone.name}`
       : viewMode === 'boss'
         ? `BOSS: ${boss.name}`
         : viewMode === 'endless'
-          ? `Chaos Depth ${state.run.endlessDepth} · ${state.run.enemyName}`
+          ? `Chaos Depth ${state.run.endlessDepth}`
           : viewMode === 'extract'
             ? `${site.name} (${state.run.extractMethod === 'deep' ? 'Deep' : 'Surface'})`
             : `Workshop Bench`;
 
-  const tickLeft = Math.max(0, meta.tickIntervalSec - state.run.tickProgress).toFixed(1);
+  const target = stageTarget(state);
   let stageOverlay = '';
   if (state.run.deathOverlaySec > 0) {
     const latestDf = (state.social.deathForensics ?? [])[0];
@@ -286,13 +341,13 @@ export function renderHomeTab(
     : '';
 
   const showEnemyHud = viewMode === 'roam' || viewMode === 'boss' || viewMode === 'endless';
-  const enemyHudHtml = showEnemyHud
+  const enemyHudHtml = showEnemyHud && target
     ? (() => {
         const isBossMode = viewMode === 'boss';
-        const enemyName = isBossMode ? boss.name.split(',')[0] : (state.run.enemyName || 'Salvage Drone');
-        const eHp = Math.max(0, Math.round(state.run.enemyHp));
-        const eMax = Math.max(1, Math.round(state.run.enemyMaxHp));
-        const ePct = Math.max(0, Math.min(100, Math.round((eHp / eMax) * 100)));
+        const enemyName = isBossMode ? target.name.split(',')[0] : target.name;
+        const eHp = Math.max(0, Math.round(target.hp));
+        const eMax = Math.max(1, Math.round(target.max));
+        const ePct = hpPercent(target.hp, target.max);
         const packAlive = !isBossMode ? (state.run.enemyPackAlive ?? 1) : 1;
         const fillColor = isBossMode ? 'var(--red)' : 'var(--amber)';
         return `
@@ -309,7 +364,7 @@ export function renderHomeTab(
 
   const eqPrimary = state.inventory.find((i) => i.id === hunter.loadout.primary);
   const hunterShort = hunter.name.split(' ')[0];
-  const weaponKills = eqPrimary?.kills ?? 0;
+  const weaponKills = eqPrimary?.kills;
 
   const stageHtml = `
     <div class="stage-wrap" id="home-stage-wrap" data-stage-swipe="1" title="Swipe left/right to switch mode">
@@ -322,11 +377,11 @@ export function renderHomeTab(
         }
         <div class="stage-hud-tl">${escHtml(stageTitle)}</div>
       </div>
-      <div class="stage-hud-tr">${isViewingRunning ? `${tickLeft}s` : state.run.running && activeMode ? `${activeMode.toUpperCase()}` : 'IDLE'}</div>
+      <div class="stage-hud-tr">${stageClock(state, meta.tickIntervalSec)}</div>
       ${enemyHudHtml}
-      <div class="stage-hud-bl" title="${escHtml(hunter.name)} · ${eqPrimary ? `${escHtml(eqPrimary.name)}: ${weaponKills} personal kills` : 'No primary equipped'}">
+      <div class="stage-hud-bl" title="${escHtml(hunter.name)} · ${eqPrimary ? escHtml(eqPrimary.name) : 'No primary equipped'}">
         <span style="color:var(--text);font-weight:700">${escHtml(hunterShort)}</span>
-        ${eqPrimary ? `<span style="color:var(--amber)" title="Personal kills on ${escHtml(eqPrimary.name)}">· ⚔ ${fmtNum(weaponKills)}</span>` : ''}
+        ${eqPrimary && weaponKills != null ? `<span style="color:var(--amber)" title="Personal kills on ${escHtml(eqPrimary.name)}">· ⚔ ${fmtNum(weaponKills)}</span>` : ''}
         <span>· ${icon('bolt', 10, 'var(--amber)')} ${fmtNum(viewMode === 'boss' ? stats.bossDps : stats.dps)}</span>
       </div>
       ${gainToast}
@@ -338,7 +393,7 @@ export function renderHomeTab(
   const tickLogs = state.run.recentTickLogs ?? [];
   const lastTick = tickLogs[0];
   const tickLogHtml =
-    viewMode !== 'craft' && viewMode !== 'extract'
+    viewMode === 'roam'
       ? `
       <div class="tick-log-box">
         <button class="tick-log-toggle" data-toggle-tick-log="1" aria-expanded="${ui.tickLogExpanded ? 'true' : 'false'}">
@@ -373,9 +428,9 @@ export function renderHomeTab(
                   <div class="row-between" style="gap:4px">
                     <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
                       <strong style="color:${tl.isCrit ? 'var(--amber)' : 'var(--text)'}">${fmtNum(tl.totalDmg)}</strong>
-                      ${tl.isCrit ? `CRIT` : 'hit'} · ×${tl.elementMult.toFixed(2)} El${tl.packSize && tl.packSize > 1 ? ` · PACK×${tl.packSize}${tl.aoeHit ? ' AoE' : ''}` : ''}${tl.overkillDmg ? ` · SPILL +${fmtNum(tl.overkillDmg)}` : ''}${tl.executed ? ' · <span style="color:var(--red)">EXEC</span>' : ''}${tl.ambushProcs ? ` · <span style="color:var(--cyan)">AMBUSH</span>` : ''}${tl.killed ? ` <span style="color:${(tl.killsThisTick ?? 1) >= 2 ? 'var(--r-legendary)' : 'var(--green)'}">${(tl.killsThisTick ?? 1) >= 2 ? `×${tl.killsThisTick} KILL` : 'KILL'}</span>` : ''}
+                      ${tl.isCrit ? `CRIT` : 'hit'} · ${escHtml(tl.enemyName || 'No target')}${tl.packSize && tl.packSize > 1 ? ` · PACK×${tl.packSize}${tl.aoeHit ? ' AoE' : ''}` : ''}${tl.overkillDmg ? ` · SPILL +${fmtNum(tl.overkillDmg)}` : ''}${tl.executed ? ' · <span style="color:var(--red)">EXEC</span>' : ''}${tl.ambushProcs ? ` · <span style="color:var(--cyan)">AMBUSH</span>` : ''}${tl.killed ? ` <span style="color:${(tl.killsThisTick ?? 1) >= 2 ? 'var(--r-legendary)' : 'var(--green)'}">${(tl.killsThisTick ?? 1) >= 2 ? `×${tl.killsThisTick} KILL` : 'KILL'}</span>` : ''}
                     </span>
-                    <span style="color:var(--red);flex-shrink:0">-${tl.incomingDmg} (${tl.mitigatedPct}%M)</span>
+                    <span style="color:var(--red);flex-shrink:0">-${tl.incomingDmg} taken</span>
                   </div>
                 `,
                     )
@@ -576,7 +631,7 @@ function renderModeRundown(state: GameState, stats: ComputedStats, viewMode: Act
           </div>
         </div>
         <div class="row-between" style="font-size:10px;color:var(--text-dim);padding:2px 6px;background:var(--panel-lo);border:1px solid var(--border);border-radius:3px">
-          <span>HP <strong style="color:var(--green)">${Math.round(state.run.hp)}/${stats.maxHp}</strong> · Shield <strong style="color:var(--cyan)">${Math.round(state.run.shield)}/${stats.maxShield}</strong></span>
+          <span>HP <strong style="color:var(--green)">${Math.round(state.run.hp)}/${state.run.maxHp}</strong> · Shield <strong style="color:var(--cyan)">${Math.round(state.run.shield)}/${state.run.maxShield}</strong></span>
           <span>Bank: <strong style="color:var(--amber)">${fmtTime(state.craft.benchTimeBankSec)}</strong>${isWide ? ' (Wide)' : ''}</span>
         </div>
       </div>
@@ -589,13 +644,12 @@ function renderModeRundown(state: GameState, stats: ComputedStats, viewMode: Act
   const fmtPair = (cur: number, max: number) => {
     const c = Math.round(cur);
     const m = Math.round(max);
-    if (m >= 10000) return `${(c / 1000).toFixed(1)}k/${(m / 1000).toFixed(1)}k`;
-    return `${c}/${m}`;
+    return `${c}/<wbr>${m}`;
   };
-  const hpVal = state.run.running ? fmtPair(state.run.hp, stats.maxHp) : `${fmtNum(stats.maxHp)}`;
-  const shVal = state.run.running ? fmtPair(state.run.shield, stats.maxShield) : `${fmtNum(stats.maxShield)}`;
-  const hpPct = state.run.running ? Math.round((state.run.hp / Math.max(1, stats.maxHp)) * 100) : 100;
-  const shPct = state.run.running ? Math.round((state.run.shield / Math.max(1, stats.maxShield)) * 100) : 100;
+  const hpVal = fmtPair(state.run.hp, state.run.maxHp);
+  const shVal = state.run.maxShield ? fmtPair(state.run.shield, state.run.maxShield) : '0';
+  const hpPct = hpPercent(state.run.hp, state.run.maxHp);
+  const shPct = hpPercent(state.run.shield, state.run.maxShield);
 
   const cell = (
     key: RundownStatKey,
@@ -665,15 +719,15 @@ function renderModeRundown(state: GameState, stats: ComputedStats, viewMode: Act
   return `
     <div class="stack" style="gap:3px">
       <div class="rundown-grid">
-        ${cell('dps', isBossCtx ? 'Boss DPS' : 'Eff. DPS', fmtNum(effDps), stats.baseDps, effDps, undefined, undefined, '#ffa826', undefined, 'stat-pop')}
-        ${cell('dmgPerTick', 'Dmg/Tick', fmtNum(effTickDmg), stats.baseDmgPerTick, effTickDmg, undefined, undefined, '#ffc43d', undefined, 'stat-pop')}
+        ${cell('dps', isBossCtx ? 'Boss DPS' : 'Eff. DPS', fmtNum(effDps), stats.confirmedTick ? null : stats.baseDps, effDps, undefined, undefined, '#ffa826', undefined, 'stat-pop')}
+        ${cell('dmgPerTick', stats.confirmedTick ? 'Last Dmg' : 'Dmg/Tick', fmtNum(effTickDmg), stats.confirmedTick ? null : stats.baseDmgPerTick, effTickDmg, undefined, undefined, '#ffc43d', undefined, 'stat-pop')}
         ${cell('critChance', 'Crit %', `${stats.critChance}%`, stats.baseCritChance, stats.critChance)}
         ${cell('critMult', 'Crit Mult', `${stats.critMult.toFixed(2)}x`, Math.round(stats.baseCritMult * 100), Math.round(stats.critMult * 100))}
       </div>
       <div class="rundown-grid">
-        ${cell('maxHp', 'HP', hpVal, stats.baseMaxHp, stats.maxHp, hpPct, hpPct < 35 ? 'var(--red)' : 'var(--green)', hpPct < 35 ? '#ff6675' : '#6be86b', undefined, 'stat-pop stat-pop-hp')}
-        ${cell('maxShield', 'Shield', shVal, stats.baseMaxShield, stats.maxShield, shPct, 'var(--cyan)', '#5ce6f7', undefined, 'stat-pop stat-pop-shield')}
-        ${cell('mitigation', 'Mitigation', `${stats.mitigationPct}%`, stats.baseMitigationPct, stats.mitigationPct)}
+        ${cell('maxHp', 'HP', hpVal, null, stats.maxHp, hpPct, hpPct < 35 ? 'var(--red)' : 'var(--green)', hpPct < 35 ? '#ff6675' : '#6be86b', undefined, 'stat-pop stat-pop-hp')}
+        ${cell('maxShield', 'Shield', shVal, null, stats.maxShield, shPct, 'var(--cyan)', '#5ce6f7', undefined, 'stat-pop stat-pop-shield')}
+        ${cell('mitigation', 'Mitigation', `${stats.mitigationPct}%`, stats.confirmedTick ? null : stats.baseMitigationPct, stats.mitigationPct)}
         ${cell('shieldBreak', 'Shield Break', escHtml(stats.shieldBreakLabel), null, 0, undefined, undefined, stats.shieldBreakLabel === 'Broken' ? 'var(--red)' : undefined)}
       </div>
       ${telemetryBar}
@@ -711,7 +765,6 @@ function renderModeWorkspace(
     const activeSz = SHIFTING_SUBZONES.find((z) => z.id === state.run.activeSubZoneId) ?? subZones[0];
     const discCount = subZones.filter((z) => state.run.discoveredSubZones.includes(z.id)).length;
     const bias = MANUFACTURERS[area.manufacturerBias].name;
-    const nextBatchSync = Math.max(0, 15 - (state.run.serverSyncProgressSec ?? 0)).toFixed(0);
     const cov = state.run.roamCoverage;
     const covQty = cov ? (state.stacks.find((s) => s.id === cov.stackId)?.qty ?? 0) : 0;
 
@@ -811,7 +864,7 @@ function renderModeWorkspace(
           <span style="color:${stats.isAoeWeapon ? 'var(--green)' : 'var(--text-muted)'}">${stats.isAoeWeapon ? 'AoE' : 'Single'} · Pack ${stats.packSpawnChancePct}%</span>
         </button>
         <div class="row-between" style="font-family:var(--font-mono);font-size:10.5px;color:var(--cyan);background:var(--panel-lo);border:1px solid var(--border);padding:4px 7px;border-radius:3px">
-          <span>${state.run.running && state.run.activeMode === 'roam' ? `${meta.tickIntervalSec}s Atk · Batch Sync ${nextBatchSync}s` : 'Paused'} · ${fmtTimestamp(state.run.lastTickSyncedAt)}</span>
+          <span>${state.run.running && state.run.activeMode === 'roam' ? state.run.syncStalled ? 'Rewards paused · Retrying' : `${meta.tickIntervalSec}s combat tick` : 'Paused'} · ${fmtTimestamp(state.run.lastTickSyncedAt)}</span>
           <span>${cov ? `${cov.name.split(' ')[0]} ${fmtTime(cov.remainingSec)} (x${covQty})` : `Away ${stats.offlineCapHours}h`}</span>
         </div>
         ${
@@ -833,7 +886,7 @@ function renderModeWorkspace(
         </div>
         ${
           state.recentDrops.length === 0
-            ? '<div style="color:var(--text-muted);font-size:10.5px">Defeat drones on the 1s attack tick for drops.</div>'
+            ? '<div style="color:var(--text-muted);font-size:10.5px">Roam for gear, materials and XP.</div>'
             : state.recentDrops
                 .slice(0, 4)
                 .map((it) => {
@@ -864,10 +917,10 @@ function renderModeWorkspace(
     const fails = state.run.bossFailures[boss.id] ?? 0;
     const pityPct = Math.min(30, fails * 3);
     const attemptsToday = state.run.bossAttemptsToday.counts[boss.id] ?? 0;
-    const rematchMult = firstCleared ? Math.min(8, Math.pow(2, attemptsToday)) : 0.5;
+    const rematchMult = firstCleared ? bossFeeMultiplier(attemptsToday) : FIRST_CLEAR_FEE_FRACTION;
 
     if (inFight) {
-      const hpPct = Math.max(0, Math.round((state.run.enemyHp / Math.max(1, state.run.enemyMaxHp)) * 100));
+      const hpPct = hpPercent(state.run.enemyHp, state.run.enemyMaxHp);
       return `
         <div class="panel stack" style="border-color:var(--red)">
           <div class="section-head">
@@ -876,9 +929,9 @@ function renderModeWorkspace(
           </div>
           <div class="row-between">
             <strong style="color:var(--red);font-size:13px">${escHtml(boss.name)} Lv.${boss.level}</strong>
-            <span style="font-family:var(--font-mono);font-size:11px">${fmtNum(state.run.enemyHp)} / ${fmtNum(boss.hp)}</span>
+            <span id="boss-hp" style="font-family:var(--font-mono);font-size:11px">${fmtNum(state.run.enemyHp)} / ${fmtNum(state.run.enemyMaxHp)}</span>
           </div>
-          <div class="mini-bar" style="height:6px"><div class="mini-bar-fill" style="width:${hpPct}%;background:var(--red)"></div></div>
+          <div class="mini-bar" style="height:6px"><div id="boss-hp-fill" class="mini-bar-fill" style="width:${hpPct}%;background:var(--red)"></div></div>
           <div style="font-size:10px;color:var(--text-dim)">
             ${boss.mechanics.map((m) => `<div>• ${escHtml(m)}</div>`).join('')}
           </div>
@@ -919,7 +972,7 @@ function renderModeWorkspace(
           </div>
           <div class="row" style="gap:3px">
             <span class="tag green">W: ${ELEMENT_LABELS[boss.weakness].slice(0, 4)}</span>
-            <span class="tag red">R: ${ELEMENT_LABELS[boss.resistance].slice(0, 4)}</span>
+            <span class="tag red">R: ${boss.resistance ? ELEMENT_LABELS[boss.resistance].slice(0, 4) : 'None'}</span>
           </div>
         </div>
         <div class="rival-bench-bar">

@@ -6,6 +6,8 @@ A run occupies your personal action slot for its entire duration — starting on
 
 ## How a run works
 
+The stage shows the current Chamber encounter’s name and HP once the server returns the encounter. Each new opponent starts with its own health pool.
+
 A run's **encounter levels** are anchored at your level when you enter: depth 1 is fought at your entry level, depth 10 at entry level + 9, and so on. Encounter level prices the rewards and the milestone gear's level — the stakes scale with you.
 
 The fights themselves do not. **The Chamber is a fixed ladder, the same for every hunter:** how strong a depth is depends only on the depth, never on who is climbing. A depth-1 fight is a depth-1 fight whether a level-10 hunter or a level-100 hunter walks in — the stronger hunter simply tears through the early depths by being stronger.

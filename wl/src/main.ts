@@ -32,7 +32,7 @@ import { icon } from './ui/icons';
 import { confirmGate, escHtml, rarityClass, showActionToast, showToast } from './ui/components';
 import { LiveStageRenderer } from './ui/stageCanvas';
 import { renderTopBar } from './ui/topBar';
-import { renderHomeTab, type HomeComputedMeta, type HomeUiState } from './ui/tabs/homeTab';
+import { renderHomeTab, updateHomeCombatHud, type HomeComputedMeta, type HomeUiState } from './ui/tabs/homeTab';
 import { renderGearTab, type GearUiState } from './ui/tabs/gearTab';
 import { renderMarketTab, type MarketUiState } from './ui/tabs/marketTab';
 import { renderHunterTab, type HunterUiState } from './ui/tabs/hunterTab';
@@ -81,8 +81,8 @@ const ACTION_DATASET_KEYS = new Set([
 
 const TOUR_STEPS: Array<{ title: string; body: string; tab?: TabId; spotlight?: string }> = [
   {
-    title: '1/4 · Live 1s Combat Stage',
-    body: 'Attacks fire every 1s with 15s batched server sync. Tap any stat below for its Waterfall formula.',
+    title: '1/4 · Live Combat Stage',
+    body: 'Roaming damage updates every 3 seconds. Tap a stat below to see its breakdown.',
     tab: 'home',
     spotlight: '#home-stage-wrap',
   },
@@ -109,6 +109,7 @@ const TOUR_STEPS: Array<{ title: string; body: string; tab?: TabId; spotlight?: 
 class CyberCacheApp {
   private api!: IGameService;
   private stage = new LiveStageRenderer();
+  private lastHudUpdate = 0;
   private actionInFlight = false;
 
   private activeTab: TabId = 'home';
@@ -367,6 +368,10 @@ class CyberCacheApp {
       const canvas = document.getElementById('stage-canvas') as HTMLCanvasElement | null;
       this.stage.attach(canvas);
       this.stage.render(dt, this.api.getState());
+      if (now - this.lastHudUpdate >= 50) {
+        this.lastHudUpdate = now;
+        updateHomeCombatHud(this.api.getState(), this.api.getServerTickIntervalSec());
+      }
     }
     weaponShowcase.renderTick(dt, this.api.getState());
     cacheUnlock.renderTick(dt, this.api.getState().settings.reducedMotion);
@@ -502,7 +507,7 @@ class CyberCacheApp {
           Not now — Enter immediately on Gunslinger
         </button>
         <div style="text-align:center;font-size:10.5px;color:var(--text-muted)">
-          Guest-friendly · 1s attack ticks · 15s batched sync · Progress auto-saved
+          Guest-friendly · 3s combat ticks · Progress auto-saved
         </div>
       </div>
     `;

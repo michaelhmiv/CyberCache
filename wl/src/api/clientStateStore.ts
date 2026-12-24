@@ -4,6 +4,10 @@
 // fallback data. Every economy/progression field starts empty/zeroed and is
 // populated exclusively from Chef server responses via liveAdapter.ts.
 
+import { getRoamingArea } from '../../../src/constants/roamingAreas';
+import { assessAreaDanger } from '../../../src/lib/combat/areaDanger';
+import { computeCanonicalMaxHp, computeHunterMaxHp } from '../../../src/lib/combat/damageContract';
+import { cacheRankBonuses } from '../../../src/content/cacheRank';
 import { audio } from '../audio';
 import {
   APP_VERSION,
@@ -244,14 +248,14 @@ export function createEmptyLiveState(): GameState {
       novaArmed: false,
       shieldRechargeDelayTicks: 0,
       killedSinceLastDeath: true,
-      enemyName: 'Salvage Drone',
-      enemyHp: 1000,
-      enemyMaxHp: 1000,
+      enemyName: '',
+      enemyHp: 0,
+      enemyMaxHp: 0,
       enemyElement: 'kinetic',
       enemyVariant: 'standard',
       enemyPackSize: 1,
       enemyPackAlive: 1,
-      enemyPackHps: [1000],
+      enemyPackHps: [],
       recentTickKills: [],
       overdriveStacks: 0,
       magTickCycle: 0,
@@ -634,23 +638,18 @@ export class ClientStateStore {
     return Math.round(dps);
   }
 
-  private getAreaEnemySpec(level: number): { hp: number; rawDmg: number } {
-    return {
-      hp: Math.round(1080 + level * 520 + Math.pow(level, 2.04) * 50),
-      rawDmg: Math.max(2, Math.round((42 + level * 26 + Math.pow(level, 1.52) * 3.4) / 3)),
-    };
-  }
-
   public getComputedStats(hunterId?: HunterId): ComputedStats {
     const h = this.state.hunters[hunterId ?? this.state.activeHunterId];
     const sources: Array<{ label: string; value: string; statKey?: RundownStatKey }> = [];
 
     const lvl = this.state.account.level;
     const thickSkinRanks = this.state.account.cacheRankPerks.maxHp ?? 0;
-    const thickSkinBonus = thickSkinRanks * 0.01;
+    const thickSkinBonus = cacheRankBonuses(this.state.account.cacheRankPerks,
+      this.state.account.maxHpPerRank == null ? undefined : { cacheRankMaxHpPerRank: this.state.account.maxHpPerRank },
+    ).maxHp;
 
     const baseDamage = 26 + lvl * 5;
-    const baseHullHp = Math.round((700 + 60 * lvl) * (1 + thickSkinBonus));
+    const baseHullHp = computeCanonicalMaxHp(lvl, 0, thickSkinBonus);
     const baseMaxShield = 0;
     const baseCritChance = 8;
     const baseCritMult = 1.5;
@@ -661,7 +660,6 @@ export class ClientStateStore {
 
     let power = 18 + lvl * 6;
     let damage = baseDamage;
-    let maxShield = baseMaxShield;
     let critChance = baseCritChance;
     let critMult = baseCritMult;
     let armor = baseArmor;
@@ -679,12 +677,10 @@ export class ClientStateStore {
     let gearDamage = 0;
     let primaryRawDamage = 0;
     let secondaryRawDamage = 0;
-    let gearShield = 0;
     let gearCrit = 0;
     let gearCritMult = 0;
     let gearBossPct = 0;
     let affixDmgPctTotal = 0;
-    let affixShieldPctTotal = 0;
     let overkillSpilloverPct = 0;
     let executeThresholdPct = 0;
     let ambushChancePct = 0;
@@ -710,10 +706,6 @@ export class ClientStateStore {
       gearDamage += d;
       damage += d;
 
-      if (item.stats.shieldCap) {
-        gearShield += item.stats.shieldCap;
-        maxShield += item.stats.shieldCap;
-      }
       if (item.stats.critChance) {
         const cc = Math.round(item.stats.critChance * slotWeight);
         gearCrit += cc;
@@ -747,8 +739,6 @@ export class ClientStateStore {
             affixDmgPctTotal += Math.round(ar.value * 0.65 * slotWeight);
           } else if (ar.statKey === 'armorPen') {
             affixDmgPctTotal += Math.round(ar.value * 0.4 * slotWeight);
-          } else if (ar.statKey === 'shieldCap') {
-            affixShieldPctTotal += ar.value;
           } else if (ar.statKey === 'mitigation') {
             shieldMitigationPct += ar.value;
           } else if (ar.statKey === 'lootLuck') {
@@ -781,9 +771,6 @@ export class ClientStateStore {
       const capPct = Math.min(120, affixDmgPctTotal);
       damage = Math.round(damage * (1 + capPct / 100));
       sources.push({ label: 'Tiered Affixes', value: `+${capPct}% Weapon Output`, statKey: 'dps' });
-    }
-    if (affixShieldPctTotal > 0 && maxShield > 0) {
-      maxShield = Math.round(maxShield * (1 + Math.min(80, affixShieldPctTotal) / 100));
     }
 
     const damageAfterGear = damage;
@@ -830,15 +817,11 @@ export class ClientStateStore {
     sources.push({ label: `Equipped Gear (${equippedCount}/7 · Secondary 30%)`, value: `+${gearPower} PWR, +${gearDamage} DMG`, statKey: 'dps' });
     if (gearCrit > 0) sources.push({ label: 'Gear Crit Chance', value: `+${gearCrit}%`, statKey: 'critChance' });
     if (gearCritMult > 0) sources.push({ label: 'Gear Crit Mult', value: `+${Math.round(gearCritMult * 100)}%`, statKey: 'critMult' });
-    if (gearShield > 0) sources.push({ label: 'Equipped Shield Frame', value: `+${gearShield} Shield`, statKey: 'maxShield' });
+    // Generated shield capacity already includes behavior and affix adjustments.
+    // Roaming uses that exact equipped pool, including on Doc and Turtle builds.
+    const maxShield = Math.max(0, Math.floor(shieldItem?.stats.shieldCap ?? 0));
+    if (maxShield > 0) sources.push({ label: 'Equipped Shield Frame', value: `+${maxShield} Shield`, statKey: 'maxShield' });
 
-    let shieldTurtleBonus = 0;
-    if (shieldItem?.shieldBehavior === 'Turtle') {
-      const nextSh = Math.round(maxShield * 1.5);
-      shieldTurtleBonus = nextSh - maxShield;
-      maxShield = nextSh;
-      sources.push({ label: 'Shield: Turtle Frame', value: 'x1.5 Cap / x0.5 Recharge', statKey: 'maxShield' });
-    }
     let ampBuffDmg = 0;
     if (shieldItem?.shieldBehavior === 'Amp' && this.state.run.shield >= maxShield && maxShield > 0) {
       const prevD = damage;
@@ -849,7 +832,6 @@ export class ClientStateStore {
 
     let skillTreeDmgBonus = 0;
     let skillTreeCritBonus = 0;
-    let skillTreeShieldBonus = 0;
     if (h.id === 'vesper') {
       critChance += 15;
       skillTreeCritBonus += 15;
@@ -863,11 +845,6 @@ export class ClientStateStore {
     } else if (h.id === 'josie') {
       lootLuck += 18;
       sources.push({ label: `${h.name} Perk`, value: '+18% Loot & Scrap', statKey: 'dps' });
-    } else if (h.id === 'doc') {
-      const nextSh = Math.round(maxShield * 1.12);
-      skillTreeShieldBonus += nextSh - maxShield;
-      maxShield = nextSh;
-      sources.push({ label: `${h.name} Perk`, value: '+12% Max Shield', statKey: 'maxShield' });
     }
 
     const boosts = this.getClassModBoosts(h.id);
@@ -876,10 +853,6 @@ export class ClientStateStore {
     let skillDpsPct = 0;
     let skillCrit = 0;
     let skillCritMultPct = 0;
-    let skillHpFlat = 0;
-    let skillHpPct = 0;
-    let skillShieldFlat = 0;
-    let skillShieldPct = 0;
     let skillMitPct = 0;
     let skillArmorFlat = 0;
     let skillBossPct = 0;
@@ -897,10 +870,6 @@ export class ClientStateStore {
       if (fx.dpsPct) skillDpsPct += fx.dpsPct * effRk;
       if (fx.critChance) skillCrit += fx.critChance * effRk;
       if (fx.critMultPct) skillCritMultPct += fx.critMultPct * effRk;
-      if (fx.maxHp) skillHpFlat += fx.maxHp * effRk;
-      if (fx.hpPct) skillHpPct += fx.hpPct * effRk;
-      if (fx.maxShield) skillShieldFlat += fx.maxShield * effRk;
-      if (fx.shieldPct) skillShieldPct += fx.shieldPct * effRk;
       if (fx.mitigationPct) skillMitPct += fx.mitigationPct * effRk;
       if (fx.armor) skillArmorFlat += fx.armor * effRk;
       if (fx.bossDmgPct) skillBossPct += fx.bossDmgPct * effRk;
@@ -915,7 +884,6 @@ export class ClientStateStore {
     if (skillExecutePct > 0) executeThresholdPct += skillExecutePct;
     if (skillAmbushPct > 0) ambushChancePct += skillAmbushPct;
 
-    let skillHpBonus = 0;
     if (totalEffectiveRanks > 0) {
       const totalDmgMult = 1 + (skillDpsPct + skillAllPct) / 100;
       const prevD = damage;
@@ -927,20 +895,13 @@ export class ClientStateStore {
         skillTreeCritBonus += skillCrit;
       }
       if (skillCritMultPct > 0) critMult += skillCritMultPct / 100;
-      if (skillShieldFlat > 0 || skillShieldPct > 0 || skillAllPct > 0) {
-        const nextSh = Math.round((maxShield + skillShieldFlat) * (1 + (skillShieldPct + skillAllPct) / 100));
-        skillTreeShieldBonus += nextSh - maxShield;
-        maxShield = nextSh;
-      }
       if (skillArmorFlat > 0) armor += skillArmorFlat;
       if (skillMitPct > 0) shieldMitigationPct += skillMitPct;
       if (skillBossPct > 0) gearBossPct += skillBossPct;
       if (skillLuck > 0) lootLuck += skillLuck;
 
-      skillHpBonus = Math.round(skillHpFlat + baseHullHp * ((skillHpPct + skillAllPct) / 100));
       const summaryParts: string[] = [];
       if (skillDpsPct + skillAllPct > 0) summaryParts.push(`+${Math.round(skillDpsPct + skillAllPct)}% DPS`);
-      if (skillHpBonus > 0) summaryParts.push(`+${skillHpBonus} HP`);
       if (skillCrit > 0) summaryParts.push(`+${skillCrit.toFixed(1)}% Crit`);
       if (skillMitPct > 0) summaryParts.push(`+${skillMitPct.toFixed(1)}% Mit`);
       sources.push({
@@ -953,18 +914,11 @@ export class ClientStateStore {
 
     let cacheRankDmgBonus = 0;
     const cacheRankCritBonus = 0;
-    let cacheRankShieldBonus = 0;
     if (this.state.research.completedIds.includes('ballistics_theory')) {
       const prevD = damage;
       damage = Math.round(damage * 1.01);
       cacheRankDmgBonus += damage - prevD;
       sources.push({ label: 'Research: Ballistics Theory', value: '+1% Weapon DMG', statKey: 'dps' });
-    }
-    if (this.state.research.completedIds.includes('shield_dynamics')) {
-      const nextSh = Math.round(maxShield * 1.02);
-      cacheRankShieldBonus += nextSh - maxShield;
-      maxShield = nextSh;
-      sources.push({ label: 'Research: Shield Dynamics', value: '+2% Shield', statKey: 'maxShield' });
     }
     const dmgRanks = this.state.account.cacheRankPerks.damage ?? 0;
     if (dmgRanks > 0) {
@@ -1058,10 +1012,10 @@ export class ClientStateStore {
     const mitigationPct = Math.min(80, armorMit + shieldMitigationPct);
     sources.push({ label: `Armor (${armor}) + Shield Platings`, value: `${mitigationPct}% Mitigation (cap 80%)`, statKey: 'mitigation' });
 
-    const rawLevelHullHp = 700 + 60 * lvl;
+    const rawLevelHullHp = computeHunterMaxHp(lvl, 0);
     const thickSkinHpDelta = baseHullHp - rawLevelHullHp;
-    const hullHp = baseHullHp + skillHpBonus;
-    const maxHp = hullHp + maxShield;
+    const hullHp = baseHullHp;
+    const maxHp = computeCanonicalMaxHp(lvl, maxShield, thickSkinBonus);
     const ehp = Math.round(maxHp / Math.max(0.2, 1 - mitigationPct / 100));
 
     const isBossView = this.state.run.viewMode === 'boss' || this.state.run.activeMode === 'boss';
@@ -1108,16 +1062,12 @@ export class ClientStateStore {
       ],
       maxHp: [
         { bucket: 'Base', detail: `700 + 60 × Lv.${lvl}`, value: rawLevelHullHp, display: `${rawLevelHullHp}` },
-        { bucket: 'Gear', detail: `Equipped Shield Pool (+${gearShield + shieldTurtleBonus})`, value: gearShield + shieldTurtleBonus, display: `+${gearShield + shieldTurtleBonus}` },
-        { bucket: 'Skill Tree', detail: `${totalRanks} Ranks + Perk`, value: skillHpBonus + skillTreeShieldBonus, display: `+${skillHpBonus + skillTreeShieldBonus}` },
-        { bucket: 'Cache Rank', detail: `Thick Skin Rk.${thickSkinRanks}`, value: thickSkinHpDelta + cacheRankShieldBonus, display: `+${thickSkinHpDelta + cacheRankShieldBonus}` },
-        { bucket: 'Active Buffs', detail: `Risk Setting: ${risk.label} (×${risk.survMult.toFixed(2)} surv)`, value: 0, display: `×${risk.survMult.toFixed(2)}` },
+        { bucket: 'Gear', detail: `Equipped Shield Pool (+${maxShield})`, value: maxShield, display: `+${maxShield}` },
+        { bucket: 'Cache Rank', detail: `Thick Skin Rk.${thickSkinRanks}`, value: thickSkinHpDelta, display: `+${thickSkinHpDelta}` },
       ],
       maxShield: [
         { bucket: 'Base', detail: 'Unshielded Chassis', value: 0, display: '0' },
-        { bucket: 'Gear', detail: shieldItem ? `${shieldItem.name}${shieldItem.shieldBehavior ? ` (${shieldItem.shieldBehavior})` : ''}` : 'No Shield equipped', value: gearShield + shieldTurtleBonus, display: `+${gearShield + shieldTurtleBonus}` },
-        { bucket: 'Skill Tree', detail: h.id === 'doc' ? 'Fixer +12% Max Shield' : 'Hunter Perk', value: skillTreeShieldBonus, display: `+${skillTreeShieldBonus}` },
-        { bucket: 'Cache Rank', detail: 'Research Shield Dynamics', value: cacheRankShieldBonus, display: `+${cacheRankShieldBonus}` },
+        { bucket: 'Gear', detail: shieldItem ? `${shieldItem.name}${shieldItem.shieldBehavior ? ` (${shieldItem.shieldBehavior})` : ''}` : 'No Shield equipped', value: maxShield, display: `+${maxShield}` },
         { bucket: 'Active Buffs', detail: `Active Shield: ${Math.round(this.state.run.shield)}/${maxShield}`, value: 0, display: '—' },
       ],
       mitigation: [
@@ -1130,13 +1080,13 @@ export class ClientStateStore {
     };
 
     let shieldBreakLabel = 'Standard';
-    let shieldBreakDetail = 'Standard barrier · 1-tick recharge delay on break';
+    let shieldBreakDetail = 'Standard barrier · Recharges on damage-free ticks';
     if (maxShield <= 0) {
       shieldBreakLabel = 'None';
       shieldBreakDetail = 'No Shield equipped in Loadout.';
     } else if (this.state.run.shieldBroken || this.state.run.shield <= 0) {
       shieldBreakLabel = 'Broken';
-      shieldBreakDetail = `Barrier depleted · Recharge in ${Math.max(0, this.state.run.shieldRechargeDelayTicks)} tick(s)`;
+      shieldBreakDetail = 'Barrier depleted · Recharges on damage-free ticks';
     } else if (shieldItem?.shieldBehavior) {
       shieldBreakLabel = shieldItem.shieldBehavior;
       if (shieldItem.shieldBehavior === 'Nova') {
@@ -1168,23 +1118,15 @@ export class ClientStateStore {
             ? 'Shotgun Spread (85%)'
             : 'Single-Target';
 
-    const roamArea = ROAM_AREAS.find((a) => a.id === this.state.run.roamAreaId) ?? ROAM_AREAS[0];
-    const areaEnemyHp = Math.max(1, this.getAreaEnemySpec(roamArea.level).hp);
-    const effectiveEnemyHp = Math.max(1, areaEnemyHp * (1 - cappedExecute / 100));
-    const roamElMult = wepEl === roamArea.weakness || secEl === roamArea.weakness ? 1.3 : 1.0;
-    const effRoamDmg = Math.max(1, dmgPerTick * roamElMult);
-    const rawRatio = effRoamDmg / effectiveEnemyHp;
-    const baseKillsPerTick = rawRatio < 1 ? rawRatio : 1 + (rawRatio - 1) * (cappedOverkill / 100);
-    const avgPackMembers = 1 + (packSpawnChancePct / 100) * 1.35;
-    const aoeMult = isAoeWeapon
-      ? 1 + (avgPackMembers - 1) * (pType === 'Launcher' ? 0.95 : 0.8)
-      : 1 + (avgPackMembers - 1) * (cappedOverkill / 100) * 0.45;
-    const ambushMult = 1 + (cappedAmbush / 100) * 0.85;
-    const projectedKillsPerTick = Number(Math.min(6, baseKillsPerTick * aoeMult * ambushMult).toFixed(2));
+    const duel = assessAreaDanger(getRoamingArea(this.state.run.roamAreaId), {
+      effectiveDps: h.loadout.primary || h.loadout.secondary || h.loadout.ordnance ? dps : 0,
+      maxHp, shieldCapacity: maxShield, mitigation: (shieldItem?.stats.mitigationPct ?? 0) / 100, dodgeChance: 0,
+    })?.baseline;
+    const projectedKillsPerTick = duel ? Number((1 / duel.ticksToKill).toFixed(2)) : 0;
     const recentKills = this.state.run.recentTickKills ?? [];
     const recentSum = recentKills.reduce((a, b) => a + b, 0);
     const liveKillsPerTick =
-      recentKills.length >= 3 || recentSum > 0
+      recentKills.length > 0
         ? Number((recentSum / Math.max(1, recentKills.length)).toFixed(2))
         : projectedKillsPerTick;
 
@@ -1236,15 +1178,24 @@ export class ClientStateStore {
     const area = ROAM_AREAS.find((a) => a.id === areaId) ?? ROAM_AREAS[0];
     const stats = this.getComputedStats();
     const h = this.state.hunters[this.state.activeHunterId];
-    const primary = this.state.inventory.find((i) => i.id === h.loadout.primary);
-    const wepEl = primary?.element ?? 'kinetic';
-    const weaknessMult = wepEl === area.weakness || primary?.secondaryElement === area.weakness ? 1.3 : 1.0;
-    const spec = this.getAreaEnemySpec(area.level);
-    const enemyHp = spec.hp;
-    const enemyDmgPerTick = Math.max(2, Math.round(spec.rawDmg * (1 - stats.mitigationPct / 100)));
-    const yourDmgPerTick = Math.max(1, Math.round(stats.dmgPerTick * weaknessMult));
-    const yourPool = stats.maxHp + stats.maxShield;
-    return { areaId: area.id, enemyHp, enemyDmgPerTick, yourDmgPerTick, yourPool };
+    const shield = this.state.inventory.find((item) => item.id === h.loadout.shield);
+    const { run } = this.state;
+    const tick = run.activeMode === 'roam' && run.running ? run.recentTickLogs?.[0] : null;
+    const armed = h.loadout.primary || h.loadout.secondary || h.loadout.ordnance;
+    const duel = assessAreaDanger(getRoamingArea(area.id), {
+      effectiveDps: tick?.effectiveDps ?? (armed ? stats.dps : 0),
+      maxHp: stats.maxHp,
+      shieldCapacity: stats.maxShield,
+      mitigation: (tick?.mitigatedPct ?? shield?.stats.mitigationPct ?? 0) / 100,
+      dodgeChance: 0,
+    })?.baseline;
+    return {
+      areaId: area.id,
+      enemyHp: duel?.monsterHp ?? 0,
+      enemyDmgPerTick: Math.round(duel?.monsterDamagePerTick ?? 0),
+      yourDmgPerTick: duel?.playerDamagePerTick ?? 0,
+      yourPool: duel?.hunterPool ?? stats.maxHp,
+    };
   }
 
   public getCraftingXpPerUnit(secPerUnit: number): { xpPerUnit: number; strongestAreaName: string; roamXpPerHr: number } {

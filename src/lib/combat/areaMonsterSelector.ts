@@ -17,7 +17,7 @@
  * fallback path. The intent is for every area to eventually declare its
  * own `monsterIds` explicitly so designers can tune flavor.
  */
-import { MONSTERS, getMonster, type MonsterDef } from '@/constants/monsters';
+import { MONSTERS, getMonster, type MonsterDef } from '../../constants/monsters';
 
 export interface AreaMonsterConfig {
   /** Explicit monster ids configured for this area. */
