@@ -3,6 +3,15 @@
   "startDate": "2026-11-01",
   "days": [
     {
+      "date": "2026-12-24",
+      "merges": [
+        {
+          "number": 698,
+          "title": "Fix roaming HP bars and synchronize combat and loot displays with Chef"
+        }
+      ]
+    },
+    {
       "date": "2026-12-09",
       "merges": [
         {
@@ -92,6 +101,14 @@
         {
           "number": 695,
           "title": "perf(wl): lazy-load boss/craft/extract stage backgrounds (slice 8)"
+        },
+        {
+          "number": 696,
+          "title": "feat(server): env-driven CORS allowlist for portal iframes (CG slice 3)"
+        },
+        {
+          "number": 697,
+          "title": "feat(crazygames): CG identity — token exchange, migration 0110, client integration (slice 6)"
         }
       ]
     },

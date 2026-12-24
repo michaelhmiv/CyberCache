@@ -2,6 +2,12 @@
 
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
+## 2026-12-24 — Live combat and loot displays
+
+- **Roaming HP bars** — When a hit lands, the monster's health bar shows the damage. On a killing blow, you see the bar empty before the next target appears. Last Dmg and the combat log use the hits confirmed in each three-second update.
+- **Hunter and enemy stats** — Your HP and shield bars show current and maximum values. Opening your gear keeps a depleted shield at zero. Area previews, boss fights and Endless encounters use the server's enemy stats.
+- **Loot and supplies** — The inventory and combat feed reflect which drops you kept, which you salvaged and how many supplies you have left.
+
 ## 2026-12-09 — Wasteland Loot live wiring: Slices 1–8 complete & Mock Retirement
 - **CrazyGames accounts: log in once, play anywhere (slice 6)** — in the CrazyGames build, a logged-in portal player is now signed straight into their Chef account: the game exchanges the portal's signed user token with the Chef (verified server-side against CrazyGames' keys and this game's id), returning players land on their existing account, new players are registered automatically, and a guest who logs in mid-session keeps every bit of progress — the guest account upgrades in place. If the portal account already has a linked Chef account from another device, that account wins and the scratch guest is left behind. The Account door shows the two-layer identity (your Chef handle for the world, your CrazyGames name and avatar at the door), the sign-in prompts in this build offer Login with CrazyGames instead of the Google/Apple buttons, and signing out returns to a fresh guest as before. Under the hood: migration 0110 (identity display snapshot, profile provider surfacing), `/api/auth/crazygames`, and the CHEF_CRAZYGAMES_GAME_ID configuration gate — the route stays off until the portal game exists and its id is set.
 - **CrazyGames first-load slimming (slice 8)** — the Home stage no longer downloads the boss, craft and extract background paintings (9,339,402 bytes) before play starts: only the roaming background shown first (plus the hunter/enemy sprites) preloads on launch, and each other background loads the first time its mode is opened, swapping in over the stage's existing solid fallback until it arrives (a failed load stays on the fallback and retries on the next entry to that mode). Measured with the PLAN G7 method (preload set + bundle + index + fonts), the initial-load estimate falls from 13,951,712 bytes to 4,612,528 bytes before audio (19,857,712 to 10,518,528 bytes with the full WAV counted; CrazyGames-flavour bundle: 13,951,786 to 4,612,602 bytes before audio). The package itself is unchanged in size — the paintings still ship, they are just fetched on first use — and the audio WAV is untouched in this slice.
@@ -525,9 +531,13 @@ The largest single expansion in the game's history, landing across one weekend:
 <!-- wiki-gen:changelog-ledger -->
 ### Merge ledger
 
-_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 407 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
+_Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merged — 410 merges. This ledger is the completeness record behind the themed entries above it: if a merge shipped, it is listed here. Generated from master's merge history; see `docs/WIKI.md`._
 
-**2026-12-09** — 22 merges
+**2026-12-24** — 1 merge
+
+- #698 — Fix roaming HP bars and synchronize combat and loot displays with Chef
+
+**2026-12-09** — 24 merges
 
 - #674 — Wasteland Loot Wire-Up Slice 1: Auth, Session Lifecycle & Boot Hydration
 - #675 — Fix account deletion: migration 0108 restores cc_delete_account
@@ -551,6 +561,8 @@ _Every pull request merged since 2026-11-01 (PR #262), recorded exactly as merge
 - #693 — feat(wl): CrazyGames platform adapter — rewarded, lifecycle, mute (slice 5)
 - #694 — feat(wl): rewarded-ad labelling + Basic-phase button hiding (slice 7)
 - #695 — perf(wl): lazy-load boss/craft/extract stage backgrounds (slice 8)
+- #696 — feat(server): env-driven CORS allowlist for portal iframes (CG slice 3)
+- #697 — feat(crazygames): CG identity — token exchange, migration 0110, client integration (slice 6)
 
 **2026-12-08** — 2 merges
 
