@@ -938,6 +938,7 @@ class CyberCacheApp {
 
     const modal = this.activeModal;
     if (!modal) {
+      delete sheet.dataset.sheet;
       backdrop.classList.remove('open');
       sheet.innerHTML = '';
       shell?.classList.remove('modal-open');
@@ -947,6 +948,7 @@ class CyberCacheApp {
       return;
     }
 
+    sheet.dataset.sheet = modal.type;
     const focusSnap = focusInitial ? null : this.captureFocusedInput(sheet);
     const bodyScroll = sheet.querySelector<HTMLElement>('.modal-body')?.scrollTop ?? 0;
 
