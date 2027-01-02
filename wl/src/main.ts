@@ -31,7 +31,7 @@ import { audio } from './audio';
 import { icon } from './ui/icons';
 import { confirmGate, escHtml, rarityClass, showActionToast, showToast } from './ui/components';
 import { LiveStageRenderer } from './ui/stageCanvas';
-import { renderTopBar } from './ui/topBar';
+import { renderTopBar, updateStrip } from './ui/topBar';
 import { renderHomeTab, updateHomeCombatHud, type HomeComputedMeta, type HomeUiState } from './ui/tabs/homeTab';
 import { renderGearTab, type GearUiState } from './ui/tabs/gearTab';
 import { renderMarketTab, type MarketUiState } from './ui/tabs/marketTab';
@@ -628,7 +628,7 @@ class CyberCacheApp {
     }
 
     const topEl = document.getElementById('top-bar');
-    if (topEl) topEl.innerHTML = renderTopBar(state, stats, this.activeTab, this.isHydrating);
+    if (topEl) updateStrip(topEl, renderTopBar(state, stats, this.activeTab, this.isHydrating));
 
     const mainEl = document.getElementById('main-content');
     if (mainEl) {
@@ -709,7 +709,7 @@ class CyberCacheApp {
       navEl.innerHTML = tabs
         .map(
           (t) => `
-        <button class="nav-btn ${this.activeTab === t.id ? 'active' : ''}" data-go-tab="${t.id}" aria-label="${t.label} tab">
+        <button class="nav-btn ${this.activeTab === t.id ? 'active' : ''}" data-go-tab="${t.id}" aria-current="${this.activeTab === t.id ? 'page' : 'false'}" aria-label="${t.label} tab${t.badge ? ` · ${t.badge} unspent points` : ''}">
           ${icon(t.ic, 16)}
           <span>${t.label}</span>
           ${t.badge ? `<span class="nav-badge">${t.badge}</span>` : ''}
@@ -751,12 +751,12 @@ class CyberCacheApp {
     host.innerHTML = `
       <div class="stage-leg-dock" id="legendary-drop-card" data-leg-item="${it.id}">
         <div class="row-between" style="gap:6px">
-          <span style="font-size:9.5px;color:var(--r-legendary);font-weight:700;letter-spacing:0.7px">★ LEGENDARY DROP</span>
-          <button class="btn btn-xs" style="min-width:24px;min-height:22px;padding:0 6px;line-height:1;font-size:12px" data-dismiss-major="1" title="Dismiss" aria-label="Dismiss legendary drop">×</button>
+          <span style="font-size:11px;color:var(--r-legendary);font-weight:700;letter-spacing:0.7px">${icon('star', 12)} LEGENDARY DROP</span>
+          <button class="btn btn-xs" style="min-width:24px;min-height:22px;padding:0 6px;line-height:1;font-size:12px" data-dismiss-major="1" title="Dismiss" aria-label="Dismiss legendary drop">${icon('close', 12)}</button>
         </div>
         <button class="stage-leg-dock-hit" data-inspect="${it.id}" title="Inspect ${escHtml(it.name)}">
           <div class="leg-dock-name ${rarityClass(it.rarity)}" style="font-size:12px;font-weight:700;line-height:1.25;word-break:break-word">${escHtml(it.name)}</div>
-          <div style="font-size:10px;color:var(--text-dim);font-family:var(--font-mono)">${it.stats.power} PWR · Lv.${it.level} ${escHtml(slotLabel)}</div>
+          <div style="font-size:11px;color:var(--text-dim);font-family:var(--font-mono)">${it.stats.power} PWR · Lv.${it.level} ${escHtml(slotLabel)}</div>
         </button>
         <div class="stage-leg-dock-actions">
           <button class="btn btn-primary btn-xs" style="flex:1" data-equip-major="${it.id}">Equip</button>
@@ -912,9 +912,9 @@ class CyberCacheApp {
         </div>
         <div style="font-size:11px;color:var(--text)">${escHtml(step.body)}</div>
         <div class="row-between">
-          <span style="font-size:10px;color:var(--text-muted)">Visual Spotlight · Step ${this.tourStep + 1}/4</span>
+          <span style="font-size:11px;color:var(--text-muted)">Visual Spotlight · Step ${this.tourStep + 1}/4</span>
           <button class="btn btn-xs btn-primary" data-tour-next="1">
-            ${this.tourStep >= TOUR_STEPS.length - 1 ? 'Done' : 'Next →'}
+            ${this.tourStep >= TOUR_STEPS.length - 1 ? 'Done' : 'Next'}
           </button>
         </div>
       </div>

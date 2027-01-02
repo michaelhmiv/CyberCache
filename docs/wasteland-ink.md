@@ -25,3 +25,12 @@ bash scripts/guard-architecture.sh
 ~~~
 
 The browser check runs the packaged offline client with external requests blocked. It tests nine visible labeled glyphs, font availability, button bounds and touch navigation through all four tabs at 320, 360, 412 and 1024 CSS pixels. It does not test live accounts or settlement.
+
+## Phase 2 • Shared shell
+
+Use the existing top bar for wallet state. Balances live in one horizontal scroll area. Level, milestones, optional notifications, sound and settings stay reachable outside it. Home retains its vehicle and buff strip and the numeric XP readout. Other tabs use the compact level progress bar. Keep the original alert destinations, including Garage versus Vendor when fuel runs out.
+
+- Update the strip with updateStrip so timers cannot reset scrolled balances. Focus follows the same action while totals change.
+- Use the shared notice stack for temporary messages and legendary drops. Its clearance follows the rail height on phones and switches to a side rail on desktop. The loot card yields to modal inspection. No changes to the claim, equip or dismiss handlers.
+- Use the existing sheet header, scrolling body and wrapping footer. The top bar and bottom navigation stay inert while a sheet is open.
+- The offline check also forces an oversized wallet, toggles audio, visits Settings, Missions and Return Summary, checks the XP track and tests notification clearance. The simulated notice height checks layout only. Run real reward and native safe-area checks separately.

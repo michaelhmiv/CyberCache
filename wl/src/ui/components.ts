@@ -310,7 +310,7 @@ export function showActionToast(opts: {
       ${opts.subtext ? `<div style="font-size:9.5px;color:var(--green);font-family:var(--font-mono)">${escHtml(opts.subtext)}</div>` : ''}
     </div>
     <button type="button" class="btn btn-xs btn-green" data-toast-action-btn="1">${escHtml(opts.actionLabel)}</button>
-    <button type="button" class="btn btn-xs" data-toast-dismiss-btn="1" style="padding:2px 5px" aria-label="Dismiss">×</button>
+    <button type="button" class="btn btn-xs" data-toast-dismiss-btn="1" style="padding:2px 5px" aria-label="Dismiss">${icon('close', 12)}</button>
   `;
   const timer = window.setTimeout(() => {
     el.remove();

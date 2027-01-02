@@ -3367,11 +3367,13 @@
   <div id="app-shell">
     <header id="top-bar"></header>
     <main id="main-content"></main>
-    <nav id="bottom-nav"></nav>
-    <div id="legendary-drop-host" aria-live="polite"></div>
+    <nav id="bottom-nav" aria-label="Main navigation"></nav>
+    <div id="notice-stack">
+      <div id="toast-host" aria-live="polite"></div>
+      <div id="legendary-drop-host" aria-live="polite"></div>
+    </div>
     <div id="modal-backdrop"><div id="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-el" tabindex="-1"></div></div>
     <div id="tour-overlay" role="dialog" aria-modal="true" aria-label="Quick 60-Second Tour"></div>
-    <div id="toast-host"></div>
     <div id="title-overlay"></div>
   </div>
   <script src="bundle.js"></script>

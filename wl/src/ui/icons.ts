@@ -249,3 +249,23 @@ export function proofArt(category: string, unlocked: boolean, size = 16): string
             : 'relic';
   return icon(ic, size, col);
 }
+
+// The Strip uses solid pixel silhouettes at small sizes. The caller owns state tints.
+const stripGlyphs = new Map<string, [string, string]>([
+  ['credits', ['M4 1H12V3H14V5H15V11H14V13H12V15H4V13H2V11H1V5H2V3H4Z', 'M5 4H11V6H7V10H11V12H5Z']],
+  ['scrap', ['M1 2H4L7 5V7L14 12V15H11L5 8H3L1 6ZM11 1H14L11 4L13 6L16 3V7L13 9H10L4 15H1V12L8 6V4Z', 'M2 3H4L6 5V6H5Z']],
+  ['key', ['M1 4H3V2H8V4H10V7H16V12H14V10H12V13H10V10H8V12H3V10H1Z', 'M4 5H7V9H4Z']],
+  ['core', ['M5 1H11V3H14V6H16V10H14V13H11V15H5V13H2V10H0V6H2V3H5Z', 'M5 4H11V6H12V10H11V12H5V10H4V6H5ZM7 6V10H9V6Z']],
+  ['bag', ['M5 1H11V3H13V5H15V15H1V5H3V3H5Z', 'M6 3H10V5H6ZM3 8H13V10H3ZM7 10H9V12H7Z']],
+  ['target', ['M6 0H10V2H13V4H15V7H16V9H15V12H13V14H10V16H6V14H3V12H1V9H0V7H1V4H3V2H6Z', 'M5 4H11V6H13V10H11V12H5V10H3V6H5ZM6 6V10H10V6Z']],
+  ['settings', ['M6 0H10V3H12V2H15V5H13V7H16V10H13V12H15V14H12V13H10V16H6V13H4V14H1V11H3V10H0V6H3V4H1V2H4V3H6Z', 'M6 5H10V6H11V10H10V11H6V10H5V6H6Z']],
+  ['bell', ['M7 1H9V3H12V5H13V10H15V13H1V10H3V5H4V3H7ZM6 14H10V16H6Z', 'M5 5H7V10H5Z']],
+  ['soundOn', ['M1 6H4L9 2V14L4 10H1ZM11 5H13V11H11ZM13 2H15V5H16V11H15V14H13V12H14V4H13Z', '']],
+  ['soundOff', ['M1 6H4L9 2V14L4 10H1ZM10 5H12L13 7L14 5H16L14 8L16 11H14L13 9L12 11H10L12 8Z', '']],
+]);
+
+export function shellIcon(name: string, size: number, color = 'currentColor'): string {
+  const glyph = stripGlyphs.get(name);
+  if (!glyph) return icon(name, size, color);
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="${color}" d="${glyph[0]}"/>${glyph[1] ? `<path fill="#211510" fill-rule="evenodd" d="${glyph[1]}"/>` : ''}</svg>`;
+}
