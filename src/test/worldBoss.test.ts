@@ -345,6 +345,42 @@ describe('InMemoryWorldBossStore', () => {
     expect(again.settledWeeks).toEqual([]);
     expect(seed.profiles.find((p) => p.id === A)!.credits).toBe(8300);
   });
+
+  it('skips orphaned contributions whose profile was deleted and still settles the week (0111)', async () => {
+    const seed = seedWithProfiles([A]);
+    const GHOST = '992cb9e0-9794-4857-8190-f30c99ff22ce';
+    // GHOST intentionally has no profiles row.
+    seed.cycles.push({
+      isoWeek: '2026-11-30',
+      chassisId: 'wb_thornmother',
+      modifierIds: ['wb_mod_overclocked_servos', 'wb_mod_corrosive_rain'],
+      currentTier: 4,
+      tierHpMax: 2_560_000,
+      tierHpRemaining: 1_000_000,
+      tier1Hp: 1_000_000,
+      tiersCleared: 3,
+      settledAt: null,
+      createdAt: '2026-11-30T00:00:00.000Z',
+    });
+    seed.contributions.push(
+      { isoWeek: '2026-11-30', userId: GHOST, totalDamage: 200_000, attemptsCount: 2, highestAttempt: 100_000, personalTierClaimed: 0 },
+      { isoWeek: '2026-11-30', userId: A, totalDamage: 200_000, attemptsCount: 2, highestAttempt: 100_000, personalTierClaimed: 0 },
+    );
+    const store = new InMemoryWorldBossStore(seed);
+    const settled = await store.settleClosedWorldBossWeeks(MON_DEC_07);
+    expect(settled.settledWeeks).toEqual(['2026-11-30']);
+    expect(settled.payoutsPaid).toBe(1);
+    expect(seed.payouts.every((p) => p.userId === A)).toBe(true);
+    expect(seed.ledger.every((l) => l.userId === A)).toBe(true);
+
+    const migrationSql = readFileSync(
+      resolve(process.cwd(), 'db/migrations/0111_world_boss_settle_skip_deleted_profiles.sql'),
+      'utf8',
+    );
+    expect(migrationSql).toContain('select * into m from public.profiles where id = c.user_id for update;');
+    expect(migrationSql).toContain('if not found then');
+    expect(migrationSql).toContain('continue;');
+  });
 });
 
 describe('planWorldBossPayouts', () => {

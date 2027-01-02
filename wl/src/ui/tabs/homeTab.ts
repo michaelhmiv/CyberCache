@@ -1,4 +1,6 @@
 import { bossFeeMultiplier, FIRST_CLEAR_FEE_FRACTION } from '../../../../src/lib/bossFees';
+import { getMonster } from '../../../../src/constants/monsters';
+import { getRoamingArea } from '../../../../src/constants/roamingAreas';
 import type { ActivityMode, ComputedStats, GameState, RundownStatKey, SharedBackendSnapshot } from '../../types';
 import { FEATURE_FLAGS } from '../../data/featureFlags';
 import {
@@ -224,11 +226,38 @@ function hpPercent(current: number, maximum: number): number {
 }
 
 function stageTarget({ run }: GameState) {
-  if (run.viewMode === 'boss' && !run.bossFightActive) {
-    const boss = BOSSES.find((b) => b.id === run.preppedBossId) ?? BOSSES[0];
-    if (run.enemyMode !== 'boss' || run.enemyName !== boss.name) {
-      return { name: boss.name, hp: boss.hp, max: boss.hp };
+  if (run.viewMode === 'boss') {
+    if (!run.bossFightActive) {
+      const boss = BOSSES.find((b) => b.id === run.preppedBossId) ?? BOSSES[0];
+      if (run.enemyMode !== 'boss' || run.enemyName !== boss.name) {
+        return { name: boss.name, hp: boss.hp, max: boss.hp };
+      }
     }
+    if (run.enemyMaxHp > 0 && (!run.enemyMode || run.enemyMode === 'boss')) {
+      return { name: run.enemyName, hp: run.enemyHp, max: run.enemyMaxHp };
+    }
+    const boss = BOSSES.find((b) => b.id === run.preppedBossId) ?? BOSSES[0];
+    return { name: boss.name, hp: boss.hp, max: boss.hp };
+  }
+  if (run.viewMode === 'roam') {
+    if (run.enemyMaxHp > 0 && (!run.enemyMode || run.enemyMode === 'roam')) {
+      return { name: run.enemyName, hp: run.enemyHp, max: run.enemyMaxHp };
+    }
+    const def = getRoamingArea(run.roamAreaId);
+    const firstId = def.monsterIds?.[0];
+    const monster = firstId ? getMonster(firstId) : undefined;
+    if (monster) {
+      return { name: monster.name, hp: monster.hp, max: monster.hp };
+    }
+    return null;
+  }
+  if (run.viewMode === 'endless') {
+    if (run.enemyMaxHp > 0 && (!run.enemyMode || run.enemyMode === 'endless')) {
+      return { name: run.enemyName, hp: run.enemyHp, max: run.enemyMaxHp };
+    }
+    const depth = Math.max(1, Math.trunc(run.endlessDepth || 1));
+    const depthHp = Math.round(180 * Math.pow(1.06, depth - 1));
+    return { name: `Chaos Depth ${depth}`, hp: depthHp, max: depthHp };
   }
   if (run.enemyMode && run.enemyMode !== run.viewMode) return null;
   if (run.enemyMaxHp <= 0) return null;
@@ -255,18 +284,36 @@ export function updateHomeCombatHud(state: GameState, tickSeconds: number): void
   };
   setText(stage.querySelector('.stage-hud-tr'), stageClock(state, tickSeconds));
   if (!state.run.tickGainToast) stage.querySelector('.stage-tick-toast')?.remove();
-  const target = stageTarget(state);
-  if (!target) return;
-  const isBoss = state.run.viewMode === 'boss';
-  if (state.run.enemyMode && state.run.enemyMode === state.run.viewMode) {
-    setText(stage.querySelector('.seh-name'), isBoss ? 'BOSS · ' + target.name.split(',')[0] : target.name);
+  const viewMode = state.run.viewMode;
+  const showEnemyHud = viewMode === 'roam' || viewMode === 'boss' || viewMode === 'endless';
+  const target = showEnemyHud ? stageTarget(state) : null;
+  let hud = stage.querySelector<HTMLElement>('.stage-enemy-hud');
+  if (!target) {
+    hud?.remove();
+    return;
   }
-  const hp = fmtNum(Math.round(target.hp));
-  const max = fmtNum(Math.round(target.max));
-  setText(stage.querySelector('.seh-hp'), `${hp}/${max}`);
-  const fill = stage.querySelector<HTMLElement>('.seh-fill');
+  const isBoss = viewMode === 'boss';
+  const fillColor = isBoss ? 'var(--red)' : 'var(--amber)';
+  const displayName = isBoss ? 'BOSS · ' + target.name.split(',')[0] : target.name;
+  const hp = fmtNum(Math.max(0, Math.round(target.hp)));
+  const max = fmtNum(Math.max(1, Math.round(target.max)));
   const width = hpPercent(target.hp, target.max) + '%';
-  if (fill && fill.style.width !== width) fill.style.width = width;
+  if (!hud) {
+    hud = document.createElement('div');
+    hud.className = `stage-enemy-hud ${isBoss ? 'is-boss' : ''}`;
+    hud.innerHTML = `<div class="seh-top"><span class="seh-name"></span><span class="seh-hp"></span></div><div class="seh-bar"><div class="seh-fill"></div></div>`;
+    const anchor = stage.querySelector('.stage-hud-tr');
+    if (anchor) anchor.insertAdjacentElement('afterend', hud);
+    else stage.appendChild(hud);
+  }
+  hud.classList.toggle('is-boss', isBoss);
+  setText(hud.querySelector('.seh-name'), displayName);
+  setText(hud.querySelector('.seh-hp'), `${hp}/${max}`);
+  const fill = hud.querySelector<HTMLElement>('.seh-fill');
+  if (fill) {
+    if (fill.style.width !== width) fill.style.width = width;
+    if (fill.style.background !== fillColor) fill.style.background = fillColor;
+  }
   if (isBoss) {
     setText(document.getElementById('boss-hp'), `${hp} / ${max}`);
     const bossFill = document.getElementById('boss-hp-fill');
@@ -431,7 +478,7 @@ export function renderHomeTab(
                   <div class="row-between" style="gap:4px">
                     <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
                       <strong style="color:${tl.isCrit ? 'var(--amber)' : 'var(--text)'}">${fmtNum(tl.totalDmg)}</strong>
-                      ${tl.isCrit ? `CRIT` : 'hit'} · ${escHtml(tl.enemyName || 'No target')}${tl.packSize && tl.packSize > 1 ? ` · PACK×${tl.packSize}${tl.aoeHit ? ' AoE' : ''}` : ''}${tl.overkillDmg ? ` · SPILL +${fmtNum(tl.overkillDmg)}` : ''}${tl.executed ? ' · <span style="color:var(--red)">EXEC</span>' : ''}${tl.ambushProcs ? ` · <span style="color:var(--cyan)">AMBUSH</span>` : ''}${tl.killed ? ` <span style="color:${(tl.killsThisTick ?? 1) >= 2 ? 'var(--r-legendary)' : 'var(--green)'}">${(tl.killsThisTick ?? 1) >= 2 ? `×${tl.killsThisTick} KILL` : 'KILL'}</span>` : ''}
+                      ${tl.isCrit ? `CRIT` : 'hit'} · ${escHtml(tl.enemyName || 'No target')}${tl.packSize && tl.packSize > 1 ? ` · PACK×${tl.packSize}${tl.aoeHit ? ' AoE' : ''}` : ''}${tl.overkillDmg ? ` · SPILL +${fmtNum(tl.overkillDmg)}` : ''}${tl.executed ? ' · <span style="color:var(--red)">EXEC</span>' : ''}${tl.ambushProcs ? ' · <span style="color:var(--cyan)">AMBUSH</span>' : ''}${tl.killed ? ` <span style="color:${(tl.killsThisTick ?? 1) >= 2 ? 'var(--r-legendary)' : 'var(--green)'}">${(tl.killsThisTick ?? 1) >= 2 ? `×${tl.killsThisTick} KILL` : 'KILL'}</span>` : ''}
                     </span>
                     <span style="color:var(--red);flex-shrink:0">-${tl.incomingDmg} taken</span>
                   </div>

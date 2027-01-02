@@ -192,4 +192,25 @@ describe('live combat display', () => {
     expectBar('320/800', '40%');
     expect(fx).not.toContain('kill');
   });
+
+  it('shows the area enemy HP bar immediately before the first claim and mounts it in HUD updates', async () => {
+    const { api } = await game([{
+      killCycle: cycle,
+      profile: { consumable_batches: [{ id: 'b1', consumable_type: 'AmmoPack', quantity: 2, quality_percent: 100 }] },
+      combatTicks: [{ tick: 1, hits: [hit], damageTaken: 0, effectiveDps: 23, mitigation: 0.1 }],
+    }]);
+    await api.startMode('roam');
+    render(api);
+    expect(document.querySelector('.stage-enemy-hud')).not.toBeNull();
+    expect(document.querySelector('.seh-hp')?.textContent).toBe('45/45');
+
+    // Removing the HUD simulates a deferred render; updateHomeCombatHud must remount it.
+    document.querySelector('.stage-enemy-hud')?.remove();
+    step(api, 3);
+    await vi.waitFor(() => expect(api.getState().run.lastBatchSync?.damage).toBe(15));
+    updateHomeCombatHud(api.getState(), 3);
+    expect(document.querySelector('.stage-enemy-hud')).not.toBeNull();
+
+    expect(document.querySelector('.seh-hp')?.textContent).toBe('45/45');
+  });
 });

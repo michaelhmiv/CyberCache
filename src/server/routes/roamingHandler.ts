@@ -692,10 +692,21 @@ export function createClaimHandler(
         }
       }
 
+      // Omit unchanged consumable_batches on roaming ticks when no consumables
+      // were consumed — avoids echoing ~100 KB of batch metadata every 3s and
+      // prevents clients from re-saving runtime snapshots on every tick.
+      const hasConsumedConsumables = Boolean(consumedConsumables && Object.keys(consumedConsumables).length > 0);
+      let claimProfile = responseProfile;
+      if (!hasConsumedConsumables && claimProfile && typeof claimProfile === 'object' && !Array.isArray(claimProfile)) {
+        const trimmed: Record<string, unknown> = { ...(claimProfile as Record<string, unknown>) };
+        delete trimmed.consumable_batches;
+        claimProfile = trimmed;
+      }
+
       res.json({
         ...result,
         items: responseItems,
-        profile: responseProfile,
+        profile: claimProfile,
         consumedConsumables,
         ...(autoSalvageBlock ? { autoSalvage: autoSalvageBlock } : {}),
         ...(deathPayload ? { death: deathPayload } : {}),

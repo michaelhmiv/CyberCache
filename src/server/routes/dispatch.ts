@@ -361,19 +361,22 @@ async function dispatchStateView(store: ChefGameplayStore, config: DispatchConfi
       };
     });
   const rerollsRemaining = dispatchRerollsRemaining(boardState.rerollsUsed, levers);
-  const candidates = facts.items.map((item) => ({
-    id: item.id,
-    kind: item.kind,
-    name: itemName(item),
-    itemLevel: item.item_level,
-    rarity: item.rarity,
-    runtimeState: item.runtime_state,
-    equippedSlot: item.equipped_slot,
-    isLocked: item.is_locked,
-    vehicleClassId: item.kind === 'vehicle' ? vehicleClassId(item) : null,
-    conditionCurrent: item.condition_current,
-    conditionMax: item.condition_max,
-  }));
+  const excludedDispatchStates = new Set(['salvaged', 'consumed', 'listed']);
+  const candidates = facts.items
+    .filter((item) => !excludedDispatchStates.has(item.runtime_state))
+    .map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      name: itemName(item),
+      itemLevel: item.item_level,
+      rarity: item.rarity,
+      runtimeState: item.runtime_state,
+      equippedSlot: item.equipped_slot,
+      isLocked: item.is_locked,
+      vehicleClassId: item.kind === 'vehicle' ? vehicleClassId(item) : null,
+      conditionCurrent: item.condition_current,
+      conditionMax: item.condition_max,
+    }));
   return {
     slots: levers.dispatchQueueSlots,
     slotsUsed: missions.filter((m) => m.status === 'active').length,
