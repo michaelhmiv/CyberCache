@@ -12,6 +12,7 @@
 
 import express from 'express';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { mountActionSkillRoutes, mountCacheRankRoutes, mountChefHealthRoute, mountContractsRoutes, mountCosmeticsRoutes, mountDispatchRoutes, mountExtractionRoutes, mountGameplayRoutes, mountLoginStreakRoutes, mountMilestonesRoutes, mountResearchRoutes, mountStandingRoutes, mountWorldBossRoutes } from './gameplay/routes';
 import { PgChefGameplayStore } from './gameplay/store';
 import { mountAuthRoutes } from './auth/routes';
@@ -38,6 +39,27 @@ const DIST_DIR = path.resolve(__dirname, '../../dist');
 
 const app = express();
 app.use('/api', apiCors);
+app.use('/api', (req, res, next) => {
+  const accept = req.headers['accept-encoding'];
+  if (typeof accept !== 'string' || !accept.includes('gzip')) {
+    next();
+    return;
+  }
+  const origJson = res.json.bind(res);
+  res.json = ((body: unknown) => {
+    const serialized = JSON.stringify(body);
+    if (typeof serialized !== 'string' || serialized.length < 1024) {
+      return origJson(body);
+    }
+    const compressed = zlib.gzipSync(Buffer.from(serialized, 'utf8'));
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Content-Length', String(compressed.length));
+    return res.send(compressed);
+  }) as typeof res.json;
+  next();
+});
 app.use(express.json({ limit: '1mb' }));
 
 // Chef API — authoritative gameplay engine. The health route answers on

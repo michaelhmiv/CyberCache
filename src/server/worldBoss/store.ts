@@ -618,6 +618,8 @@ export class InMemoryWorldBossStore implements WorldBossStore {
         levers: this.levers,
       });
       for (const payout of planned) {
+        const profile = this.seed.profiles.find((p) => p.id === payout.userId);
+        if (!profile) continue;
         if (payout.personalMilestone > 0) {
           this.pushPayout(cycle.isoWeek, payout.userId, {
             kind: 'personal',
@@ -636,8 +638,7 @@ export class InMemoryWorldBossStore implements WorldBossStore {
             cacheKeys: payout.communalKeys,
           }, now);
         }
-        const profile = this.seed.profiles.find((p) => p.id === payout.userId);
-        if (profile && (payout.creditsAwarded > 0 || payout.xpAwarded > 0 || payout.cacheKeysAwarded > 0)) {
+        if (payout.creditsAwarded > 0 || payout.xpAwarded > 0 || payout.cacheKeysAwarded > 0) {
           profile.credits += payout.creditsAwarded;
           profile.cacheTokens += payout.cacheKeysAwarded;
           const xp = applyXp(profile.playerLevel, profile.playerXp, payout.xpAwarded);

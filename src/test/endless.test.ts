@@ -1008,7 +1008,7 @@ describe('endless shipped path (HTTP)', () => {
   it('drop luck (0035): the encounter route reads the leaderboard buff from server rows — the body cannot forge it', async () => {
     const h = await makeServer();
     h.store.seedProfile({ id: A, player_level: 30, credits: 100000, consumables: {} });
-    h.store.seedDropBuff(A, 0.25, '2027-01-01T00:00:00.000Z');
+    h.store.seedDropBuff(A, 0.25, new Date(Date.now() + 86_400_000).toISOString());
     seedStrongWeapon(h.store);
     const start = await startWinningRun(h, 5);
     const runId = (start.json.run as { id: string }).id;
