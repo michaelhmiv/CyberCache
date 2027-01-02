@@ -1,3 +1,4 @@
+import { supplyArt } from '../supplyArt';
 import type { ElementType, GameState, ManufacturerId, Rarity, SharedBackendSnapshot, ShieldBehavior } from '../../types';
 import { FEATURE_FLAGS } from '../../data/featureFlags';
 import {
@@ -119,7 +120,7 @@ export function renderMarketTab(state: GameState, ui: MarketUiState, sharedSnaps
   else if (ui.lane === 'shield') body = renderServiceBoard(state, 'shield', ui, sharedSnapshot);
   else body = renderRepDesk(state, ui, sharedSnapshot);
 
-  return `${ticker}${nav}<div class="tab-fill stack" style="gap:6px">${body}</div>`;
+  return `${nav}${ui.lane !== 'vendor' ? `<div class="exchange-title">${ui.lane === 'buy' ? 'Player exchange' : ui.lane === 'sell' ? 'Sell on exchange' : lanes.find(l=>l.id === ui.lane)?.label}</div>` : ''}${ticker}<div class="tab-fill stack" style="gap:6px">${body}</div>`;
 }
 
 function renderBuyLane(state: GameState, ui: MarketUiState): string {
@@ -587,18 +588,18 @@ function renderVendorLane(state: GameState, ui: MarketUiState): string {
   const iotd = dailyStock.itemOfTheDay;
 
   return `
-    <div class="panel stack">
-      <div class="section-head">
-        <span class="section-title">Marla Quill</span>
+    <div class="panel stack trading-post">
+      <div class="section-head shop-sign">
+        ${icon('market',42)}<div class="vendor-name"><small>Wasteland supply</small><strong>Marla Quill</strong></div>
         <div class="row" style="gap:3px">
           <span class="ico-pill cyan" title="Daily Rotation Resets 00:00 UTC">${icon('clock', 10, 'var(--cyan)')}${utcLeft}</span>
-          <span class="ico-pill green" title="${buybackPct}% Value Buyback">${buybackPct}%</span>
+          <span class="ico-pill green" title="${buybackPct}% Value Buyback">${buybackPct}% buyback</span>
         </div>
       </div>
 
       <div class="panel-hi row-between">
-        <div>
-          <div style="font-size:10px;color:var(--amber);font-weight:700">ITEM OF THE DAY (-25%)</div>
+        ${supplyArt(iotd.itemKey)}<div style="flex:1">
+          <div style="font-size:10px;color:var(--amber);font-weight:700">Daily special / −25%</div>
           <div class="${rarityClass(iotd.rarity)}" style="font-weight:700;font-size:12.5px">${escHtml(iotd.name)}</div>
           <div style="font-size:10px;color:var(--text-dim)">${escHtml(iotd.desc)} · <span style="text-decoration:line-through;opacity:0.7">${fmtNum(iotd.basePriceCr)}</span></div>
         </div>
@@ -614,7 +615,7 @@ function renderVendorLane(state: GameState, ui: MarketUiState): string {
           .map(
             (r) => `
           <div class="row-between" style="background:var(--panel-lo);border:1px solid var(--border);padding:4px 6px;border-radius:3px">
-            <div>
+            ${supplyArt(r.itemKey)}<div style="flex:1">
               <div class="${rarityClass(r.rarity)}" style="font-weight:700;font-size:11.5px">${escHtml(r.name)}${r.isItemOfTheDay ? ' <span class="tag amber">-25%</span>' : ''}</div>
               <div style="font-size:9.5px;color:var(--text-dim)">${escHtml(r.desc)}</div>
             </div>
@@ -639,7 +640,7 @@ function renderVendorLane(state: GameState, ui: MarketUiState): string {
           return `
             <div class="panel-hi stack" style="gap:3px">
               <div class="row-between">
-                <span style="font-weight:700;font-size:11px">${escHtml(st.name)}</span>
+                <span style="font-weight:700;font-size:11px">${supplyArt(st.stackId)}${escHtml(st.name)}</span>
                 <span style="font-family:var(--font-mono);font-size:9.5px;color:var(--cyan)">${owned}/${cap}</span>
               </div>
               <div style="font-size:9.5px;color:var(--text-dim)">${escHtml(st.effect)}</div>
