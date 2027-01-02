@@ -16,7 +16,7 @@
 #modal-sheet .streak-day.today {background:var(--ink-dots),#613216}
 #modal-sheet .streak-day.earned {background:#173123}
 #modal-sheet .order-slip {border:0;border-left:3px solid var(--ink-red);padding:8px;background:linear-gradient(105deg,#382319,#1d1410)}
-#modal-sheet .order-slip .row {flex-direction:column;align-items:flex-end}
+#modal-sheet .order-slip > .row {flex-direction:column;align-items:flex-end}
 #modal-sheet .order-slip.ready {border-color:var(--green)}
 #modal-sheet .order-slip progress {display:block;width:100%;margin-top:6px;height:6px;accent-color:var(--ink-yellow)}
 #modal-sheet .haul {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
@@ -26,4 +26,3 @@
 #legendary-drop-card {border-radius:0;background:linear-gradient(110deg,#442414,#191010);border-left:4px solid var(--r-legendary)}
 #legendary-drop-card .leg-dock-name {font:var(--ink-action)!important}
 #legendary-drop-card [data-dismiss-major] {min-height:32px!important;min-width:32px!important}
-

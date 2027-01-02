@@ -315,7 +315,7 @@
   bottom: auto;
   z-index: 65;
 }
-#app-shell.modal-open #legendary-drop-host { visibility: hidden; }
+#app-shell.modal-open #legendary-drop-host { display: none; }
 #notice-stack .toast, #app-shell .tour-card, #notice-stack .stage-leg-dock {
   background: var(--ink-surface);
   border-radius: 1px;

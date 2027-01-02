@@ -22,7 +22,10 @@ try {
     await tap('[data-open-modal=crackCache]');
     await page.waitForSelector('#cache-unlock-canvas');
     await tap('#crack-btn-key');
-    if (await page.locator('button[data-skip-cache-anim]').isVisible()) await tap('button[data-skip-cache-anim]');
+    const skipBtn = page.locator('button[data-skip-cache-anim]').first();
+    if (await skipBtn.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
+      await skipBtn.tap();
+    }
     await page.waitForSelector('.prize-name');
     await tap('.cache-hero-pop [data-inspect]');
     await page.waitForSelector('.inspect-head');

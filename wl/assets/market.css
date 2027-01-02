@@ -1,11 +1,11 @@
 /* Exchange lanes and vendor counter */
 #app-shell #main-content:has(.seg-btn[data-market-lane]) .seg-grid-4:has([data-market-lane]){grid-template-columns:repeat(3,1fr)}
-#app-shell #main-content:has(.seg-btn[data-market-lane]) .sel,#app-shell #main-content:has(.seg-btn[data-market-lane]) .inp{border:1px solid #74442e;background:#120f0d;min-height:34px;font:700 12px ChakraPetch;color:var(--ink-paper);min-width:0}
+#app-shell #main-content:has(.seg-btn[data-market-lane]) .sel,#app-shell #main-content:has(.seg-btn[data-market-lane]) .inp{border:1px solid #74442e;background:#120f0d;min-height:34px;font:700 12px ChakraPetch,sans-serif;color:var(--ink-paper);min-width:0}
 #app-shell #main-content:has(.seg-btn[data-market-lane]) .item-row{background:linear-gradient(103deg,#342523,#191312 65%);border-width:0 0 1px 4px;border-radius:0;border-bottom-color:#573426}
 #app-shell #main-content:has(.seg-btn[data-market-lane]) .item-row.selected{outline:2px solid var(--cyan);outline-offset:-2px}
 #app-shell #main-content:has(.seg-btn[data-market-lane]) .exchange-title,#app-shell #main-content:has(.seg-btn[data-market-lane]) .shop-sign{background:var(--ink-dots),var(--ink-yellow);color:#150f0d;box-shadow:inset 0 -4px var(--ink-red);padding:5px 12px 9px;clip-path:var(--ink-cut)}
-#app-shell #main-content:has(.seg-btn[data-market-lane]) .exchange-title{font:italic 900 23px/1.05 var(--ink-face);text-transform:uppercase}
-#app-shell #main-content:has(.seg-btn[data-market-lane]) .exchange-title:after{float:right;content:"";width:74px;height:22px;background:repeating-linear-gradient(-60deg,#1e150e 0 7px,transparent 7px 12px)}
+#app-shell #main-content:has(.seg-btn[data-market-lane]) .exchange-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font:italic 900 23px/1.05 var(--ink-face);text-transform:uppercase}
+#app-shell #main-content:has(.seg-btn[data-market-lane]) .exchange-title:after{flex:0 0 74px;content:"";width:74px;height:22px;background:repeating-linear-gradient(-60deg,#1e150e 0 7px,transparent 7px 12px)}
 #app-shell  #main-content .trading-post{border:0;padding:0;background:transparent;gap:6px}
 #app-shell #main-content:has(.seg-btn[data-market-lane]) .shop-sign{padding-top:17px;background:repeating-linear-gradient(103deg,#db4829 0 18px,#ffe4b5 18px 36px) 0 0/100% 11px no-repeat,var(--ink-dots),var(--ink-yellow)}
 #app-shell #main-content:has(.seg-btn[data-market-lane]) .shop-sign>.vendor-name{display:grid}
@@ -37,8 +37,9 @@
 #app-shell #main-content:has(.seg-btn[data-market-lane]) .seg-btn[data-buy-sub]{font-size:clamp(12px,3.55vw,15px);padding-inline:3px;min-width:0}
 
 #app-shell .exchange-title {overflow-wrap:anywhere}
-#app-shell .shop-sign small {font:700 11px ChakraPetch;text-transform:uppercase;letter-spacing:.8px}
+#app-shell .shop-sign small {font:700 11px ChakraPetch,sans-serif;text-transform:uppercase;letter-spacing:.8px}
 #app-shell .trading-post .shop-sign {display:flex;gap:5px;flex-wrap:wrap}
+#app-shell .trading-post :is(.panel-hi:has([data-buy-daily]),.row-between:has(>[data-buy-rotating]))>div {min-width:0;overflow-wrap:anywhere}
 #app-shell .trading-post .grid-2 .panel-hi {min-width:0;overflow-wrap:anywhere}
 #app-shell .trading-post .row:has([data-buy-staple]) {flex-wrap:wrap}
 #app-shell #main-content:has(.seg-btn[data-market-lane]) :is(.grid-2,.grid-3,.seg-grid-4)>* {min-width:0;overflow-wrap:anywhere}

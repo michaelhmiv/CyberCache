@@ -29,7 +29,7 @@
 #app-shell #modal-sheet:has(.inspect-head) .modal-foot {max-height:34dvh;overflow:auto;flex-wrap:wrap}
 @media (max-width:359px) {
   #app-shell #modal-sheet:has(.inspect-head) .inspect-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
-  #app-shell #modal-sheet .inspect-stats .stat-cell:last-child {grid-column:auto;display:block}
+  #app-shell #modal-sheet .inspect-stats .stat-cell:last-child:nth-child(3n + 1) {grid-column:auto;display:block;padding-inline:initial;background:#30211a}
+  #app-shell #modal-sheet .inspect-stats .stat-cell:last-child:nth-child(3n + 1) .v {font-size:21px}
   #app-shell #modal-sheet .inspect-stats .stat-cell:last-child:nth-child(odd) {grid-column:1/-1}
 }
-
