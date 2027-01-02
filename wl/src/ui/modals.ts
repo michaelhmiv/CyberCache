@@ -1401,6 +1401,7 @@ export function renderModal(
       return {
         title: 'Settings & Accessibility',
         body: `
+          <div class="section-title">Audio</div>
           <div class="panel-hi stack" style="gap:6px">
             <div class="row-between">
               <span style="font-weight:700">Master Audio Volume</span>
@@ -1430,23 +1431,25 @@ export function renderModal(
           </div>
           <div class="panel-hi row-between"><span>Sound Effects (SFX)</span><button class="btn btn-xs ${state.settings.soundEnabled ? 'btn-green' : ''}" data-toggle-sfx="1">${state.settings.soundEnabled ? 'ON' : 'MUTED'}</button></div>
           <div class="panel-hi row-between"><span>Industrial Wasteland BGM</span><button class="btn btn-xs ${state.settings.musicEnabled ? 'btn-green' : ''}" data-toggle-bgm="1">${state.settings.musicEnabled ? 'ON' : 'MUTED'}</button></div>
-          <div class="panel-hi row-between"><span>Reduced Motion</span><button class="btn btn-xs ${state.settings.reducedMotion ? 'btn-green' : ''}" data-toggle-reduced-motion="1">${state.settings.reducedMotion ? 'ON' : 'OFF'}</button></div>
+          <div class="section-title">Display</div>
+          <div class="panel-hi row-between"><span>Reduced Motion</span><button class="btn btn-xs ${state.settings.reducedMotion ? 'btn-green' : ''}" data-toggle-reduced-motion="1" aria-label="Reduced motion" aria-pressed="${state.settings.reducedMotion}">${state.settings.reducedMotion ? 'ON' : 'OFF'}</button></div>
           <div class="panel-hi row-between">
             <span>Font Size / UI Density</span>
             <button class="btn btn-xs ${state.settings.uiDensity === 'comfortable' ? 'btn-cyan' : ''}" data-toggle-density="1">
               ${state.settings.uiDensity === 'comfortable' ? 'Comfortable' : 'Compact'}
             </button>
           </div>
+          <div class="section-title">Automation &amp; away time</div>
           <div class="panel-hi row-between">
             <span>Auto-Salvage Threshold</span>
-            <select class="sel" data-set-autosalvage="1" style="width:130px">
+            <select class="sel" data-set-autosalvage="1" aria-label="Auto-salvage threshold" style="width:130px">
               <option value="none" ${state.settings.autoSalvageBelow === 'none' ? 'selected' : ''}>Off</option>
               ${(['common', 'uncommon', 'rare'] as Rarity[]).map((r) => `<option value="${r}" ${state.settings.autoSalvageBelow === r ? 'selected' : ''}>&le; ${RARITY_LABELS[r]}</option>`).join('')}
             </select>
           </div>
           <div class="panel-hi row-between">
             <span>Offline Away Cap Limiter</span>
-            <select class="sel" data-set-offline-cap="1" style="width:130px">
+            <select class="sel" data-set-offline-cap="1" aria-label="Offline cap" style="width:130px">
               <option value="auto" ${state.settings.offlineCapHours == null ? 'selected' : ''}>Earned Max</option>
               ${[1, 2, 4, 6, 8, 12, 16, 24].map((h) => `<option value="${h}" ${state.settings.offlineCapHours === h ? 'selected' : ''}>${h}h</option>`).join('')}
             </select>
@@ -1473,6 +1476,7 @@ export function renderModal(
               <button class="btn btn-xs btn-cyan" data-start-tour="1">${state.settings.tourCompleted ? 'Replay Tour' : 'Start Tour'}</button>
             </div>
           </div>
+          <div class="section-title">Support &amp; account</div>
           <div class="row wrap" style="gap:4px">
             <button class="btn btn-xs" data-open-modal="dailyStreak">Daily Streak (Day ${state.claimables.dailyStreakDay})</button>
             <button class="btn btn-xs" data-open-modal="whatsNew">What's New (${APP_VERSION})</button>

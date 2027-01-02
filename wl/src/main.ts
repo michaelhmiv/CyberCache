@@ -475,7 +475,7 @@ class CyberCacheApp {
 
     overlay.innerHTML = `
       <div>
-        <div class="title-logo">CYBERCACHE</div>
+        <div class="title-logo">CYBER<span>CACHE</span></div>
         <div class="title-sub">WASTELAND LOOT · IDLE ROGUELITE RPG</div>
       </div>
 
@@ -487,14 +487,14 @@ class CyberCacheApp {
           const h = st.hunters[id];
           const sel = this.selectedStarterHunter === id;
           return `
-            <div class="hunter-pick-card ${sel ? 'selected' : ''}" data-pick-starter="${id}">
+            <button type="button" aria-pressed="${sel}" class="hunter-pick-card ${sel ? 'selected' : ''}" data-pick-starter="${id}">
               <img class="hunter-thumb" src="${h.spritePath}" alt="${escHtml(h.name)}" />
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:700;font-size:13px">${escHtml(h.name)} <span class="tag">${escHtml(h.archetype)}</span></div>
-                <div style="font-size:10.5px;color:var(--text-dim)">${escHtml(h.basePerk)}</div>
-                <div style="font-size:10px;color:var(--cyan)">Skill: ${escHtml(h.actionSkillName)}</div>
-              </div>
-            </div>
+              <span class="starter-copy">
+                <span style="font-weight:700;font-size:13px">${escHtml(h.name)} <span class="tag">${escHtml(h.archetype)}</span></span>
+                <span style="font-size:10.5px;color:var(--text-dim)">${escHtml(h.basePerk)}</span>
+                <span style="font-size:10px;color:var(--cyan)">Skill: ${escHtml(h.actionSkillName)}</span>
+              </span>
+            </button>
           `;
         }).join('')}
       </div>
@@ -1202,6 +1202,7 @@ class CyberCacheApp {
         this.selectedStarterHunter = d.pickStarter as HunterId;
         audio.playClick();
         this.renderTitleOverlay();
+        document.querySelector<HTMLButtonElement>('#title-overlay [aria-pressed="true"]')?.focus({ preventScroll: true });
         return;
       }
       if (d.startGame) {
