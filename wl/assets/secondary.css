@@ -4,6 +4,7 @@
   overflow-y:auto;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))
 }
 #title-overlay>* {flex:none}
+#title-overlay .title-logo-art {display:block;width:min(168px,44vw);height:auto;margin:0 auto 10px;border:2px solid var(--ink-black);box-shadow:3px 4px var(--ink-black)}
 #title-overlay .title-logo {
   font:italic 900 clamp(44px,13vw,66px)/1 var(--ink-face);letter-spacing:-1px;color:var(--ink-yellow);
   text-shadow:2px 3px var(--ink-black),3px 5px var(--ink-red);transform:rotate(-2deg)
