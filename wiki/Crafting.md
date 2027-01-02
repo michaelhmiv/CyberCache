@@ -67,6 +67,13 @@ flipped — there is nothing to claim.
 
 ## Finding what you can make
 
+On **Home → Craft**, use the blueprint search to find a recipe by name.
+When more than 35 blueprints match, scroll to the end of the list and
+tap **Show more blueprints** to see the rest. The button includes the
+number remaining. If no blueprints match, **Show All** clears the search,
+category and **Craftable** filter. Your batch size and **Legacy** setting
+stay as selected.
+
 The catalog sorts by **readiness**:
 
 - **Craftable now** — materials in hand, every gate met. The

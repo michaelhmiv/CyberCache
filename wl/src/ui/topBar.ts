@@ -3,7 +3,7 @@ import { FEATURE_FLAGS } from '../data/featureFlags';
 import { GUIDED_MILESTONES } from '../data/catalog';
 import { getMilestoneProgress, isOnboardingStepReady } from '../data/stateHelpers';
 import { escHtml, fmtNum, fmtNumTap, fmtTime } from './components';
-import { icon } from './icons';
+import { shellIcon as icon } from './icons';
 
 let prevWallet = { credits: -1, scrap: -1, keys: -1, cores: -1, xp: -1 };
 let pulseFlags = { credits: false, scrap: false, keys: false, cores: false, xp: false };
@@ -86,7 +86,7 @@ export function renderTopBar(
       : '';
 
   const adCacheReady = !FEATURE_FLAGS.crazyGamesBasicPhase && state.market.adCacheReadyAt <= Date.now();
-  const keysChip = `<button class="res-chip cyan ${state.wallet.cacheKeys > 0 || adCacheReady ? 'btn-cache-cta' : ''} ${state.wallet.cacheKeys > 0 ? 'has-keys' : ''} ${pulseFlags.keys ? 'pulse-val' : ''}" data-open-modal="crackCache" title="Crack CyberCache (${state.wallet.cacheKeys} Keys${adCacheReady ? ' · Video Ad: Free Cache Ready' : ''})">${icon('key', 11, state.wallet.cacheKeys > 0 ? 'var(--r-legendary)' : 'var(--cyan)')}${state.wallet.cacheKeys}</button>`;
+  const keysChip = `<button class="res-chip cyan ${state.wallet.cacheKeys > 0 || adCacheReady ? 'btn-cache-cta' : ''} ${state.wallet.cacheKeys > 0 ? 'has-keys' : ''} ${pulseFlags.keys ? 'pulse-val' : ''}" data-open-modal="crackCache" aria-label="Open cache · ${state.wallet.cacheKeys} keys" title="Crack CyberCache (${state.wallet.cacheKeys} Keys${adCacheReady ? ' · Video Ad: Free Cache Ready' : ''})">${icon('key', 11, state.wallet.cacheKeys > 0 ? 'var(--r-legendary)' : 'var(--cyan)')}${state.wallet.cacheKeys}</button>`;
 
   // Missions & Milestones Target button state
   const obActive = FEATURE_FLAGS.onboardingClaim && state.onboarding.active && !state.onboarding.completed && !state.onboarding.skipped;
@@ -107,6 +107,7 @@ export function renderTopBar(
   const fuelPct = veh ? Math.round((veh.fuel / Math.max(1, veh.maxFuel)) * 100) : 0;
   const condPct = veh ? Math.round(veh.condition) : 0;
 
+  const unread = (state.social?.notifications ?? []).filter((n) => !n.read).length;
   const homeSubRows =
     activeTab === 'home'
       ? `
@@ -129,52 +130,48 @@ export function renderTopBar(
         </button>
         ${luckChip}
       </div>
-      <div class="xp-home-row ${pulseFlags.xp ? 'pulse-val' : ''}" data-open-modal="offlineRecap" title="Account XP Progress · Away Cap ${stats.offlineCapHours}h">
+      <button class="xp-home-row ${pulseFlags.xp ? 'pulse-val' : ''}" data-open-modal="offlineRecap" title="Account XP Progress · Away Cap ${stats.offlineCapHours}h">
         <span class="xp-lbl">XP</span>
-        <div class="xp-home-track"><div class="xp-home-fill" style="width:${xpPct}%"></div></div>
+        <span class="xp-home-track"><span class="xp-home-fill" style="width:${xpPct}%"></span></span>
         <span class="xp-frac">${isMaxLv ? 'MAX' : `${fmtNum(state.account.xp)}/${fmtNum(state.account.xpToNext)}`}</span>
-      </div>
+      </button>
     `
       : '';
 
   return `
-    <div class="res-row">
-      <button class="res-chip ${pulseFlags.credits ? 'pulse-val' : ''}" data-go-tab="market" title="Credits (Exact: ${state.wallet.credits.toLocaleString()})">
-        ${icon('credits', 11, 'var(--amber)')}${fmtNumTap(state.wallet.credits)}
-      </button>
-      <button class="res-chip ${pulseFlags.scrap ? 'pulse-val' : ''}" data-go-tab="home" title="Scrap (Exact: ${state.wallet.scrap.toLocaleString()})">
-        ${icon('scrap', 11, 'var(--text-dim)')}${fmtNumTap(state.wallet.scrap)}
-      </button>
-      ${keysChip}
-      <button class="res-chip gold ${pulseFlags.cores ? 'pulse-val' : ''}" data-go-tab="gear" title="Legendary Cores">
-        ${icon('core', 11, 'var(--r-legendary)')}${state.wallet.legendaryCores}
-      </button>
-      <button class="res-chip" data-go-tab="gear" title="Inventory ${state.inventory.length}/2,000 · ${stats.equippedCount}/7 Equipped">
-        ${icon('bag', 11, 'var(--text-dim)')}${state.inventory.length}
-      </button>
-      <div class="res-spacer"></div>
+    <div class="strip">
+      <div class="res-row" role="group" aria-label="Resources">
+        <button aria-label="Credits ${state.wallet.credits.toLocaleString()} · Market" class="res-chip ${pulseFlags.credits ? 'pulse-val' : ''}" data-go-tab="market" title="Credits (Exact: ${state.wallet.credits.toLocaleString()})">
+          ${icon('credits', 11, 'var(--amber)')}${fmtNumTap(state.wallet.credits)}
+        </button>
+        <button aria-label="Scrap ${state.wallet.scrap.toLocaleString()} · Home" class="res-chip ${pulseFlags.scrap ? 'pulse-val' : ''}" data-go-tab="home" title="Scrap (Exact: ${state.wallet.scrap.toLocaleString()})">
+          ${icon('scrap', 11, '#ffa067')}${fmtNumTap(state.wallet.scrap)}
+        </button>
+        ${keysChip}
+        <button class="res-chip gold ${pulseFlags.cores ? 'pulse-val' : ''}" data-go-tab="gear" aria-label="${state.wallet.legendaryCores} legendary cores · Gear" title="Legendary Cores">
+          ${icon('core', 11, 'var(--r-legendary)')}${state.wallet.legendaryCores}
+        </button>
+        <button class="res-chip" data-go-tab="gear" aria-label="Inventory · ${state.inventory.length} items" title="Inventory ${state.inventory.length}/2,000 · ${stats.equippedCount}/7 Equipped">
+          ${icon('bag', 11, '#95dd91')}${state.inventory.length}
+        </button>
+      </div>
       <button class="lvl-chip" data-open-modal="offlineRecap" title="Account Level & Return Summary · Away ${fmtTime(stats.offlineCapHours * 3600)}">
         <span class="lvl-num">Lv.${state.account.level}</span>
-        <div class="xp-mini-track"><div class="xp-mini-fill" style="width:${xpPct}%"></div></div>
+        ${activeTab !== 'home' ? `<span class="xp-mini-track"><span class="xp-mini-fill" style="width:${xpPct}%"></span></span>` : ''}
       </button>
-      <button class="icon-btn" style="position:relative" data-open-modal="milestones" aria-label="Missions and Milestones" title="${missionReadyCount > 0 ? `${missionReadyCount} Mission${missionReadyCount > 1 ? 's' : ''} Ready to Claim!` : 'Missions & Milestones'}">
+      <button class="icon-btn" style="position:relative" data-open-modal="milestones" aria-label="Missions and Milestones · ${missionReadyCount} ready" title="${missionReadyCount > 0 ? `${missionReadyCount} Mission${missionReadyCount > 1 ? 's' : ''} Ready to Claim!` : 'Missions & Milestones'}">
         ${icon('target', 13, missionReadyCount > 0 ? 'var(--amber)' : hasUnclaimedMilestones ? 'var(--cyan)' : 'currentColor')}
         ${
           missionReadyCount > 0
-            ? `<span style="position:absolute;top:-3px;right:-3px;min-width:13px;height:13px;padding:0 2px;border-radius:7px;background:var(--amber);color:#120c06;font-family:var(--font-mono);font-size:8.5px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid #120c06">!</span>`
+            ? `<span class="strip-count">${missionReadyCount}</span>`
             : ''
         }
       </button>
       ${
         FEATURE_FLAGS.socialSphere
-          ? `<button class="icon-btn" style="position:relative" data-open-modal="notifications" aria-label="Notifications" title="Notification Center">
-        ${icon('bell', 13, (state.social?.notifications ?? []).some((n) => !n.read) ? 'var(--amber)' : 'currentColor')}
-        ${(() => {
-          const unread = (state.social?.notifications ?? []).filter((n) => !n.read).length;
-          return unread > 0
-            ? `<span style="position:absolute;top:-3px;right:-3px;min-width:13px;height:13px;padding:0 2px;border-radius:7px;background:var(--red);color:#fff;font-family:var(--font-mono);font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center">${unread}</span>`
-            : '';
-        })()}
+          ? `<button class="icon-btn" style="position:relative" data-open-modal="notifications" aria-label="Notifications · ${unread} unread" title="Notification Center">
+        ${icon('bell', 13, unread > 0 ? 'var(--amber)' : 'currentColor')}
+        ${unread ? `<span class="strip-count unread">${unread}</span>` : ''}
       </button>`
           : ''
       }
@@ -187,4 +184,19 @@ export function renderTopBar(
     </div>
     ${homeSubRows}
   `;
+}
+
+// A tick replaces the strip markup. Preserve the player's scroll and keyboard target.
+export function updateStrip(root: HTMLElement, markup: string): void {
+  const left = root.querySelector('.res-row')?.scrollLeft ?? 0;
+  const focused = document.activeElement;
+  const index = focused instanceof HTMLButtonElement && root.contains(focused)
+    ? Array.from(root.querySelectorAll('button')).indexOf(focused) : -1;
+  // Titles can change when resource totals update. Match the action instead.
+  const action = index >= 0 ? JSON.stringify((focused as HTMLButtonElement).dataset) : null;
+  root.innerHTML = markup;
+  const row = root.querySelector('.res-row');
+  if (row) row.scrollLeft = left;
+  const target = root.querySelectorAll('button')[index];
+  if (target && JSON.stringify(target.dataset) === action) target.focus({ preventScroll: true });
 }

@@ -101,7 +101,7 @@ export function renderHunterTab(
           <img class="hunter-thumb" src="${h.spritePath}" alt="${escHtml(h.name)}" style="width:52px;height:52px" />
           <div>
             <div style="font-weight:700;font-size:14px">${escHtml(h.name)} <span style="color:var(--amber)">Lv.${state.account.level}</span></div>
-            <div style="font-size:10.5px;color:var(--text-dim)">${escHtml(h.archetype)} · ${escHtml(h.treeName)} · ${escHtml(h.basePerk)}</div>
+            <div style="font-size:10.5px;color:var(--text-dim)">${escHtml(h.archetype)}${h.treeName !== h.archetype ? ' · '+escHtml(h.treeName) : ''} · ${escHtml(h.basePerk)}</div>
             <div style="font-size:10px;color:${state.account.isGuest ? 'var(--cyan)' : 'var(--green)'}">
               ${handleLink(state.account.handle)} · ${escHtml(state.social.callsign)} · ${state.account.isGuest ? 'Guest' : state.account.authProvider.toUpperCase()}
             </div>
@@ -206,7 +206,7 @@ function renderRoster(state: GameState, pool: number): string {
                 <div style="font-size:10.5px;color:var(--text-dim)">${escHtml(h.treeName)} · ${escHtml(h.basePerk)}</div>
                 <div style="font-size:10px;color:var(--amber)">${sp} spent · ${un} unspent · Action: ${escHtml(h.actionSkillName)}</div>
               </div>
-              ${active ? `<button class="btn btn-xs btn-cyan" data-hunter-sub="skills" onclick="event.stopPropagation()">Trees</button>` : ''}
+              ${active ? `<button class="btn btn-xs btn-cyan" data-hunter-sub="skills">Trees</button>` : ''}
             </div>
           `;
         }).join('')}
@@ -390,7 +390,7 @@ function renderSkills(
             const barColor = maxed ? 'var(--green)' : n.kind === 'keystone' ? 'var(--r-legendary)' : 'var(--amber)';
 
             return `
-              <button class="skill-node-card ${kindCls} ${stateCls} ${extraCls}" data-select-skill-node="${n.id}">
+              <button style="--branch:${bMeta.accent}" class="skill-node-card ${kindCls} ${stateCls} ${extraCls}" data-select-skill-node="${n.id}" aria-pressed="${n.id === selectedNode?.id}">
                 <div class="skill-node-kind-badge" style="color:${badgeColor};background:rgba(0,0,0,0.45)">${isPath ? `→ ${badgeText}` : badgeText}</div>
                 <div class="skill-node-icon">
                   ${!unlock.unlocked && rk === 0 ? icon('lock', 12, '#786248') : icon(n.icon, n.kind === 'keystone' ? 16 : 14, iconColor)}
@@ -406,6 +406,7 @@ function renderSkills(
           })
           .join('')}
       </div>
+      ${selectedNode?.tier === tier ? selectedDetail : ''}
     `;
   };
 
@@ -424,15 +425,16 @@ function renderSkills(
   const canApplyNow = !ui.plannerLv100 && spent <= pool;
   const treePct = Math.min(100, Math.round((spent / Math.max(1, maxTreePts)) * 100));
 
-  const treeLeftCol = `
+  const treeLeftCol = () => `
     <div class="panel stack" style="gap:6px">
       <div class="row-between wrap" style="gap:4px">
         <div>
-          <div class="section-title">${escHtml(h.treeName)} · ${spent}/${maxTreePts} Pts (${treePct}%)</div>
+          <div class="path-title">${escHtml(h.treeName)} <span>${spent}/${maxTreePts} PTS · ${treePct}%</span></div>
+          <div class="mini-bar"><div class="mini-bar-fill" style="width:${treePct}%;background:var(--amber)"></div></div>
           <div style="font-size:10.5px;color:var(--amber)">
             ${ui.plannerMode ? (ui.plannerLv100 ? 'PLAN Lv.100 (99pt): ' : 'PLAN MODE: ') : ''}
             <strong>${unspent}</strong> unspent / ${effectivePool} pool
-            <span style="color:var(--text-muted)"> · Budget = Level - 1 (99 at Lv.100)</span>
+            <span style="color:var(--text-muted)"> · +1 per level after Lv.1 (99 at Lv.100)</span>
           </div>
         </div>
         <div class="row" style="gap:3px">
@@ -519,12 +521,10 @@ function renderSkills(
         ? 'var(--amber)'
         : 'var(--cyan)';
 
-  const treeRightCol = `
-    <div class="stack" style="gap:6px">
-      ${
+  const selectedDetail = `      ${
         selectedNode
           ? `
-        <div class="panel-hi stack" style="gap:6px;border-color:${selMaxed ? 'var(--green)' : selKindColor}">
+        <div class="panel-hi stack selected-detail" style="gap:6px;border-color:${selMaxed ? 'var(--green)' : selKindColor}">
           <div class="row-between" style="align-items:flex-start;gap:6px">
             <div class="row" style="gap:7px;align-items:flex-start">
               <div class="skill-node-icon" style="width:32px;height:32px;border-color:${selKindColor}">
@@ -590,6 +590,9 @@ function renderSkills(
           : ''
       }
 
+`;
+  const treeRightCol = `
+    <div class="stack" style="gap:6px">
       <div class="panel-hi stack" style="border-color:var(--cyan);gap:4px">
         <div class="row-between">
           <div style="font-weight:700;color:var(--cyan);font-size:12px">${icon('bolt', 12, 'var(--cyan)')} Action Skill: ${escHtml(h.actionSkillName)}</div>
@@ -636,7 +639,7 @@ function renderSkills(
 
   return `
     <div class="desktop-split-grid">
-      ${treeLeftCol}
+      ${treeLeftCol()}
       ${treeRightCol}
     </div>
   `;
@@ -1457,7 +1460,7 @@ function renderWardrobe(state: GameState, ui: HunterUiState): string {
                   </div>
                   <div style="font-size:10px;color:var(--text-dim);margin-top:1px">${escHtml(s.desc)}</div>
                 </div>
-                <button class="btn btn-xs ${btnCls}" data-toggle-skin="${s.id}" onclick="event.stopPropagation()" ${!prog.owned && s.unlockCondition && !prog.ready ? 'disabled' : ''} style="flex-shrink:0">
+                <button class="btn btn-xs ${btnCls}" data-toggle-skin="${s.id}" ${!prog.owned && s.unlockCondition && !prog.ready ? 'disabled' : ''} style="flex-shrink:0">
                   ${btnLabel}
                 </button>
               </div>

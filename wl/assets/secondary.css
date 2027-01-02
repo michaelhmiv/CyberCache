@@ -1,0 +1,47 @@
+/* First run. Keep the original landscape and let short screens scroll. */
+#app-shell #title-overlay {
+  background:var(--ink-dots),linear-gradient(#27140855,#180e09ed 65%),url(backgrounds/stage_roam.png) center top/cover;
+  overflow-y:auto;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))
+}
+#title-overlay>* {flex:none}
+#title-overlay .title-logo {
+  font:italic 900 clamp(44px,13vw,66px)/1 var(--ink-face);letter-spacing:-1px;color:var(--ink-yellow);
+  text-shadow:2px 3px var(--ink-black),3px 5px var(--ink-red);transform:rotate(-2deg)
+}
+#title-overlay .title-logo span {color:var(--ink-paper)}
+#title-overlay .title-sub {font:var(--ink-small);color:var(--ink-paper);margin-top:9px}
+#title-overlay .hunter-pick-card {color:var(--ink-paper);font:inherit;text-align:left;width:100%;gap:9px}
+#title-overlay .starter-copy {min-width:0;flex:1;display:grid;gap:3px}
+#title-overlay .starter-copy>span:first-child {font:var(--ink-action)!important;text-transform:uppercase}
+#title-overlay .hunter-thumb {flex:none;border-radius:0;border:2px solid var(--ink-red)}
+#title-overlay #btn-enter-wasteland {font:var(--ink-poster)!important;min-height:50px}
+#title-overlay #btn-defer-hunter {font:var(--ink-action)!important;min-height:42px}
+#top-bar .skel-chip {background-color:var(--ink-raised);clip-path:var(--ink-cut);border-radius:0}
+
+/* Settings, sign-in, field guide and secondary sheets */
+#modal-sheet[data-sheet=settings] .section-title {color:var(--ink-yellow);margin-top:5px}
+#modal-sheet[data-sheet=settings] .row-between {gap:6px;min-height:40px;border-radius:0;border-width:0 0 1px}
+#modal-sheet[data-sheet=settings] .row-between>span {min-width:0;overflow-wrap:anywhere}
+#modal-sheet[data-sheet=settings] .row-between .btn {flex-shrink:0;min-height:34px}
+#modal-sheet[data-sheet=settings] .vol-slider {min-width:0;accent-color:var(--ink-yellow)}
+#modal-sheet[data-sheet=settings] [data-delete-account] {flex-basis:100%;margin-top:10px}
+#modal-sheet[data-sheet=authPrompt] .modal-body {gap:10px;padding:14px;background:linear-gradient(120deg,#432416,#241710)}
+#modal-sheet[data-sheet=authPrompt] .modal-body>div:first-child {font:var(--ink-action)!important;color:var(--ink-paper)!important}
+#modal-sheet[data-sheet=authPrompt] .btn {min-height:44px;white-space:normal}
+#modal-sheet:is([data-sheet=fieldManual],[data-sheet=whatsNew],[data-sheet=notifications],[data-sheet=crew],[data-sheet=profileCard]) .panel-hi {
+  background:linear-gradient(112deg,#36221b,#1b1310);border:0;border-left:3px solid var(--ink-red);border-radius:0;overflow-wrap:anywhere
+}
+#modal-sheet:is([data-sheet=statBreakdown],[data-sheet=damageBreakdown],[data-sheet=idleEfficiency],[data-sheet=activityLog],[data-sheet=presetDiff]) .stat-cell {
+  background:var(--ink-raised);border-radius:0;border-bottom:2px solid var(--ink-line);overflow-wrap:anywhere;min-width:0
+}
+#modal-sheet:is([data-sheet=slotPicker],[data-sheet=stackInspect],[data-sheet=recipeInspect],[data-sheet=areaPicker],[data-sheet=bossSelector]) .item-row {
+  background:linear-gradient(107deg,#37251c,#1d1410);border-radius:0;min-height:54px
+}
+#app-shell .tour-card {background:var(--ink-ground);border:2px solid var(--ink-yellow);border-radius:0}
+#toast-host .toast {border-radius:0;border-left-width:5px}
+#app-shell.modal-open #toast-host {bottom:calc(35dvh + env(safe-area-inset-bottom));pointer-events:none}
+@media(max-width:360px) {
+  #modal-sheet[data-sheet=settings] .row-between {flex-wrap:wrap}
+  #modal-sheet[data-sheet=authPrompt] .grid-2 {grid-template-columns:1fr}
+}
+

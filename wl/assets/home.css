@@ -1,0 +1,183 @@
+/* Wasteland Ink Home. The renderer owns the canvas and tick-driven readouts. */
+.ink-home {
+  --home-dots: radial-gradient(#17070020 .7px, transparent 1px) 0 0 / 4px 4px;
+  --home-edge: #d34529;
+}
+.ink-home :is(.desktop-col-primary, .desktop-col-secondary) { min-width: 0; }
+#home-stage-wrap {
+  height: clamp(168px, 23dvh, 240px);
+  border: 2px solid #050404;
+  border-radius: 0;
+  box-shadow: 0 3px #e04926;
+  margin-bottom: 3px;
+}
+#home-stage-wrap .stage-tl-bar { max-width: calc(100% - 86px); align-items: flex-start; }
+.ink-home .stage-stop-btn {
+  width: 56px;
+  height: 44px;
+  gap: 2px;
+  font: 700 11px/1 var(--font-ui);
+  text-transform: uppercase;
+  background: #a5211c;
+  color: white;
+  border: 2px solid #ff9478;
+  box-shadow: inset 0 -4px #6d1514;
+}
+.ink-home .stage-hud-tl {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 5px 10px 8px;
+  font: italic 900 clamp(14px, 4vw, 18px)/1 var(--ink-face);
+  text-transform: uppercase;
+  color: var(--ink-black);
+  background: var(--home-dots), var(--ink-yellow);
+  clip-path: var(--ink-cut);
+  border: 0;
+  box-shadow: inset 0 -4px #e35a24;
+}
+.ink-home .stage-hud-tr { font-size: 12px; color: var(--ink-paper); }
+.ink-home .stage-enemy-hud {
+  top: 52px;
+  max-width: min(90%, 280px);
+  background: #130c0af2;
+}
+.ink-home .stage-enemy-hud :is(.seh-name, .seh-hp) { font-size: 11px; }
+.ink-home .stage-foot {
+  position: absolute;
+  inset: auto 5px 5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 4px;
+  pointer-events: none;
+}
+.ink-home .stage-foot :is(.stage-hud-bl, .stage-tick-toast) {
+  position: static;
+  font-size: 11px;
+  padding: 3px 5px;
+  background: #100d0def;
+  overflow-wrap: anywhere;
+}
+.ink-home .stage-hud-bl { border: 0; border-left: 4px solid var(--ink-yellow); }
+.ink-home .stage-tick-toast { text-align: right; }
+.ink-home .stage-overlay-card {
+  justify-content: safe center;
+  overflow-y: auto;
+  border-radius: 0;
+}
+.ink-home .stage-overlay-card > * { flex-shrink: 0; }
+.ink-home .tick-log-box { border: none; background: #0c0a09; }
+.ink-home .tick-log-toggle { min-height: 30px; font-size: 11px; }
+.ink-home .tick-log-toggle > span:last-child { flex: none; }
+.ink-home .tick-log-toggle[aria-expanded=true] svg { transform: rotate(90deg); }
+.ink-home .tick-log-dmg { font: var(--ink-action); }
+
+/* Standby comes directly after the scene in DOM and focus order. */
+.ink-home .standby-panel {
+  padding: 6px;
+  background: var(--ink-surface);
+  border-radius: 0;
+}
+.ink-home .standby-actions { gap: 5px; flex-wrap: wrap; }
+.ink-home .standby-actions .btn { flex: 1 0 auto; }
+#app-shell .ink-home .standby-actions .btn-primary {
+  flex: 1 0 100%;
+  min-height: 53px;
+  font: italic 900 clamp(22px, 6.5vw, 28px)/1.05 var(--ink-face);
+  --face-fill: linear-gradient(115deg, transparent 82%, #25170922 82% 85%,
+    transparent 85% 87%, #25170922 87% 90%, transparent 90%), var(--ink-yellow);
+}
+.ink-home .standby-actions svg { flex: none; }
+
+/* Keep exact current / maximum pairs and modifier deltas visible at high levels. */
+.ink-home :is(.rundown-grid, .bench-rundown-grid) {
+  gap: 3px;
+  background: #080606;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ink-home .stat-cell {
+  min-height: 46px;
+  padding: 5px 4px;
+  background: linear-gradient(115deg, #32251f, #1b1313);
+  border: 0;
+  border-bottom: 2px solid #703326;
+  border-radius: 0;
+}
+.ink-home .stat-cell :is(.k, .v, .stat-mod) {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.ink-home .stat-cell .k {
+  color: var(--ink-muted);
+  font: 700 11px/1.15 var(--font-ui);
+  letter-spacing: 0;
+}
+.ink-home .stat-cell .v-row { flex-wrap: wrap; }
+.ink-home .stat-cell .v {
+  font: italic 900 clamp(17px, 5.1vw, 21px)/1.08 var(--ink-face);
+  color: var(--ink-paper);
+  letter-spacing: 0;
+}
+.ink-home .stat-cell .stat-mod { font-size: 11px; }
+.ink-home .stat-cell .mini-bar { margin-top: 3px; }
+.ink-home .stat-btn:active { background: #493126; border-color: var(--ink-yellow); }
+#home-belt-row { gap: 4px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#home-belt-row .belt-slot {
+  clip-path: var(--ink-cut);
+  border: none;
+  padding: 5px 7px 7px;
+  min-height: 44px;
+  gap: 3px;
+  background: #38251d;
+  box-shadow: inset 0 -2px #703326;
+}
+#home-belt-row .belt-slot.active-buff { background: #1e3827; box-shadow: inset 0 -3px var(--green); }
+#home-belt-row .b-tag { color: var(--ink-yellow); font-size: 11px; }
+#home-belt-row .b-name { color: var(--ink-paper); white-space: normal; overflow-wrap: anywhere; }
+#home-belt-row .b-qty { max-width: 45%; overflow-wrap: anywhere; }
+.ink-home :is(.ico-pill, .live-race-strip) { font-size: 11px; min-height: 29px; }
+.ink-home :is(.panel, .panel-hi) {
+  background: var(--ink-surface);
+  border-color: var(--ink-line);
+  border-radius: 0;
+}
+.ink-home .desktop-col-secondary > .panel { border: none; border-top: 3px solid var(--home-edge); }
+#app-shell .ink-home .section-title { font-size: clamp(16px, 4.4vw, 19px); min-width: 0; }
+.ink-home .section-head > .row { flex-shrink: 0; }
+.ink-home .section-head .btn { min-height: 32px; }
+.ink-home .loot-drop { gap: 4px; padding-block: 5px; border-top: 1px solid var(--ink-line); }
+.ink-home .loot-drop .item-row { background: #160f0d; border-radius: 0; }
+.ink-home .loot-drop .item-name { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+.ink-home .loot-drop .item-sub { font-size: 11px; flex-wrap: wrap; }
+.ink-home .loot-drop .item-stat { font: var(--ink-action); }
+.ink-home .loot-drop .row { flex-wrap: wrap; }
+.ink-home .loot-drop .btn { min-height: 34px; }
+.ink-home .now-feed > div { align-items: baseline; padding: 4px 0; border-top: 1px solid #4a3024; }
+.ink-home .now-feed .tag { flex: none; }
+.ink-home :is(.stat-btn, .belt-slot, .stage-stop-btn, .tick-log-toggle):focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+@media (max-width: 380px) {
+  .ink-home .stat-cell { padding-inline: 3px; }
+  .ink-home .bench-rundown-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  #home-stage-wrap { height: clamp(215px, 24dvh, 270px); }
+}
+
+.ink-home .world-status, .ink-home .world-status .row { flex-wrap: wrap; }
+.ink-home .world-status .ico-pill { max-width: 100%; white-space: normal; }
+.ink-home .ico-pill .ico-sub { font-size: 11px; }
+.ink-home .loot-drop :is(.tag, .item-stat > div:last-child) {
+  /* The shared compact item renderer sets these sizes inline for inventory. */
+  font-size: 11px !important;
+}
+.ink-home .home-shortcuts .btn { flex-wrap: wrap; }
+.ink-home .home-shortcuts .btn > span:last-child {
+  background: var(--ink-ground);
+  padding: 3px 6px;
+  font: 700 11px/1.15 var(--font-ui);
+}

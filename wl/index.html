@@ -3360,17 +3360,28 @@
       border-left: 2px solid var(--cyan);
     }
   </style>
+  <link rel="stylesheet" href="assets/ink.css">
+  <link rel="stylesheet" href="assets/home.css">
+  <link rel="stylesheet" href="assets/activities.css">
+  <link rel="stylesheet" href="assets/gear.css">
+  <link rel="stylesheet" href="assets/inspection.css">
+  <link rel="stylesheet" href="assets/hunter.css">
+  <link rel="stylesheet" href="assets/market.css">
+  <link rel="stylesheet" href="assets/rewards.css">
+  <link rel="stylesheet" href="assets/secondary.css">
   <!-- __WL_CRAZYGAMES_SDK__ -->
 </head>
 <body>
   <div id="app-shell">
     <header id="top-bar"></header>
     <main id="main-content"></main>
-    <nav id="bottom-nav"></nav>
-    <div id="legendary-drop-host" aria-live="polite"></div>
+    <nav id="bottom-nav" aria-label="Main navigation"></nav>
+    <div id="notice-stack">
+      <div id="toast-host" aria-live="polite"></div>
+      <div id="legendary-drop-host" aria-live="polite"></div>
+    </div>
     <div id="modal-backdrop"><div id="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-el" tabindex="-1"></div></div>
     <div id="tour-overlay" role="dialog" aria-modal="true" aria-label="Quick 60-Second Tour"></div>
-    <div id="toast-host"></div>
     <div id="title-overlay"></div>
   </div>
   <script src="bundle.js"></script>

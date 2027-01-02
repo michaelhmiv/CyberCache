@@ -1,0 +1,85 @@
+/* Armory and kit */
+#app-shell #main-content:has(.gear-tabs) .panel,#app-shell #main-content:has(.gear-tabs) .panel-hi{padding:7px;border-radius:0;background:#201818}
+#app-shell #main-content:has(.gear-tabs) .sel,#app-shell #main-content:has(.gear-tabs) .inp{border:1px solid #74442e;background:#120f0d;min-height:34px;font:700 12px ChakraPetch;color:var(--ink-paper);min-width:0}
+#app-shell #main-content:has(.gear-tabs) .item-row{background:linear-gradient(103deg,#342523,#191312 65%);border-width:0 0 1px 4px;border-radius:0;border-bottom-color:#573426}
+#app-shell #main-content:has(.gear-tabs) .item-row.selected{outline:2px solid var(--cyan);outline-offset:-2px}
+#app-shell #main-content:has(.gear-tabs) .item-stat{font:italic 900 17px/1.12 var(--ink-face);letter-spacing:.3px}
+#app-shell #main-content:has(.gear-tabs) .item-name{font:700 12px/1.2 ChakraPetch;white-space:normal;overflow-wrap:anywhere}
+#app-shell #main-content:has(.gear-tabs) .item-sub{color:#d2bda1;font-size:11px}
+#app-shell #main-content:has(.gear-tabs) .hunter-thumb{border:2px solid #de6734;background:repeating-linear-gradient(-55deg,#62321f 0 5px,#44291d 5px 10px)}
+#app-shell #main-content:has(.gear-tabs) .desktop-gear-left .row-between:has(.hunter-thumb)>div:first-child>div>div:first-child,#app-shell #main-content:has(.gear-tabs) .panel-hi:has(.hunter-thumb) .row>div>div:first-child{font:italic 900 20px/1 var(--ink-face)!important;text-transform:uppercase}
+#app-shell #main-content:has(.gear-tabs) .desktop-gear-left .row-between:has(.hunter-thumb){flex-wrap:wrap}
+#app-shell #main-content:has(.gear-tabs) .desktop-gear-left .item-row{min-height:52px}
+#app-shell #main-content:has(.gear-tabs) .desktop-gear-left .item-row:not([class*="bl-"]){background:repeating-linear-gradient(-50deg,#1b1412 0 6px,#211916 6px 9px);border-left:3px dashed #70513f}
+#app-shell #main-content:has(.gear-tabs) .armory{background:#0d0a09;border-bottom:3px solid var(--ink-red)}
+#app-shell #main-content:has(.gear-tabs) .featured-gun{display:flex;width:100%;text-align:left;align-items:center;gap:10px;cursor:pointer;color:var(--ink-paper);border:none;padding:5px;background:var(--ink-dots),linear-gradient(110deg,#93502b 0 32%,#321a12 32% 35%,#6e2a17 35% 36%,#201512 36%)}
+#app-shell #main-content:has(.gear-tabs) .featured-gun .gear-art{width:42%!important;background:none!important;border:0!important;box-shadow:none!important;filter:drop-shadow(1px 4px #100a08)}
+#app-shell #main-content:has(.gear-tabs) .featured-gun img{transform:scale(1.16) rotate(-9deg)}
+#app-shell #main-content:has(.gear-tabs) .featured-gun strong{display:block;font:italic 900 22px/.98 var(--ink-face);text-transform:uppercase;margin:4px 0;letter-spacing:.3px}
+#app-shell #main-content:has(.gear-tabs) .featured-gun em{display:inline-block;color:#ffbd3c;font:700 11px ChakraPetch}
+#app-shell #main-content:has(.gear-tabs) small{font:700 11px ChakraPetch;color:#eaba82;letter-spacing:1px;text-transform:uppercase}
+#app-shell #main-content:has(.gear-tabs) .specs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+#app-shell #main-content:has(.gear-tabs) .specs button{cursor:pointer;background:#130e0c;border:0;min-height:43px;color:var(--ink-yellow);display:flex;align-items:center;justify-content:center;gap:6px}
+#app-shell #main-content:has(.gear-tabs) .specs strong{font:italic 900 23px var(--ink-face)}
+#app-shell #main-content:has(.gear-tabs) .specs button:nth-child(2){color:#9fea68}
+#app-shell #main-content:has(.gear-tabs) .specs button:last-child{color:#52edf6}
+/* Bag geometry follows bagPitch in gearTab. */
+#app-shell #main-content:has(.gear-tabs) .bag-tools>.btn{flex:1}
+#app-shell #main-content:has(.gear-tabs) .bag-options{max-height:31dvh;overflow:auto;overscroll-behavior:contain;padding:2px}
+#app-shell #main-content:has(.gear-tabs) .inv-panel{overflow:auto}
+#app-shell #main-content:has(.gear-tabs) .inv-panel>.panel-hi{background:transparent!important;padding:0!important;border:0}
+#app-shell #main-content:has(.gear-tabs) .inv-panel .sticky-head{background:#18110f;padding:3px;z-index:3}
+#app-shell #main-content:has(.gear-tabs) .inv-panel .inv-scroll-viewport{padding:0}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .item-row{height:var(--bag-height);min-height:var(--bag-height);flex:none;position:relative;padding:5px 5px 5px 6px;gap:6px}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .item-row.bl-legendary{background:var(--ink-dots),linear-gradient(100deg,#623716,#24190f 75%)}
+#app-shell #main-content:has(.gear-tabs) .item-metric{color:#ffe4ad}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .stack>.item-row>.row{position:absolute;right:4px;bottom:4px}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .stack>.item-row .icon-btn{width:29px!important;height:29px!important;background:#110d0b;border:1px solid #563e31}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .stack>.item-row .item-stat{align-self:flex-start;min-width:94px;padding:2px 0;text-align:right}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .stack>.item-row .gear-art{width:52px!important;height:42px!important}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .grid-2 .item-row{display:grid;grid-template-columns:44px 1fr;grid-template-rows:38px 24px;gap:2px 5px}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .grid-2 .item-stat{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+#app-shell #main-content:has(.gear-tabs) .inv-panel .row-between{gap:4px}
+#app-shell #main-content:has(.gear-tabs) .inv-panel [data-open-modal=settings]{font-size:12px!important}
+#app-shell #main-content:has(.gear-tabs) .inv-panel .row:has([data-inv-search]){gap:4px}
+#app-shell #main-content:has(.gear-tabs) .inv-panel .row:has([data-inv-search]) input{width:0}
+#app-shell #main-content:has(.gear-tabs) .inv-panel [data-inv-sort]{width:0}
+#app-shell #main-content:has(.gear-tabs) .inv-panel .grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app-shell #main-content:has(.gear-tabs) .inv-panel .grid-3 select{width:100%}
+#app-shell #main-content:has(.gear-tabs) .inv-panel .bag-options .row{flex-wrap:wrap}
+#app-shell #main-content:has(.gear-tabs) .panel-hi:has(.hunter-thumb) .hunter-thumb{flex-shrink:0}
+#app-shell #main-content:has(.gear-tabs) .gear-art .weapon-thumb-img{pointer-events:none}
+#app-shell #main-content:has(.gear-tabs) .desktop-gear-left .row-between:has(.hunter-thumb)>.row:first-child{flex:1 1 135px}
+#app-shell #main-content:has(.gear-tabs) .desktop-gear-left .row-between:has(.hunter-thumb)>.row:first-child>div{min-width:0}
+#app-shell #main-content:has(.gear-tabs) .item-row .item-stat{flex-shrink:0}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .grid-2 .item-row{grid-template-columns:42px minmax(0,1fr)}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .grid-2 .item-name{font-size:11px}
+#app-shell #main-content:has(.gear-tabs) .bag-tools .btn{min-height:36px}
+#app-shell #main-content:has(.gear-tabs) .bag-tools .btn:first-child{flex:1.2}
+
+#app-shell .bag-comparison {max-height:32dvh;overflow:auto}
+#app-shell #inv-scroll-viewport {overflow-anchor:none}
+#app-shell #inv-scroll-viewport .item-info {min-width:0;max-height:100%;overflow:auto;overflow-wrap:anywhere}
+#app-shell #inv-scroll-viewport :is(.item-sub,.item-name) {white-space:normal;flex-wrap:wrap;overflow:visible}
+#app-shell #inv-scroll-viewport .grid-2 {grid-template-columns:repeat(2,minmax(0,1fr))}
+#app-shell #main-content:has(.gear-tabs) #inv-scroll-viewport .grid-2 .item-row {grid-template-rows:minmax(0,1fr) auto}
+#app-shell .belt-loadout {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#app-shell .belt-loadout button {background:var(--ink-dots),#351e14;border:0;border-top:3px solid var(--ink-red);color:var(--ink-paper);display:grid;gap:4px;cursor:pointer;padding:6px 3px;overflow-wrap:anywhere}
+#app-shell .belt-loadout strong {font:var(--ink-action)}
+#app-shell .belt-loadout span {color:var(--ink-yellow)}
+#app-shell :is(.belt,.garage) .row-between,#app-shell .belt .row {flex-wrap:wrap}
+#app-shell .garage .panel-hi {background:linear-gradient(110deg,#45281a,#201511);border-left:4px solid var(--ink-yellow)}
+#app-shell .featured-gun:active {filter:brightness(1.2)}
+@media(max-width:389px){
+
+#app-shell #main-content:has(.gear-tabs) .featured-gun strong{font-size:19px}
+#app-shell #main-content:has(.gear-tabs) .inv-panel>.panel-hi .row-between{flex-wrap:wrap}
+}
+/* Short screens need a reachable scroll area after expanding both tool panels. */
+#app-shell .inv-panel #inv-scroll-viewport {min-height:140px}
+#app-shell #main-content:has(.gear-tabs) .desktop-gear-left .item-sub {overflow-wrap:anywhere}
+@media(max-width:359px){
+  #app-shell .desktop-gear-left [data-open-slot-picker].item-row {display:grid;grid-template-columns:44px auto minmax(0,1fr);gap:3px}
+  #app-shell .desktop-gear-left [data-open-slot-picker] .item-info {grid-row:1/3;grid-column:3}
+  #app-shell .desktop-gear-left [data-open-slot-picker] .item-stat {grid-column:1/3;text-align:center}
+}

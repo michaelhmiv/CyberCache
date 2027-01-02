@@ -794,7 +794,7 @@ export function renderModal(
                   ✦ ${RARITY_LABELS[hero.rarity]} ${hero.weaponType ?? SLOT_LABELS[hero.slot]} REVEAL ✦
                 </div>
                 <div class="cache-art-plate">${heroArt}</div>
-                <div class="${rarityClass(hero.rarity)}" style="font-size:14px;font-weight:700">${escHtml(hero.name)}</div>
+                <div class="prize-name ${rarityClass(hero.rarity)}">${escHtml(hero.name)}</div>
                 <div class="row wrap" style="justify-content:center;gap:4px;font-size:10.5px;color:var(--text-dim)">
                   <span style="font-family:var(--font-mono);color:var(--text);font-weight:700">${hero.stats.power} PWR</span>
                   <span>· ${escHtml(heroMaker)}</span>
@@ -815,7 +815,7 @@ export function renderModal(
                 ${counts.legendary ? `<strong class="r-legendary">${counts.legendary}L</strong> ` : ''}${counts.epic ? `<strong class="r-epic">${counts.epic}E</strong> ` : ''}${counts.rare ? `<strong class="r-rare">${counts.rare}R</strong>` : ''}
               </span>
             </div>
-            <div class="stack" style="gap:4px;max-height:220px;overflow-y:auto">
+            <div class="stack reveal-deck" style="gap:4px">
               ${revealed
                 .map((it) => {
                   const sKey = `salv_crack_${it.id}`;
@@ -1246,7 +1246,7 @@ export function renderModal(
                 const isToday = cell.state === 'today' || cell.state === 'earned-today';
                 const isEarned = cell.state === 'earned' || cell.state === 'earned-today';
                 return `
-                  <div class="stat-cell" style="text-align:center;border-color:${isToday ? (isEarned ? 'var(--green)' : 'var(--amber)') : isEarned ? 'var(--green)' : 'var(--border)'}">
+                  <div class="stat-cell streak-day ${isToday ? 'today' : ''} ${isEarned ? 'earned' : ''}" style="text-align:center;border-color:${isToday ? (isEarned ? 'var(--green)' : 'var(--amber)') : isEarned ? 'var(--green)' : 'var(--border)'}">
                     <div class="k">Day ${cell.cycleDay} ${isEarned ? '✓' : ''}</div>
                     <div class="v" style="font-size:10px">${fmtNum(cell.credits)} Cr</div>
                     ${cell.cacheKeys > 0 ? `<div style="font-size:8.5px;color:var(--cyan)">+${cell.cacheKeys} Key</div>` : ''}
@@ -1283,10 +1283,11 @@ export function renderModal(
         const freeUsed = c.kind === 'daily' ? state.claimables.dailyRerollFreeUsed : state.claimables.weeklyRerollFreeUsed;
         const cost = c.kind === 'daily' ? dailyRerollCost : weeklyRerollCost;
         return `
-          <div class="panel-hi row-between" style="gap:6px">
+          <div class="panel-hi row-between order-slip ${ready ? 'ready' : ''}" style="gap:6px">
             <div style="min-width:0;flex:1">
               <div style="font-weight:700;font-size:12px">${escHtml(c.title)}</div>
               <div style="font-size:10px;color:var(--text-dim)">${c.progress}/${c.target} · ${escHtml(c.rewardText)}</div>
+              <progress aria-label="${escHtml(c.title)}" max="${Math.max(1,c.target)}" value="${c.progress}"></progress>
             </div>
             <div class="row" style="gap:4px;flex-shrink:0">
               ${
@@ -1353,7 +1354,10 @@ export function renderModal(
               <div style="font-size:11px;color:var(--text-dim)">
                 ${r.activityKind === 'crafting' ? 'Bench Automation processed queued units while away.' : r.activityKind === 'extraction' ? 'Vault Bore shaft completed automated extraction passes.' : r.credits === 0 ? 'Area outmatched or earnings paused — settled at 0.' : 'Scrapyard patrol cleared rogue salvage drones.'}
               </div>
-              <div style="font-size:12px">+${fmtNum(r.credits)} Cr · +${fmtNum(r.scrap)} Scrap · +${fmtNum(r.xp)} XP · ${r.itemsFound} Gear Drops</div>
+              <div class="haul">
+                ${([['Credits', r.credits], ['Scrap', r.scrap], ['XP', r.xp], ['Gear drops', r.itemsFound]] as const)
+                  .map(([label,value]) => `<div><strong>+${fmtNum(value)}</strong>${label}</div>`).join('')}
+              </div>
               <div class="grid-3">
                 <div class="stat-cell"><div class="k">Credits/hr</div><div class="v" style="color:var(--amber)">${fmtNum(crHr)}</div></div>
                 <div class="stat-cell"><div class="k">XP/hr</div><div class="v" style="color:var(--cyan)">${fmtNum(xpHr)}</div></div>
@@ -1397,6 +1401,7 @@ export function renderModal(
       return {
         title: 'Settings & Accessibility',
         body: `
+          <div class="section-title">Audio</div>
           <div class="panel-hi stack" style="gap:6px">
             <div class="row-between">
               <span style="font-weight:700">Master Audio Volume</span>
@@ -1426,23 +1431,25 @@ export function renderModal(
           </div>
           <div class="panel-hi row-between"><span>Sound Effects (SFX)</span><button class="btn btn-xs ${state.settings.soundEnabled ? 'btn-green' : ''}" data-toggle-sfx="1">${state.settings.soundEnabled ? 'ON' : 'MUTED'}</button></div>
           <div class="panel-hi row-between"><span>Industrial Wasteland BGM</span><button class="btn btn-xs ${state.settings.musicEnabled ? 'btn-green' : ''}" data-toggle-bgm="1">${state.settings.musicEnabled ? 'ON' : 'MUTED'}</button></div>
-          <div class="panel-hi row-between"><span>Reduced Motion</span><button class="btn btn-xs ${state.settings.reducedMotion ? 'btn-green' : ''}" data-toggle-reduced-motion="1">${state.settings.reducedMotion ? 'ON' : 'OFF'}</button></div>
+          <div class="section-title">Display</div>
+          <div class="panel-hi row-between"><span>Reduced Motion</span><button class="btn btn-xs ${state.settings.reducedMotion ? 'btn-green' : ''}" data-toggle-reduced-motion="1" aria-label="Reduced motion" aria-pressed="${state.settings.reducedMotion}">${state.settings.reducedMotion ? 'ON' : 'OFF'}</button></div>
           <div class="panel-hi row-between">
             <span>Font Size / UI Density</span>
             <button class="btn btn-xs ${state.settings.uiDensity === 'comfortable' ? 'btn-cyan' : ''}" data-toggle-density="1">
               ${state.settings.uiDensity === 'comfortable' ? 'Comfortable' : 'Compact'}
             </button>
           </div>
+          <div class="section-title">Automation &amp; away time</div>
           <div class="panel-hi row-between">
             <span>Auto-Salvage Threshold</span>
-            <select class="sel" data-set-autosalvage="1" style="width:130px">
+            <select class="sel" data-set-autosalvage="1" aria-label="Auto-salvage threshold" style="width:130px">
               <option value="none" ${state.settings.autoSalvageBelow === 'none' ? 'selected' : ''}>Off</option>
               ${(['common', 'uncommon', 'rare'] as Rarity[]).map((r) => `<option value="${r}" ${state.settings.autoSalvageBelow === r ? 'selected' : ''}>&le; ${RARITY_LABELS[r]}</option>`).join('')}
             </select>
           </div>
           <div class="panel-hi row-between">
             <span>Offline Away Cap Limiter</span>
-            <select class="sel" data-set-offline-cap="1" style="width:130px">
+            <select class="sel" data-set-offline-cap="1" aria-label="Offline cap" style="width:130px">
               <option value="auto" ${state.settings.offlineCapHours == null ? 'selected' : ''}>Earned Max</option>
               ${[1, 2, 4, 6, 8, 12, 16, 24].map((h) => `<option value="${h}" ${state.settings.offlineCapHours === h ? 'selected' : ''}>${h}h</option>`).join('')}
             </select>
@@ -1469,6 +1476,7 @@ export function renderModal(
               <button class="btn btn-xs btn-cyan" data-start-tour="1">${state.settings.tourCompleted ? 'Replay Tour' : 'Start Tour'}</button>
             </div>
           </div>
+          <div class="section-title">Support &amp; account</div>
           <div class="row wrap" style="gap:4px">
             <button class="btn btn-xs" data-open-modal="dailyStreak">Daily Streak (Day ${state.claimables.dailyStreakDay})</button>
             <button class="btn btn-xs" data-open-modal="whatsNew">What's New (${APP_VERSION})</button>
@@ -2376,8 +2384,7 @@ function renderItemInspect(
   return {
     title: `${RARITY_LABELS[item.rarity]} ${item.weaponType ?? SLOT_LABELS[item.slot]}`,
     body: `
-      ${inspectShowcaseHtml}
-      <div class="panel-hi row" style="gap:8px">
+      <div class="panel-hi row inspect-head bl-${item.rarity}" style="gap:8px">
         ${isWeapon ? `<span class="loadout-weapon-trigger" data-open-weapon-showcase="${item.id}" title="Open Full Close-Up Showcase">${inspectArt}</span>` : inspectArt}
         <div class="stack" style="gap:3px;flex:1;min-width:0">
           <div class="row-between">
@@ -2399,6 +2406,21 @@ function renderItemInspect(
           </div>
         </div>
       </div>
+      ${inspectShowcaseHtml}
+      <div class="grid-3 inspect-stats">
+        <div class="stat-cell"><div class="k">Power</div><div class="v">${item.stats.power}</div></div>
+        ${item.stats.damage ? `<div class="stat-cell"><div class="k">Damage</div><div class="v">${item.stats.damage}${item.stats.pelletCount && item.stats.pelletCount > 1 ? ` ×${item.stats.pelletCount}` : ''}</div></div>` : ''}
+        ${item.stats.fireRate ? `<div class="stat-cell"><div class="k">Fire Rate</div><div class="v">${item.stats.fireRate}/s</div></div>` : ''}
+        ${item.stats.critChance ? `<div class="stat-cell"><div class="k">Crit</div><div class="v">${item.stats.critChance}%</div></div>` : ''}
+        ${item.stats.statusChance ? `<div class="stat-cell"><div class="k">Status</div><div class="v">${item.stats.statusChance}%</div></div>` : ''}
+        ${item.stats.magSize ? `<div class="stat-cell"><div class="k">Mag / Rel</div><div class="v">${item.stats.magSize} · ${item.stats.reloadSec ?? 1.8}s</div></div>` : ''}
+        ${item.stats.shieldCap ? `<div class="stat-cell"><div class="k">Shield Cap</div><div class="v">${item.stats.shieldCap}</div></div>` : ''}
+        ${item.stats.mitigationPct ? `<div class="stat-cell"><div class="k">Mitigation</div><div class="v">${item.stats.mitigationPct}%</div></div>` : ''}
+        ${item.stats.armor ? `<div class="stat-cell"><div class="k">Armor</div><div class="v">${item.stats.armor}</div></div>` : ''}
+        <div class="stat-cell"><div class="k">Eff. DPS${item.slot === 'secondary' ? ' (×0.30)' : ''}</div><div class="v" style="color:var(--amber)">${fmtNum(stdDps)}</div></div>
+      </div>
+
+
       ${highRollLeg ? `<div style="font-size:10px;color:var(--amber)">Protected Roll: ${item.rollQuality}% Pristine Legendary — reforging requires two-tap confirmation.</div>` : ''}
       ${classModLine}
       ${item.shieldBehavior ? `<div style="font-size:10.5px;color:var(--cyan)">${escHtml(SHIELD_BEHAVIOR_DESCS[item.shieldBehavior])}</div>` : ''}
@@ -2434,7 +2456,7 @@ function renderItemInspect(
         item.legendaryEffect
           ? `
         <div class="stack" style="gap:3px;font-size:11px;color:var(--r-legendary);padding:5px 7px;background:rgba(255,210,31,0.08);border:1px solid rgba(255,210,31,0.3);border-radius:3px">
-          <div>${escHtml(item.legendaryEffect)}</div>
+          <div class="effect-title">Legendary effect</div><div>${escHtml(item.legendaryEffect)}</div>
           ${bestWith ? `<div style="font-size:9.5px;color:var(--cyan)"><strong>Best With:</strong> ${escHtml(bestWith)}</div>` : ''}
         </div>
       `
@@ -2467,19 +2489,6 @@ function renderItemInspect(
       `
           : ''
       }
-
-      <div class="grid-3">
-        <div class="stat-cell"><div class="k">Power</div><div class="v">${item.stats.power}</div></div>
-        ${item.stats.damage ? `<div class="stat-cell"><div class="k">Damage</div><div class="v">${item.stats.damage}${item.stats.pelletCount && item.stats.pelletCount > 1 ? ` ×${item.stats.pelletCount}` : ''}</div></div>` : ''}
-        ${item.stats.fireRate ? `<div class="stat-cell"><div class="k">Fire Rate</div><div class="v">${item.stats.fireRate}/s</div></div>` : ''}
-        ${item.stats.critChance ? `<div class="stat-cell"><div class="k">Crit</div><div class="v">${item.stats.critChance}%</div></div>` : ''}
-        ${item.stats.statusChance ? `<div class="stat-cell"><div class="k">Status</div><div class="v">${item.stats.statusChance}%</div></div>` : ''}
-        ${item.stats.magSize ? `<div class="stat-cell"><div class="k">Mag / Rel</div><div class="v">${item.stats.magSize} · ${item.stats.reloadSec ?? 1.8}s</div></div>` : ''}
-        ${item.stats.shieldCap ? `<div class="stat-cell"><div class="k">Shield Cap</div><div class="v">${item.stats.shieldCap}</div></div>` : ''}
-        ${item.stats.mitigationPct ? `<div class="stat-cell"><div class="k">Mitigation</div><div class="v">${item.stats.mitigationPct}%</div></div>` : ''}
-        ${item.stats.armor ? `<div class="stat-cell"><div class="k">Armor</div><div class="v">${item.stats.armor}</div></div>` : ''}
-        <div class="stat-cell"><div class="k">Eff. DPS${item.slot === 'secondary' ? ' (×0.30)' : ''}</div><div class="v" style="color:var(--amber)">${fmtNum(stdDps)}</div></div>
-      </div>
 
       ${partsAndGimmickHtml}
 

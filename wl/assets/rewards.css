@@ -1,0 +1,28 @@
+/* Keep the cache canvas, rarity beams and unlock sequence intact. */
+#modal-sheet:is([data-sheet=crackCache],[data-sheet=dailyStreak],[data-sheet=offlineRecap],[data-sheet=contracts],[data-sheet=milestones],[data-sheet=dispatch]) .modal-head {
+  background:var(--ink-dots),linear-gradient(106deg,#6f2818,#341b12 70%,#21140f);
+  border-bottom:3px solid var(--ink-red)
+}
+#modal-sheet :is(.cache-unlock-vault-stage,.cache-reveal-stage) {border-radius:0;border-width:2px}
+#modal-sheet .cache-stage-pip {font:var(--ink-small);border-radius:0}
+#modal-sheet .cache-stage-pip.active {background:var(--ink-yellow);color:var(--ink-black)}
+#modal-sheet .prize-name {font:var(--ink-poster);text-transform:uppercase;overflow-wrap:anywhere}
+#modal-sheet .reveal-deck .panel-hi {border-left:3px solid var(--ink-line);background:var(--ink-surface)}
+#modal-sheet .reveal-deck .row {flex-wrap:wrap}
+#modal-sheet[data-sheet=crackCache] .btn {min-height:36px;white-space:normal;overflow-wrap:anywhere}
+#modal-sheet[data-sheet=crackCache] :is(.grid-3,.grid-2)>* {min-width:0}
+#modal-sheet .streak-day {min-width:0;padding:6px 2px;overflow-wrap:anywhere;border-radius:0;border-bottom-width:3px}
+#modal-sheet .streak-day .v {font:var(--ink-action)!important}
+#modal-sheet .streak-day.today {background:var(--ink-dots),#613216}
+#modal-sheet .streak-day.earned {background:#173123}
+#modal-sheet .order-slip {border:0;border-left:3px solid var(--ink-red);padding:8px;background:linear-gradient(105deg,#382319,#1d1410)}
+#modal-sheet .order-slip > .row {flex-direction:column;align-items:flex-end}
+#modal-sheet .order-slip.ready {border-color:var(--green)}
+#modal-sheet .order-slip progress {display:block;width:100%;margin-top:6px;height:6px;accent-color:var(--ink-yellow)}
+#modal-sheet .haul {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+#modal-sheet .haul div {padding:7px;background:var(--ink-dots),var(--ink-yellow);color:var(--ink-black);font:var(--ink-small);text-transform:uppercase}
+#modal-sheet .haul strong {font:var(--ink-poster);display:block;overflow-wrap:anywhere}
+#modal-sheet :is([data-claim-dispatch],[data-claim-milestone],[data-claim-onboarding]) {min-height:36px}
+#legendary-drop-card {border-radius:0;background:linear-gradient(110deg,#442414,#191010);border-left:4px solid var(--r-legendary)}
+#legendary-drop-card .leg-dock-name {font:var(--ink-action)!important}
+#legendary-drop-card [data-dismiss-major] {min-height:32px!important;min-width:32px!important}

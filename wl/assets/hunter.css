@@ -1,0 +1,43 @@
+/* Roster and skill tree */
+#app-shell #main-content:has([data-hunter-sub=skills].active)>.panel-hi{background:linear-gradient(110deg,#412117,#1d1510);border:0;border-bottom:3px solid var(--ink-red)}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .panel:has(.path-title){background:#160f0b}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .path-title{font:italic 900 23px/1.15 var(--ink-face);text-transform:uppercase;letter-spacing:.4px}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .path-title span{color:var(--ink-yellow);font-size:16px}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-constellation{background:radial-gradient(#64432f60 1px,transparent 1px) 0 0/11px 11px,#15110f;padding:4px;border:0;overflow:visible}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-branch-hdr{border:0;background:#2c211d;border-bottom:3px solid var(--branch-accent);padding:6px 2px;border-radius:0}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .b-title{font:italic 900 17px/1.05 var(--ink-face);color:var(--branch-accent);letter-spacing:0}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .b-sub{font-size:11px;color:var(--sub)}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-tier-sep{font:italic 900 15px/1 var(--ink-face);letter-spacing:.55px;color:#dbb28e}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-tier-sep.tier-unlocked{color:var(--ink-yellow)}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-card{border:1px solid #976448;background:linear-gradient(155deg,#442a1c,#211915 70%);border-radius:0;border-bottom:3px solid var(--branch);padding:10px 3px 5px;min-height:92px}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-card.is-locked{opacity:1;background:#1e1916;border-color:#4c362a;filter:none}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-card.is-locked .skill-node-name{color:#bea995}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-card.is-locked .skill-node-icon svg{stroke:#bc936a}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-card.is-selected{background:linear-gradient(145deg,#552706,#2c1b12);border:2px solid var(--ink-yellow);box-shadow:inset 0 -4px #e04421}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-card.is-invested .skill-node-icon{box-shadow:0 0 10px var(--branch)}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-icon{width:31px;height:31px;border-radius:0;background:#0e0d0c;border:1px solid var(--branch)}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-icon svg{width:20px;height:20px}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-name{font:italic 900 16px/1.06 var(--ink-face);color:var(--ink-paper);text-transform:uppercase;height:auto;overflow:visible}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-rank-pill{font:12px SpaceMono}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .selected-detail{border-left:4px solid var(--ink-yellow);background:#332119;margin:4px 0}
+#app-shell  #main-content:has([data-hunter-sub=skills].active)>.panel-hi .row-between>.row,
+#app-shell  #main-content:has([data-hunter-sub=skills].active)>.panel-hi .row-between>.row>div{min-width:0;overflow-wrap:anywhere}
+#app-shell #main-content .seg-grid-4:has([data-hunter-sub]){grid-template-columns:repeat(4,minmax(0,1fr))}
+#app-shell #main-content .seg-btn[data-hunter-sub]{min-width:0;padding:4px 5px 6px;gap:3px;font-size:clamp(13px,3.65vw,16px);flex-wrap:wrap;align-content:center}
+#app-shell #main-content .seg-btn[data-hunter-sub] .tag{padding-inline:2px!important;letter-spacing:0}
+
+#app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-name {
+  max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:clamp(14px,4vw,16px)
+}
+#app-shell .hunter-pick-card {background:linear-gradient(130deg,#36261f,#1a1412);border-radius:0;border:1px solid #744536}
+#app-shell .hunter-pick-card.selected {border-left:5px solid var(--ink-yellow);background:var(--ink-dots),#452616}
+#app-shell #main-content:has(.seg-btn[data-hunter-sub]) .panel {padding:7px;border-radius:0}
+#app-shell #main-content:has(.seg-btn[data-hunter-sub]) .stat-cell {border-radius:0;border-bottom:2px solid var(--ink-line);overflow-wrap:anywhere}
+#app-shell .res-node {border-radius:0;min-width:0;overflow-wrap:anywhere}
+#app-shell .stack:has(>.row-between>[data-toggle-skin]) {box-shadow:inset 3px 0 var(--ink-line)}
+#app-shell .row-between:has(>[data-spend-token]) {border-bottom:1px solid var(--ink-line);padding-block:5px}
+#app-shell .selected-detail .row-between {flex-wrap:wrap}
+@media(max-width:380px){
+
+#app-shell  #main-content .seg-grid-4:has([data-hunter-sub]) .seg-btn{font-size:13px;gap:1px;padding-inline:2px}
+}

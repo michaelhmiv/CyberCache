@@ -165,6 +165,7 @@ export function renderCompactItemRow(
     actionAttr?: string;
     rightExtra?: string;
     showInlineControls?: boolean;
+    bagRow?: boolean;
   },
 ): string {
   const maker = MANUFACTURERS[item.manufacturer]?.name.split(' ')[0] ?? item.manufacturer;
@@ -177,7 +178,7 @@ export function renderCompactItemRow(
 
   const inlineCtrls = opts?.showInlineControls
     ? `
-      <div class="row" style="gap:3px;margin-left:3px" onclick="event.stopPropagation()">
+      <div class="row" style="gap:3px;margin-left:3px">
         <button class="icon-btn" style="width:22px;height:22px" data-lock-item="${item.id}" title="${item.locked ? 'Unlock' : 'Lock'}">
           ${icon(item.locked ? 'lock' : 'unlock', 11, item.locked ? 'var(--amber)' : 'var(--text-muted)')}
         </button>
@@ -219,6 +220,7 @@ export function renderCompactItemRow(
           ${hiRollTag}
         </div>
         <div class="item-sub">
+          ${opts?.bagRow ? `<strong class="item-metric">${item.stats.damage ? fmtNum(item.stats.damage) + ' DMG' : item.stats.shieldCap ? fmtNum(item.stats.shieldCap) + ' SH' : item.stats.armor ? fmtNum(item.stats.armor) + ' ARM' : item.affixes.length + ' affixes'}</strong>` : ''}
           <span>Lv.${item.level} ${item.weaponType ?? SLOT_LABELS[item.slot]}</span>
           <span>${maker}</span>
           ${elementPill(item.element)}
@@ -310,7 +312,7 @@ export function showActionToast(opts: {
       ${opts.subtext ? `<div style="font-size:9.5px;color:var(--green);font-family:var(--font-mono)">${escHtml(opts.subtext)}</div>` : ''}
     </div>
     <button type="button" class="btn btn-xs btn-green" data-toast-action-btn="1">${escHtml(opts.actionLabel)}</button>
-    <button type="button" class="btn btn-xs" data-toast-dismiss-btn="1" style="padding:2px 5px" aria-label="Dismiss">×</button>
+    <button type="button" class="btn btn-xs" data-toast-dismiss-btn="1" style="padding:2px 5px" aria-label="Dismiss">${icon('close', 12)}</button>
   `;
   const timer = window.setTimeout(() => {
     el.remove();

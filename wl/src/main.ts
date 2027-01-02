@@ -31,9 +31,9 @@ import { audio } from './audio';
 import { icon } from './ui/icons';
 import { confirmGate, escHtml, rarityClass, showActionToast, showToast } from './ui/components';
 import { LiveStageRenderer } from './ui/stageCanvas';
-import { renderTopBar } from './ui/topBar';
+import { renderTopBar, updateStrip } from './ui/topBar';
 import { renderHomeTab, updateHomeCombatHud, type HomeComputedMeta, type HomeUiState } from './ui/tabs/homeTab';
-import { renderGearTab, type GearUiState } from './ui/tabs/gearTab';
+import { bagPitch, renderGearTab, type GearUiState } from './ui/tabs/gearTab';
 import { renderMarketTab, type MarketUiState } from './ui/tabs/marketTab';
 import { renderHunterTab, type HunterUiState } from './ui/tabs/hunterTab';
 import { CRACK_AD_BUTTON_LABEL, renderModal, type ModalSpec } from './ui/modals';
@@ -47,11 +47,11 @@ const ACTION_DATASET_KEYS = new Set([
   'useBelt', 'useStack', 'openBeltLedger', 'clearBelt', 'encChoice', 'dismissEncounter', 'rerollMutator', 'cycleSubzone', 'setRisk',
   'dismissDisplacement', 'dismissResearch', 'dismissMajor', 'equipMajor', 'salvageMajor', 'salvageFeed', 'salvageCrack', 'skipCacheAnim',
   'bankEndless', 'extractSite', 'extractMethod', 'resumeExtract', 'abandonExtract',
-  'craftCat', 'craftQty', 'queueRecipe', 'cancelJob', 'workService', 'workBenchInstead', 'triggerOverclock', 'bankAdBench', 'claimCraft',
+  'craftCat', 'expandRecipes', 'craftQty', 'queueRecipe', 'cancelJob', 'workService', 'workBenchInstead', 'triggerOverclock', 'bankAdBench', 'claimCraft',
   'resumeLast', 'cyclePinnedGoal', 'toggleAutofire', 'toggleAutoequip', 'repeatCraft', 'moveJob', 'toggleLegacy', 'favRecipe',
   'closeModal', 'openStat', 'openModal', 'infoPill', 'openMaker', 'toggleMute', 'toggleMasterMute', 'toggleTickLog', 'inspect', 'inspectListing', 'inspectStack', 'inspectRecipe', 'inspectCourse', 'inspectProof',
   'openSlotPicker', 'openWeaponShowcase', 'showcaseFire', 'slotGrid', 'openProfile', 'exactNum', 'tourNext', 'tourSkip', 'startTour', 'copyBuild', 'copyLog', 'oddsTip', 'togglePinProof', 'togglePinWeapon', 'confirmReforge', 'autoDispatch',
-  'gearSub', 'equipItem', 'unequipSlot', 'lockItem', 'junkItem', 'quickCompare', 'salvageItem', 'salvageJunk', 'sellJunk', 'reforgeItem', 'confirmReforge', 'pickReforgeAffix', 'recalShield',
+  'gearSub', 'bagTools', 'equipItem', 'unequipSlot', 'lockItem', 'junkItem', 'quickCompare', 'salvageItem', 'salvageJunk', 'sellJunk', 'reforgeItem', 'confirmReforge', 'pickReforgeAffix', 'recalShield',
   'savePreset', 'switchPreset', 'createPreset', 'renamePreset', 'deletePreset', 'applyInvPreset', 'delInvPreset', 'saveInvPreset', 'resetInvFilters', 'toggleAutorefill',
   'equipVehicle', 'refuelVeh', 'repairVeh', 'benchRepairVeh', 'toggleCompare', 'comparePick', 'toggleGrid', 'bulkSalvage', 'assignBelt',
   'marketLane', 'refreshMarket', 'pullRefresh', 'toggleWatchOnly', 'toggleWatchlist', 'resetMktFilters', 'retryBuy', 'simBuyErr', 'mktMore',
@@ -475,7 +475,7 @@ class CyberCacheApp {
 
     overlay.innerHTML = `
       <div>
-        <div class="title-logo">CYBERCACHE</div>
+        <div class="title-logo">CYBER<span>CACHE</span></div>
         <div class="title-sub">WASTELAND LOOT · IDLE ROGUELITE RPG</div>
       </div>
 
@@ -487,14 +487,14 @@ class CyberCacheApp {
           const h = st.hunters[id];
           const sel = this.selectedStarterHunter === id;
           return `
-            <div class="hunter-pick-card ${sel ? 'selected' : ''}" data-pick-starter="${id}">
+            <button type="button" aria-pressed="${sel}" class="hunter-pick-card ${sel ? 'selected' : ''}" data-pick-starter="${id}">
               <img class="hunter-thumb" src="${h.spritePath}" alt="${escHtml(h.name)}" />
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:700;font-size:13px">${escHtml(h.name)} <span class="tag">${escHtml(h.archetype)}</span></div>
-                <div style="font-size:10.5px;color:var(--text-dim)">${escHtml(h.basePerk)}</div>
-                <div style="font-size:10px;color:var(--cyan)">Skill: ${escHtml(h.actionSkillName)}</div>
-              </div>
-            </div>
+              <span class="starter-copy">
+                <span style="font-weight:700;font-size:13px">${escHtml(h.name)} <span class="tag">${escHtml(h.archetype)}</span></span>
+                <span style="font-size:10.5px;color:var(--text-dim)">${escHtml(h.basePerk)}</span>
+                <span style="font-size:10px;color:var(--cyan)">Skill: ${escHtml(h.actionSkillName)}</span>
+              </span>
+            </button>
           `;
         }).join('')}
       </div>
@@ -628,7 +628,7 @@ class CyberCacheApp {
     }
 
     const topEl = document.getElementById('top-bar');
-    if (topEl) topEl.innerHTML = renderTopBar(state, stats, this.activeTab, this.isHydrating);
+    if (topEl) updateStrip(topEl, renderTopBar(state, stats, this.activeTab, this.isHydrating));
 
     const mainEl = document.getElementById('main-content');
     if (mainEl) {
@@ -652,27 +652,33 @@ class CyberCacheApp {
           sharedSnapshot,
           getQualityRange: (baseQ) => this.api.getRecipeQualityRange(baseQ),
         };
+        // A regular tick must not fold the boss mechanics while the player reads them.
+        const intelOpen = mainEl.querySelector('.boss-intel[open]');
         mainEl.innerHTML = renderHomeTab(state, stats, this.homeUi, homeMeta);
+        if (intelOpen) mainEl.querySelector('.boss-intel')?.setAttribute('open', '');
       } else if (this.activeTab === 'gear') {
+        let drawWindow: ((top: number, height: number) => string | null) | undefined;
+        const tiersOpen = mainEl.querySelector('.garage details[open]');
         mainEl.innerHTML = renderGearTab(state, stats, this.gearUi, {
+          bindWindow: draw => { drawWindow = draw; },
           previewPresetDiff: (id) => this.api.previewPresetDiff(id),
         });
+        if (tiersOpen) mainEl.querySelector('.garage details')?.setAttribute('open', '');
         const vp = document.getElementById('inv-scroll-viewport');
-        if (vp) {
-          const measuredH = vp.clientHeight;
-          if (measuredH > 100 && Math.abs((this.gearUi.invViewportHeight ?? 0) - measuredH) > 40) {
-            this.gearUi.invViewportHeight = measuredH;
-          }
+        const rows = vp?.querySelector<HTMLElement>('.bag-window');
+        if (vp && rows) {
+          // The bag owns this offset. A generic scroll snapshot would undo a filter reset.
+          scrollSnap.byId.delete(vp.id);
           vp.scrollTop = this.gearUi.invScrollTop;
-          vp.addEventListener(
-            'scroll',
-            () => {
-              this.gearUi.invScrollTop = vp.scrollTop;
-              this.gearUi.invViewportHeight = vp.clientHeight || this.gearUi.invViewportHeight;
-              this.renderAll();
-            },
-            { passive: true },
-          );
+          const update = () => {
+            if (!vp.isConnected || !vp.clientHeight) return;
+            this.gearUi.invScrollTop = vp.scrollTop;
+            this.gearUi.invViewportHeight = vp.clientHeight;
+            const html = drawWindow?.(vp.scrollTop, vp.clientHeight);
+            if (html != null) rows.innerHTML = html;
+          };
+          update();
+          vp.addEventListener('scroll', update, { passive: true });
         }
       } else if (this.activeTab === 'market') {
         mainEl.innerHTML = renderMarketTab(state, this.marketUi, sharedSnapshot);
@@ -709,7 +715,7 @@ class CyberCacheApp {
       navEl.innerHTML = tabs
         .map(
           (t) => `
-        <button class="nav-btn ${this.activeTab === t.id ? 'active' : ''}" data-go-tab="${t.id}" aria-label="${t.label} tab">
+        <button class="nav-btn ${this.activeTab === t.id ? 'active' : ''}" data-go-tab="${t.id}" aria-current="${this.activeTab === t.id ? 'page' : 'false'}" aria-label="${t.label} tab${t.badge ? ` · ${t.badge} unspent points` : ''}">
           ${icon(t.ic, 16)}
           <span>${t.label}</span>
           ${t.badge ? `<span class="nav-badge">${t.badge}</span>` : ''}
@@ -751,12 +757,12 @@ class CyberCacheApp {
     host.innerHTML = `
       <div class="stage-leg-dock" id="legendary-drop-card" data-leg-item="${it.id}">
         <div class="row-between" style="gap:6px">
-          <span style="font-size:9.5px;color:var(--r-legendary);font-weight:700;letter-spacing:0.7px">★ LEGENDARY DROP</span>
-          <button class="btn btn-xs" style="min-width:24px;min-height:22px;padding:0 6px;line-height:1;font-size:12px" data-dismiss-major="1" title="Dismiss" aria-label="Dismiss legendary drop">×</button>
+          <span style="font-size:11px;color:var(--r-legendary);font-weight:700;letter-spacing:0.7px">${icon('star', 12)} LEGENDARY DROP</span>
+          <button class="btn btn-xs" style="min-width:24px;min-height:22px;padding:0 6px;line-height:1;font-size:12px" data-dismiss-major="1" title="Dismiss" aria-label="Dismiss legendary drop">${icon('close', 12)}</button>
         </div>
         <button class="stage-leg-dock-hit" data-inspect="${it.id}" title="Inspect ${escHtml(it.name)}">
           <div class="leg-dock-name ${rarityClass(it.rarity)}" style="font-size:12px;font-weight:700;line-height:1.25;word-break:break-word">${escHtml(it.name)}</div>
-          <div style="font-size:10px;color:var(--text-dim);font-family:var(--font-mono)">${it.stats.power} PWR · Lv.${it.level} ${escHtml(slotLabel)}</div>
+          <div style="font-size:11px;color:var(--text-dim);font-family:var(--font-mono)">${it.stats.power} PWR · Lv.${it.level} ${escHtml(slotLabel)}</div>
         </button>
         <div class="stage-leg-dock-actions">
           <button class="btn btn-primary btn-xs" style="flex:1" data-equip-major="${it.id}">Equip</button>
@@ -912,9 +918,9 @@ class CyberCacheApp {
         </div>
         <div style="font-size:11px;color:var(--text)">${escHtml(step.body)}</div>
         <div class="row-between">
-          <span style="font-size:10px;color:var(--text-muted)">Visual Spotlight · Step ${this.tourStep + 1}/4</span>
+          <span style="font-size:11px;color:var(--text-muted)">Visual Spotlight · Step ${this.tourStep + 1}/4</span>
           <button class="btn btn-xs btn-primary" data-tour-next="1">
-            ${this.tourStep >= TOUR_STEPS.length - 1 ? 'Done' : 'Next →'}
+            ${this.tourStep >= TOUR_STEPS.length - 1 ? 'Done' : 'Next'}
           </button>
         </div>
       </div>
@@ -932,6 +938,7 @@ class CyberCacheApp {
 
     const modal = this.activeModal;
     if (!modal) {
+      delete sheet.dataset.sheet;
       backdrop.classList.remove('open');
       sheet.innerHTML = '';
       shell?.classList.remove('modal-open');
@@ -941,6 +948,7 @@ class CyberCacheApp {
       return;
     }
 
+    sheet.dataset.sheet = modal.type;
     const focusSnap = focusInitial ? null : this.captureFocusedInput(sheet);
     const bodyScroll = sheet.querySelector<HTMLElement>('.modal-body')?.scrollTop ?? 0;
 
@@ -1194,6 +1202,7 @@ class CyberCacheApp {
         this.selectedStarterHunter = d.pickStarter as HunterId;
         audio.playClick();
         this.renderTitleOverlay();
+        document.querySelector<HTMLButtonElement>('#title-overlay [aria-pressed="true"]')?.focus({ preventScroll: true });
         return;
       }
       if (d.startGame) {
@@ -1576,11 +1585,11 @@ class CyberCacheApp {
         return;
       }
       if (d.extractSite) {
-        this.api.setExtractConfig(d.extractSite, this.api.getState().run.extractMethod);
+        this.handleResult(this.api.setExtractConfig(d.extractSite, this.api.getState().run.extractMethod));
         return;
       }
       if (d.extractMethod) {
-        this.api.setExtractConfig(this.api.getState().run.extractSiteId, d.extractMethod as 'surface' | 'deep');
+        this.handleResult(this.api.setExtractConfig(this.api.getState().run.extractSiteId, d.extractMethod as 'surface' | 'deep'));
         return;
       }
       if (d.resumeExtract) {
@@ -1591,7 +1600,16 @@ class CyberCacheApp {
         this.handleResult(this.api.abandonExtract());
         return;
       }
+      if (d.expandRecipes) {
+        this.homeUi.craftExpanded = true;
+        this.renderAll();
+        return;
+      }
       if (d.craftCat) {
+        if (d.resetFilters) {
+          this.homeUi.craftSearch = '';
+          this.homeUi.craftOnlyCraftable = false;
+        }
         this.homeUi.craftCategory = d.craftCat;
         this.renderAll();
         return;
@@ -1811,6 +1829,11 @@ class CyberCacheApp {
       }
 
       // Gear Actions
+      if (d.bagTools) {
+        this.gearUi.toolsOpen = !this.gearUi.toolsOpen;
+        this.renderAll();
+        return;
+      }
       if (d.gearSub) {
         this.gearUi.subView = d.gearSub as GearUiState['subView'];
         this.renderAll();
@@ -2018,7 +2041,10 @@ class CyberCacheApp {
         return;
       }
       if (d.toggleGrid) {
-        this.gearUi.gridMode = !this.gearUi.gridMode;
+        const grid = this.gearUi.gridMode;
+        const item = Math.floor(this.gearUi.invScrollTop / bagPitch(grid)) * (grid ? 2 : 1);
+        this.gearUi.gridMode = !grid;
+        this.gearUi.invScrollTop = Math.floor(item / (grid ? 1 : 2)) * bagPitch(!grid);
         this.renderAll();
         return;
       }
@@ -2975,6 +3001,7 @@ class CyberCacheApp {
       } else if (d.loadPreset) {
         this.handleResult(this.api.loadPreset(el.value));
       } else if (d.invSort) {
+        this.gearUi.invScrollTop = 0;
         this.gearUi.sortBy = el.value as GearUiState['sortBy'];
         this.renderAll();
       } else if (d.invRarity) {

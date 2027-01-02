@@ -1,0 +1,214 @@
+/* Home activity workspaces. All mode-specific paint ends above the launcher deck. */
+.activity {
+  --accent: var(--ink-yellow);
+  --wash: #4b2617;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  container-type: inline-size;
+}
+.activity-boss { --accent: #ff8066; --wash: #591f24; }
+.activity-endless { --accent: #82ecff; --wash: #203561; }
+.activity-extract { --accent: #62e9e5; --wash: #10383e; }
+.activity-craft { --accent: #ffa75e; --wash: #492c21; }
+.ink-home .activity > .panel {
+  border: 0;
+  border-top: 3px solid var(--accent);
+  padding: 8px;
+  background: linear-gradient(112deg, var(--wash), transparent 84%) top / 100% 46px no-repeat,
+    var(--ink-surface);
+}
+.activity > .panel > .section-head:first-child {
+  padding-bottom: 6px;
+  border-bottom: 1px solid #ffffff24;
+  margin-bottom: 0;
+}
+#app-shell .activity > .panel > .section-head:first-child .section-title {
+  color: var(--accent);
+  font: italic 900 clamp(17px, 5cqi, 21px)/1.06 var(--ink-face);
+}
+.activity .ink-glyph { flex: none; filter: drop-shadow(1px 2px #0c0908); }
+.activity :is(.section-head, .row-between, .rival-bench-bar, .section-title, .section-head > .row) {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.activity .section-head > .row { flex-shrink: 1; }
+.activity :is(.row-between, .section-head, .rival-bench-bar) > * { min-width: 0; }
+.activity :is(.tag, .rival-bench-bar, .craft-cost-pill, .m-name) { font-size: 11px; }
+.activity :is(.btn, .seg-btn, .icon-btn) { min-height: 34px; }
+.activity .icon-btn { min-width: 34px; }
+.activity .rival-bench-bar { border-radius: 0; border: 0; border-left: 3px solid var(--accent); padding: 7px; }
+.activity .panel > .row:last-child { flex-wrap: wrap; }
+#app-shell .activity .btn[data-start-mode]:not([data-start-mode=roam]),
+#app-shell .activity [data-bank-endless] { font: var(--ink-action); min-height: 44px; min-width: 118px; }
+.activity :is(.risk-options, [data-scroll-key=home-craft-cats]) {
+  background: #120e0d;
+  padding: 3px;
+  border: none;
+  gap: 3px;
+}
+#app-shell .activity .seg-btn[aria-pressed=true] {
+  color: #170e0b;
+  background: var(--home-dots), var(--accent);
+  clip-path: var(--ink-cut);
+  border: 0;
+}
+.activity .risk-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.activity .risk-options .seg-btn { white-space: normal; padding-inline: 2px; }
+.activity .skill-controls { flex: 1; gap: 4px; flex-wrap: wrap; }
+.activity .skill-controls .skill-btn { min-width: 65px; }
+.activity .skill-controls .skill-btn.ready { color: white; }
+
+/* Roam: the sector and its rates stay together, independent of the loot feed. */
+.activity-roam .sector .rundown-grid { background: #130c09; }
+.activity-roam .sector .stat-cell { border-bottom-color: var(--home-edge); }
+.activity-roam .sector .stat-cell .v { color: var(--ink-yellow); }
+.activity-roam :is(.sector-effects, .sector-sync) {
+  gap: 5px;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.activity-roam .controls-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.activity-roam .controls-row .skill-controls { flex-wrap: nowrap; }
+.activity-roam .sector > .section-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.activity-roam .sector .section-title { flex-wrap: nowrap; }
+.activity-roam .sector .section-title .run-dot { flex: none; }
+.activity .risk-readout { font: 700 11px var(--font-mono); color: var(--accent); text-align: center; }
+.ink-home .activity-roam .loot-feed {
+  background: var(--ink-surface);
+  border-top-color: var(--home-edge);
+}
+.activity-roam .controls-row > button { flex: 1 0 auto; }
+
+/* Boss: separate the shared raid from the selected opponent. */
+.ink-home .activity-boss .raid { padding: 7px 9px; border-left-width: 4px; }
+.activity-boss .raid .row-between { flex-wrap: nowrap; }
+.activity-boss .boss-target {
+  gap: 8px;
+  padding: 10px;
+  background: repeating-linear-gradient(125deg, #ff60600a 0 6px, transparent 6px 12px), #160d0f;
+  border-left: 3px solid var(--accent);
+}
+.activity-boss .boss-target .row { flex-wrap: wrap; }
+.activity-boss .target-name { font: var(--ink-poster); color: var(--ink-paper); text-transform: uppercase; }
+.activity-boss .target-name span { font: 700 12px var(--font-ui); }
+.activity-boss .boss-live > .row-between { gap: 5px; }
+.activity-boss #boss-hp-fill { box-shadow: inset 0 2px #ffffff40; }
+.activity .boss-intel { border: 1px solid var(--ink-line); border-radius: 0; }
+.activity .boss-intel summary { font: var(--ink-action); text-transform: uppercase; padding: 9px; }
+.activity .boss-intel .collapse-body { line-height: 1.6; padding: 8px; }
+
+/* Endless: compare outcomes in credits. The two amounts have the same scale. */
+.activity-endless .rundown-grid .stat-cell {
+  border-color: #476f94;
+  background: linear-gradient(135deg, #1c3045, #151217);
+}
+.activity-endless .escrow-outcomes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  background: #130f10;
+  border: 0;
+}
+.escrow-outcomes .payout {
+  font: 700 11px var(--font-ui);
+  text-transform: uppercase;
+  padding: 7px;
+  border-left: 3px solid currentColor;
+}
+.escrow-outcomes .payout strong { display: block; font: var(--ink-poster); overflow-wrap: anywhere; }
+.escrow-outcomes .loss { background: #351d1e; color: #ff9183; }
+.escrow-outcomes .bank { background: #192b20; color: #a5e58a; }
+.escrow-outcomes > :last-child { grid-column: 1 / -1; }
+
+/* Extraction: retain the active site, mastery and warning while browsing. */
+.pass-progress {
+  background: #101e1e;
+  border-left: 3px solid var(--accent);
+  padding: 8px 10px;
+  font: 700 11px var(--font-ui);
+}
+.pass-progress .row-between:first-child { font: var(--ink-poster); color: var(--accent); text-transform: uppercase; }
+.pass-progress .mini-bar { margin: 6px 0; height: 8px; background: #284044; }
+.pass-progress .mini-bar-fill {
+  background: repeating-linear-gradient(110deg, transparent 0 8px, #071a1b80 8px 10px), var(--accent);
+}
+.activity-extract .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.site-choice {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  padding: 7px 23px 7px 9px;
+  min-height: 52px;
+  background: #182122;
+  color: var(--ink-paper);
+  border: 1px solid #416166;
+  border-radius: 0;
+  text-align: left;
+  font: 700 11px var(--font-ui);
+  cursor: pointer;
+}
+.site-choice strong { font: var(--ink-action); text-transform: uppercase; overflow-wrap: anywhere; }
+.site-choice[aria-pressed=true] { background: var(--accent); color: #0a2423; }
+.site-choice svg { position: absolute; top: 8px; right: 5px; }
+.site-choice:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+#app-shell .activity-extract [data-extract-method] { min-height: 42px; }
+#app-shell .activity-extract [data-extract-method][aria-pressed=false] {
+  --face-fill: #382e29;
+  --face-text: var(--ink-paper);
+  --lip: #755343;
+}
+
+/* Workshop: make the job state, available stock and blueprint actions readable. */
+.ink-home .activity-craft > .panel { background: var(--ink-surface); }
+.activity-craft .craft-bench-header {
+  border: 0;
+  background: linear-gradient(115deg, var(--wash), #18120e);
+  border-radius: 0;
+  padding: 9px;
+}
+.activity-craft .craft-bench-header .row,
+.activity-craft [data-bench-truth],
+.activity-craft .craft-job-card .row-between { flex-wrap: wrap; gap: 5px; }
+.activity-craft .craft-mat-chip { min-height: 48px; border-radius: 0; padding: 5px; }
+.activity-craft .craft-mat-chip .m-qty { font: var(--ink-action); }
+.activity-craft .craft-mat-chip .m-name { white-space: normal; overflow-wrap: anywhere; font-size: 11px; }
+.activity-craft .craft-job-card { border-radius: 0; border-left-width: 4px; }
+.activity-craft .job-description { min-width: 0; flex: 1 0 145px; }
+.activity-craft [data-move-job] { min-width: 33px; }
+.activity-craft [data-move-job] svg { transform: rotate(90deg); }
+.activity-craft [data-move-job$=":-1"] svg { transform: rotate(-90deg); }
+.activity-craft [data-craft-search] { min-width: 0; min-height: 38px; }
+.activity-craft [data-craft-only] { width: 18px; height: 18px; accent-color: var(--accent); }
+.activity-craft [data-craft-qty] { min-width: 36px; }
+.activity-craft .craft-recipe-card {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  background: #191311;
+  border-radius: 0;
+  padding: 7px 5px;
+  gap: 6px;
+}
+.activity-craft .craft-recipe-card.is-locked { opacity: 1; border-style: dashed; }
+.activity-craft .craft-recipe-card.is-fav { border-left: 3px solid var(--ink-yellow); }
+.activity-craft .recipe-name { font: var(--ink-action); overflow-wrap: anywhere; }
+.activity-craft .craft-cost-pill { white-space: normal; overflow-wrap: anywhere; }
+.activity-craft [data-fav-recipe] { color: #b4a391; }
+.activity-craft [data-fav-recipe][aria-pressed=true] { color: var(--ink-yellow); border-color: var(--ink-yellow); }
+@container (max-width: 420px) {
+  .activity-craft .craft-recipe-card { grid-template-columns: 34px minmax(0, 1fr); }
+  .activity-craft .craft-recipe-card > .row { grid-column: 2; flex-wrap: wrap; }
+  .activity-craft .craft-recipe-card > .row button { flex: 1; }
+}
+@container (max-width: 355px) {
+  .activity .risk-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-roam .controls-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-roam .controls-row > .skill-controls { grid-column: 1 / -1; }
+  .activity-roam .sector > .section-head { grid-template-columns: minmax(0, 1fr); }
+  .activity-roam .sector > .section-head .btn { flex: 1; }
+  .activity .section-head > .row { flex-wrap: wrap; }
+}
