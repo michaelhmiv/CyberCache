@@ -285,7 +285,7 @@ export function renderHomeTab(
 
   // 1. Mode Rail (Roam · Boss · Endless · Extract · Craft)
   const modeSwitcher = `
-    <div class="seg-bar" role="tablist" data-scroll-key="home-modes">
+    <div class="seg-bar" role="group" aria-label="Activity view" data-scroll-key="home-modes">
       ${MODES.map((m) => {
         const isActiveRun = state.run.running && activeMode === m.id;
         const roamKillDot =
@@ -295,7 +295,7 @@ export function renderHomeTab(
               ? '<span class="run-dot"></span>'
               : '';
         return `
-          <button class="seg-btn ${viewMode === m.id ? 'active' : ''}" data-view-mode="${m.id}">
+          <button class="seg-btn ${viewMode === m.id ? 'active' : ''}" data-view-mode="${m.id}" aria-pressed="${viewMode === m.id}">
             ${roamKillDot}
             ${icon(m.id, 28)} ${m.label}
           </button>
@@ -327,8 +327,8 @@ export function renderHomeTab(
     stageOverlay = `
       <div class="stage-overlay-card" style="border-color:var(--red)">
         <div style="color:var(--red);font-weight:700;font-size:13px">${icon('skull', 14, 'var(--red)')} HUNTER DOWN — RECONSTRUCTING</div>
-        <div style="font-size:10.5px;color:var(--text-dim)">${meta.resurrectFee === 0 ? 'Free beacon ready — tap to recover:' : `Free beacon in ${fmtTime(state.run.deathOverlaySec)} · Or recover instantly:`}</div>
-        ${latestDf ? `<div style="font-size:9.5px;color:var(--cyan);background:rgba(63,214,232,0.08);border:1px solid rgba(63,214,232,0.3);border-radius:3px;padding:2px 5px"><strong>How to Fix:</strong> ${escHtml(latestDf.advice)}</div>` : ''}
+        <div style="font-size:11px;color:var(--text-dim)">${meta.resurrectFee === 0 ? 'Free beacon ready — tap to recover:' : `Free beacon in ${fmtTime(state.run.deathOverlaySec)} · Or recover instantly:`}</div>
+        ${latestDf ? `<div style="font-size:11px;color:var(--cyan);background:rgba(63,214,232,0.08);border:1px solid rgba(63,214,232,0.3);border-radius:3px;padding:2px 5px"><strong>How to Fix:</strong> ${escHtml(latestDf.advice)}</div>` : ''}
         <button class="btn btn-primary btn-xs" data-resurrect-now="1" ${state.wallet.credits < meta.resurrectFee ? 'disabled' : ''}>
           ${meta.resurrectFee === 0 ? 'Recover Free' : `Recover Now (-${fmtNum(meta.resurrectFee)} Cr)`}
         </button>
@@ -372,19 +372,21 @@ export function renderHomeTab(
       <div class="stage-tl-bar">
         ${
           state.run.running
-            ? `<button class="stage-stop-btn" data-stop-mode="1" title="Stop occupation" aria-label="Stop action">${icon('stop', 11)}</button>`
+            ? `<button class="stage-stop-btn" data-stop-mode="1" title="Stop occupation" aria-label="Stop action">${icon('stop', 14)} Stop</button>`
             : ''
         }
         <div class="stage-hud-tl">${escHtml(stageTitle)}</div>
       </div>
       <div class="stage-hud-tr">${stageClock(state, meta.tickIntervalSec)}</div>
       ${enemyHudHtml}
-      <div class="stage-hud-bl" title="${escHtml(hunter.name)} · ${eqPrimary ? escHtml(eqPrimary.name) : 'No primary equipped'}">
-        <span style="color:var(--text);font-weight:700">${escHtml(hunterShort)}</span>
-        ${eqPrimary && weaponKills != null ? `<span style="color:var(--amber)" title="Personal kills on ${escHtml(eqPrimary.name)}">· ⚔ ${fmtNum(weaponKills)}</span>` : ''}
-        <span>· ${icon('bolt', 10, 'var(--amber)')} ${fmtNum(viewMode === 'boss' ? stats.bossDps : stats.dps)}</span>
+      <div class="stage-foot">
+        <div class="stage-hud-bl" title="${escHtml(hunter.name)} · ${eqPrimary ? escHtml(eqPrimary.name) : 'No primary equipped'}">
+          <span style="color:var(--text);font-weight:700">${escHtml(hunterShort)}</span>
+          ${eqPrimary && weaponKills != null ? `<span style="color:var(--amber)" title="Personal kills on ${escHtml(eqPrimary.name)}">· ${icon('weapon', 12)} ${fmtNum(weaponKills)}</span>` : ''}
+          <span>· ${icon('bolt', 10, 'var(--amber)')} ${fmtNum(viewMode === 'boss' ? stats.bossDps : stats.dps)}</span>
+        </div>
+        ${gainToast}
       </div>
-      ${gainToast}
       ${stageOverlay}
     </div>
   `;
@@ -398,26 +400,26 @@ export function renderHomeTab(
       <div class="tick-log-box">
         <button class="tick-log-toggle" data-toggle-tick-log="1" aria-expanded="${ui.tickLogExpanded ? 'true' : 'false'}">
           <span>
-            ${ui.tickLogExpanded ? '▾' : '▸'} ${meta.tickIntervalSec}s:
+            ${icon('disclosure', 11)} ${meta.tickIntervalSec}s:
             ${
               lastTick
                 ? `<strong class="tick-log-dmg" style="color:${lastTick.isCrit ? '#ffc43d' : '#ffad33'}">${fmtNum(lastTick.totalDmg)}</strong>
-                   ${lastTick.isCrit ? `<span class="tag amber" style="font-size:9px;padding:1px 4px">×${lastTick.critMult.toFixed(1)}</span>` : ''}
-                   ${(lastTick.killsThisTick ?? 0) >= 2 ? `<span class="tag gold" style="font-size:9px;padding:1px 4px">×${lastTick.killsThisTick} KILL</span>` : ''}
-                   ${lastTick.executed ? `<span class="tag red" style="font-size:9px;padding:1px 4px">EXEC</span>` : ''}
-                   ${lastTick.overkillDmg ? `<span class="tag amber" style="font-size:9px;padding:1px 4px">SPILL</span>` : ''}
-                   ${lastTick.ambushProcs ? `<span class="tag cyan" style="font-size:9px;padding:1px 4px">AMBUSH</span>` : ''}
-                   ${(lastTick.packSize ?? 1) > 1 ? `<span class="tag" style="font-size:9px;padding:1px 4px">PACK×${lastTick.packSize}</span>` : ''}
-                   ${lastTick.gimmickDmg && !(lastTick.killsThisTick && lastTick.killsThisTick >= 2) ? `<span class="tag cyan" style="font-size:9px;padding:1px 4px">+${lastTick.gimmickDmg}</span>` : ''}`
+                   ${lastTick.isCrit ? `<span class="tag amber" style="font-size:11px;padding:1px 4px">×${lastTick.critMult.toFixed(1)}</span>` : ''}
+                   ${(lastTick.killsThisTick ?? 0) >= 2 ? `<span class="tag gold" style="font-size:11px;padding:1px 4px">×${lastTick.killsThisTick} KILL</span>` : ''}
+                   ${lastTick.executed ? `<span class="tag red" style="font-size:11px;padding:1px 4px">EXEC</span>` : ''}
+                   ${lastTick.overkillDmg ? `<span class="tag amber" style="font-size:11px;padding:1px 4px">SPILL</span>` : ''}
+                   ${lastTick.ambushProcs ? `<span class="tag cyan" style="font-size:11px;padding:1px 4px">AMBUSH</span>` : ''}
+                   ${(lastTick.packSize ?? 1) > 1 ? `<span class="tag" style="font-size:11px;padding:1px 4px">PACK×${lastTick.packSize}</span>` : ''}
+                   ${lastTick.gimmickDmg && !(lastTick.killsThisTick && lastTick.killsThisTick >= 2) ? `<span class="tag cyan" style="font-size:11px;padding:1px 4px">+${lastTick.gimmickDmg}</span>` : ''}`
                 : `<span style="color:var(--text-muted)">—</span>`
             }
           </span>
-          <span style="color:var(--red);font-size:10px">${lastTick ? `-${lastTick.incomingDmg}` : `${tickLogs.length}t`}</span>
+          <span style="color:var(--red);font-size:11px">${lastTick ? `-${lastTick.incomingDmg}` : `${tickLogs.length}t`}</span>
         </button>
         ${
           ui.tickLogExpanded
             ? `
-          <div class="stack" style="gap:3px;padding:5px 7px;border-top:1px solid var(--border);font-family:var(--font-mono);font-size:10.5px">
+          <div class="stack" style="gap:3px;padding:5px 7px;border-top:1px solid var(--border);font-family:var(--font-mono);font-size:11px">
             ${
               tickLogs.length === 0
                 ? '<div style="color:var(--text-muted)">No combat ticks recorded yet.</div>'
@@ -464,7 +466,7 @@ export function renderHomeTab(
             <button class="belt-slot ${buff ? 'active-buff' : ''}" data-open-belt-ledger="${role}" title="${tip}">
               <div style="min-width:0;flex:1">
                 <div class="b-tag">${label}${buff ? ` · ${Math.ceil(buff.remainingSec)}s` : ''}</div>
-                <div class="b-name">${stk ? escHtml(stk.name.replace('Rivet ', '').replace('Field ', '')) : '—'}</div>
+                <div class="b-name" title="${stk ? escHtml(stk.name) : 'Empty'}">${stk ? escHtml(stk.name.replace('Rivet ', '').replace('Field ', '')) : '—'}</div>
               </div>
               <span class="b-qty" style="${stk && stk.qty === 0 ? 'color:var(--red)' : ''}">${stk ? `x${stk.qty}` : '—'}</span>
             </button>
@@ -509,7 +511,7 @@ export function renderHomeTab(
         <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
           ${icon('trophy', 11, 'var(--r-legendary)')} <strong style="color:var(--r-legendary)">#${r.yourRank}</strong> ${deltaHtml} · ${escHtml(r.name)}
         </span>
-        <span style="color:var(--cyan);flex-shrink:0;font-size:10px">${escHtml(best.prizeTier)} →</span>
+        <span style="color:var(--cyan);flex-shrink:0;font-size:11px">${escHtml(best.prizeTier)} ${icon('disclosure', 10)}</span>
       </button>
     `;
   })();
@@ -522,15 +524,15 @@ export function renderHomeTab(
 
   return `
     ${firstFiveHtml}
-    <div class="desktop-home-grid tab-fill">
+    <div class="desktop-home-grid tab-fill ink-home">
       <div class="desktop-col-primary stack" style="gap:5px">
         ${modeSwitcher}
         ${stageHtml}
+        ${standbyHtml}
         ${tickLogHtml}
         ${rundownHtml}
         ${beltHtml}
         ${liveRaceStripHtml}
-        ${standbyHtml}
       </div>
       <div class="desktop-col-secondary stack" style="gap:6px">
         ${workspaceHtml}
@@ -560,7 +562,7 @@ function renderStandbyPanel(
             : 'Work Bench';
 
   return `
-    <div class="panel-hi stack" style="gap:5px;border-color:var(--amber)">
+    <div class="panel-hi stack standby-panel" style="gap:5px;border-color:var(--amber)">
       <div class="row-between">
         <span class="section-title" style="color:var(--amber)">Standby</span>
         <div class="row" style="gap:4px">
@@ -568,10 +570,10 @@ function renderStandbyPanel(
           <button class="ico-pill cyan" data-open-modal="offlineRecap" title="Offline Away Cap (${stats.offlineCapHours}h / 24h)">${icon('clock', 10, 'var(--cyan)')}${stats.offlineCapHours}h</button>
         </div>
       </div>
-      <div class="row" style="gap:5px">
-        <button class="btn btn-primary btn-sm" data-start-mode="${viewMode}" style="flex:1">${escHtml(ctaLabel)}</button>
+      <div class="row standby-actions">
+        <button class="btn btn-primary btn-sm" data-start-mode="${viewMode}">${escHtml(ctaLabel)} ${icon('advance', 20)}</button>
         ${state.run.lastInterruptedMode ? `<button class="btn btn-sm btn-cyan" data-resume-last="1">Resume</button>` : ''}
-        <button class="btn btn-sm ${autoCount > 0 ? 'btn-green' : ''}" data-open-modal="automation" title="Idle Automation Rules">${icon('wrench', 11)}${autoCount > 0 ? ` ${autoCount}` : ''}</button>
+        <button class="btn btn-sm ${autoCount > 0 ? 'btn-green' : ''}" data-open-modal="automation" title="Idle Automation Rules">${icon('wrench', 12)} Auto${autoCount > 0 ? ` ${autoCount}` : ''}</button>
         <button class="btn btn-sm" data-open-modal="switchAction">Switch</button>
       </div>
     </div>
@@ -630,7 +632,7 @@ function renderModeRundown(state: GameState, stats: ComputedStats, viewMode: Act
             <div class="v">${queuedJobs.length} behind</div>
           </div>
         </div>
-        <div class="row-between" style="font-size:10px;color:var(--text-dim);padding:2px 6px;background:var(--panel-lo);border:1px solid var(--border);border-radius:3px">
+        <div class="row-between" style="font-size:11px;color:var(--text-dim);padding:2px 6px;background:var(--panel-lo);border:1px solid var(--border);border-radius:3px">
           <span>HP <strong style="color:var(--green)">${Math.round(state.run.hp)}/${state.run.maxHp}</strong> · Shield <strong style="color:var(--cyan)">${Math.round(state.run.shield)}/${state.run.maxShield}</strong></span>
           <span>Bank: <strong style="color:var(--amber)">${fmtTime(state.craft.benchTimeBankSec)}</strong>${isWide ? ' (Wide)' : ''}</span>
         </div>
@@ -776,7 +778,7 @@ function renderModeWorkspace(
             <strong style="font-size:11.5px;color:var(--amber)">${escHtml(enc.title)}</strong>
             <div class="row" style="gap:3px">
               <span class="tag amber">${escHtml(enc.tag)}</span>
-              <button class="btn btn-xs" style="padding:1px 5px" data-dismiss-encounter="1" title="Pass">×</button>
+              <button class="btn btn-xs" style="padding:1px 5px" data-dismiss-encounter="1" title="Pass" aria-label="Pass">${icon('close', 12)}</button>
             </div>
           </div>
           <div style="font-size:10px;color:var(--text-dim)">${escHtml(enc.body)}</div>
@@ -819,7 +821,7 @@ function renderModeWorkspace(
             ${area.hotDay ? `<span class="hot-flame" title="Hot Area (+25%)">${icon('flame', 12, 'var(--amber)')}</span>` : ''}
           </span>
           <div class="row" style="gap:3px">
-            <button class="btn btn-xs ${autoCount > 0 ? 'btn-green' : ''}" data-open-modal="automation" title="Idle Automation Rules">${icon('wrench', 10)}${autoCount > 0 ? ` ${autoCount}` : ''}</button>
+            <button class="btn btn-xs ${autoCount > 0 ? 'btn-green' : ''}" data-open-modal="automation" aria-label="Idle automation rules" title="Idle Automation Rules">${icon('wrench', 13)}${autoCount > 0 ? ` ${autoCount}` : ''}</button>
             <button class="btn btn-xs" data-open-modal="areaPicker">Areas</button>
             <button class="btn btn-xs" data-open-modal="switchAction">Switch</button>
           </div>
@@ -874,7 +876,7 @@ function renderModeWorkspace(
         }
       </div>
 
-      <div class="panel stack">
+      <div class="panel stack loot-feed">
         <div class="section-head">
           <span class="section-title">Loot Feed (${state.recentDrops.length})</span>
           <div class="row" style="gap:4px">
@@ -886,14 +888,14 @@ function renderModeWorkspace(
         </div>
         ${
           state.recentDrops.length === 0
-            ? '<div style="color:var(--text-muted);font-size:10.5px">Roam for gear, materials and XP.</div>'
+            ? '<div style="color:var(--text-muted);font-size:12px">Roam for gear, materials and XP.</div>'
             : state.recentDrops
                 .slice(0, 4)
                 .map((it) => {
                   const sKey = `salv_feed_${it.id}`;
                   const armed = confirmGate.isArmed(sKey);
                   return `
-                    <div class="stack" style="gap:2px">
+                    <div class="stack loot-drop">
                       ${renderCompactItemRow(it)}
                       <div class="row" style="justify-content:flex-end;gap:4px">
                         <button class="btn btn-xs btn-primary" data-equip-item="${it.id}">Equip</button>
@@ -1447,7 +1449,7 @@ function renderQuickLaunchDeck(state: GameState, stats: ComputedStats, meta: Hom
         ? `
       <div class="panel-hi row-between" style="border-color:var(--green);background:rgba(95,217,95,0.1)">
         <div>
-          <div style="font-size:10px;color:var(--green);font-weight:700">RESEARCH COMPLETE · +10 MASTERY XP/HR</div>
+          <div style="font-size:11px;color:var(--green);font-weight:700">RESEARCH COMPLETE · +10 MASTERY XP/HR</div>
           <div style="font-size:12px;font-weight:700">${escHtml(doneCourse.name)} · ${escHtml(doneCourse.bonusText)}</div>
         </div>
         <button class="btn btn-xs" data-dismiss-research="1">Dismiss</button>
@@ -1466,7 +1468,7 @@ function renderQuickLaunchDeck(state: GameState, stats: ComputedStats, meta: Hom
             <div style="font-size:12.5px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;color:${state.wallet.cacheKeys > 0 ? 'var(--r-legendary)' : 'var(--cyan)'}">
               Crack CyberCache Vault
             </div>
-            <div style="font-size:10.5px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            <div style="font-size:11px;color:var(--text-dim);white-space:normal">
               ${state.wallet.cacheKeys > 0 ? `${state.wallet.cacheKeys} Key${state.wallet.cacheKeys > 1 ? 's' : ''} ready · Rare / Epic / Legendary Gear` : !hideRewardedAds && state.market.adCacheReadyAt <= Date.now() ? 'Free Cache Ready · Watch a Video Ad to Open' : 'Earn Keys from Bosses, Dispatch & Market'}
             </div>
           </div>
@@ -1476,7 +1478,7 @@ function renderQuickLaunchDeck(state: GameState, stats: ComputedStats, meta: Hom
         </span>
       </button>
 
-      <div class="grid-2">
+      <div class="grid-2 home-shortcuts">
         <button class="btn btn-sm" data-go-hunter-sub="research" style="justify-content:space-between">
           <span>Research</span>
           <span style="color:var(--cyan)">${activeRes ? `${resPct}%` : 'Enroll'}</span>
@@ -1507,7 +1509,7 @@ function renderQuickLaunchDeck(state: GameState, stats: ComputedStats, meta: Hom
       </div>
 
       <div class="panel-hi stack" style="gap:5px">
-        <div class="row-between" style="gap:4px">
+        <div class="row-between world-status" style="gap:4px">
           <button class="ico-pill ${pulse.tone}" data-info-pill="worldPulse" title="${escHtml(pulse.title)} · ${escHtml(pulse.effect)}">
             ${icon('pulse', 11)}<span class="ico-sub">${escHtml(pulse.title)}</span>
           </button>
@@ -1535,14 +1537,14 @@ function renderQuickLaunchDeck(state: GameState, stats: ComputedStats, meta: Hom
         <span class="section-title">Now Feed</span>
         <button class="btn btn-xs" data-open-modal="activityLog">Log</button>
       </div>
-      <div class="stack" style="gap:3px">
+      <div class="stack now-feed">
         ${state.activityLog
           .slice(0, 3)
           .map(
             (l) => `
-          <div style="font-size:10.5px;color:var(--text-dim);display:flex;gap:5px">
-            <span class="tag" style="font-size:8.5px">${l.tag}</span>
-            <span class="${l.rarity ? rarityClass(l.rarity) : ''}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(l.text)}</span>
+          <div style="font-size:12px;color:var(--text-dim);display:flex;gap:5px">
+            <span class="tag" style="font-size:11px">${l.tag}</span>
+            <span class="${l.rarity ? rarityClass(l.rarity) : ''}" style="overflow-wrap:anywhere">${escHtml(l.text)}</span>
           </div>
         `,
           )

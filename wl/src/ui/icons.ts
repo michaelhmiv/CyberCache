@@ -112,6 +112,10 @@ export function icon(name: string, size = 14, color = 'currentColor'): string {
       return `<svg ${s}><rect x="3" y="3" width="10" height="10"/><path d="M5.5 8H10.5M8 5.5V10.5"/></svg>`;
     case 'relic':
       return `<svg ${s}><polygon points="8,2 13,8 8,14 3,8"/><circle cx="8" cy="8" r="1.5" fill="${color}"/></svg>`;
+    case 'advance':
+      return `<svg ${s} aria-hidden="true"><path d="M1 2h4l5 6-5 6H1l5-6zm6 0h4l5 6-5 6H7l5-6z" stroke="none" fill="${color}"/></svg>`;
+    case 'disclosure':
+      return `<svg ${s} aria-hidden="true"><path d="M4 2h3l6 6-6 6H4z" stroke="none" fill="${color}"/></svg>`;
     case 'stop':
       return `<svg ${s}><rect x="4" y="4" width="8" height="8" fill="${color}" stroke="none"/></svg>`;
     case 'flame':

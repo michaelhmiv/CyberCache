@@ -34,3 +34,11 @@ Use the existing top bar for wallet state. Balances live in one horizontal scrol
 - Use the shared notice stack for temporary messages and legendary drops. Its clearance follows the rail height on phones and switches to a side rail on desktop. The loot card yields to modal inspection. No changes to the claim, equip or dismiss handlers.
 - Use the existing sheet header, scrolling body and wrapping footer. The top bar and bottom navigation stay inert while a sheet is open.
 - The offline check also forces an oversized wallet, toggles audio, visits Settings, Missions and Return Summary, checks the XP track and tests notification clearance. The simulated notice height checks layout only. Run real reward and native safe-area checks separately.
+
+## Phase 3 • Home
+
+[DESIGN.md](../DESIGN.md) governs Home. Load assets/home.css after ink.css. The mode buttons show the selected view independently of the running action. Home keeps one stage canvas with the existing stage clock, enemy HP, gain indicators and recovery overlay. When idle, the launch action and its cost sit immediately under the stage. The combat log, source breakdowns, three belt ledgers, race and workspace follow in reading order. Narrow layouts wrap values and status actions. Horizontal telemetry strips retain their existing scroll behavior.
+
+The Home stylesheet is scoped to the existing Home grid and stage IDs. The loot feed continues to use renderCompactItemRow, rarity classes, inspect and swipe actions, equip, salvage confirmation and lock protection. The activity-specific workspace redesign is a separate pass. Do not move derived combat calculations or timers into the stylesheet or preview code.
+
+After the mock build, run `node scripts/check-home.mjs` with the browser setup above. It exercises stopping and restarting Roam, expanding the tick log, opening stat, consumable and item sheets, and switching through all five activity views. It checks the stage and controls for overflow at four widths. It does not verify server settlement, purchase or equipment mutations.
