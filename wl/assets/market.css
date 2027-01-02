@@ -37,7 +37,7 @@
 #app-shell #main-content:has(.seg-btn[data-market-lane]) .seg-btn[data-buy-sub]{font-size:clamp(12px,3.55vw,15px);padding-inline:3px;min-width:0}
 
 #app-shell .exchange-title {overflow-wrap:anywhere}
-#app-shell .shop-sign small {font:700 10px ChakraPetch;text-transform:uppercase;letter-spacing:.8px}
+#app-shell .shop-sign small {font:700 11px ChakraPetch;text-transform:uppercase;letter-spacing:.8px}
 #app-shell .trading-post .shop-sign {display:flex;gap:5px;flex-wrap:wrap}
 #app-shell .trading-post .grid-2 .panel-hi {min-width:0;overflow-wrap:anywhere}
 #app-shell .trading-post .row:has([data-buy-staple]) {flex-wrap:wrap}

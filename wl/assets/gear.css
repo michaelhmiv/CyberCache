@@ -5,7 +5,7 @@
 #app-shell #main-content:has(.gear-tabs) .item-row.selected{outline:2px solid var(--cyan);outline-offset:-2px}
 #app-shell #main-content:has(.gear-tabs) .item-stat{font:italic 900 17px/1.12 var(--ink-face);letter-spacing:.3px}
 #app-shell #main-content:has(.gear-tabs) .item-name{font:700 12px/1.2 ChakraPetch;white-space:normal;overflow-wrap:anywhere}
-#app-shell #main-content:has(.gear-tabs) .item-sub{color:#d2bda1;font-size:10.5px}
+#app-shell #main-content:has(.gear-tabs) .item-sub{color:#d2bda1;font-size:11px}
 #app-shell #main-content:has(.gear-tabs) .hunter-thumb{border:2px solid #de6734;background:repeating-linear-gradient(-55deg,#62321f 0 5px,#44291d 5px 10px)}
 #app-shell #main-content:has(.gear-tabs) .desktop-gear-left .row-between:has(.hunter-thumb)>div:first-child>div>div:first-child,#app-shell #main-content:has(.gear-tabs) .panel-hi:has(.hunter-thumb) .row>div>div:first-child{font:italic 900 20px/1 var(--ink-face)!important;text-transform:uppercase}
 #app-shell #main-content:has(.gear-tabs) .desktop-gear-left .row-between:has(.hunter-thumb){flex-wrap:wrap}
@@ -17,7 +17,7 @@
 #app-shell #main-content:has(.gear-tabs) .featured-gun img{transform:scale(1.16) rotate(-9deg)}
 #app-shell #main-content:has(.gear-tabs) .featured-gun strong{display:block;font:italic 900 22px/.98 var(--ink-face);text-transform:uppercase;margin:4px 0;letter-spacing:.3px}
 #app-shell #main-content:has(.gear-tabs) .featured-gun em{display:inline-block;color:#ffbd3c;font:700 11px ChakraPetch}
-#app-shell #main-content:has(.gear-tabs) small{font:700 10px ChakraPetch;color:#eaba82;letter-spacing:1px;text-transform:uppercase}
+#app-shell #main-content:has(.gear-tabs) small{font:700 11px ChakraPetch;color:#eaba82;letter-spacing:1px;text-transform:uppercase}
 #app-shell #main-content:has(.gear-tabs) .specs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
 #app-shell #main-content:has(.gear-tabs) .specs button{cursor:pointer;background:#130e0c;border:0;min-height:43px;color:var(--ink-yellow);display:flex;align-items:center;justify-content:center;gap:6px}
 #app-shell #main-content:has(.gear-tabs) .specs strong{font:italic 900 23px var(--ink-face)}
@@ -74,4 +74,12 @@
 
 #app-shell #main-content:has(.gear-tabs) .featured-gun strong{font-size:19px}
 #app-shell #main-content:has(.gear-tabs) .inv-panel>.panel-hi .row-between{flex-wrap:wrap}
+}
+/* Short screens need a reachable scroll area after expanding both tool panels. */
+#app-shell .inv-panel #inv-scroll-viewport {min-height:140px}
+#app-shell #main-content:has(.gear-tabs) .desktop-gear-left .item-sub {overflow-wrap:anywhere}
+@media(max-width:359px){
+  #app-shell .desktop-gear-left [data-open-slot-picker].item-row {display:grid;grid-template-columns:44px auto minmax(0,1fr);gap:3px}
+  #app-shell .desktop-gear-left [data-open-slot-picker] .item-info {grid-row:1/3;grid-column:3}
+  #app-shell .desktop-gear-left [data-open-slot-picker] .item-stat {grid-column:1/3;text-align:center}
 }

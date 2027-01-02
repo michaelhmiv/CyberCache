@@ -223,7 +223,7 @@ function renderLoadoutSection(state: GameState, stats: ComputedStats, ui: GearUi
           return `
             <div class="item-row ${item ? rarityBorderClass(item.rarity) : ''}" data-open-slot-picker="${slot}">
               ${artHtml}
-              <div style="width:62px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);flex-shrink:0">
+              <div style="width:7.5em;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);flex-shrink:0;overflow-wrap:anywhere">
                 ${SLOT_LABELS[slot]}
                 ${slot === 'secondary' ? `<span class="tag cyan" style="font-size:11px;padding:0 3px;margin-top:2px">×30%</span>` : ''}
               </div>

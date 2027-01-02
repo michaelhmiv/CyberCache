@@ -6,7 +6,7 @@
 #app-shell #main-content:has([data-hunter-sub=skills].active) .skill-constellation{background:radial-gradient(#64432f60 1px,transparent 1px) 0 0/11px 11px,#15110f;padding:4px;border:0;overflow:visible}
 #app-shell #main-content:has([data-hunter-sub=skills].active) .skill-branch-hdr{border:0;background:#2c211d;border-bottom:3px solid var(--branch-accent);padding:6px 2px;border-radius:0}
 #app-shell #main-content:has([data-hunter-sub=skills].active) .b-title{font:italic 900 17px/1.05 var(--ink-face);color:var(--branch-accent);letter-spacing:0}
-#app-shell #main-content:has([data-hunter-sub=skills].active) .b-sub{font-size:10px;color:var(--sub)}
+#app-shell #main-content:has([data-hunter-sub=skills].active) .b-sub{font-size:11px;color:var(--sub)}
 #app-shell #main-content:has([data-hunter-sub=skills].active) .skill-tier-sep{font:italic 900 15px/1 var(--ink-face);letter-spacing:.55px;color:#dbb28e}
 #app-shell #main-content:has([data-hunter-sub=skills].active) .skill-tier-sep.tier-unlocked{color:var(--ink-yellow)}
 #app-shell #main-content:has([data-hunter-sub=skills].active) .skill-node-card{border:1px solid #976448;background:linear-gradient(155deg,#442a1c,#211915 70%);border-radius:0;border-bottom:3px solid var(--branch);padding:10px 3px 5px;min-height:92px}

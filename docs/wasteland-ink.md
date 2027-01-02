@@ -1,4 +1,4 @@
-# Wasteland Ink • Phase 1
+# Wasteland Ink • Phases 1–11
 
 [DESIGN.md](../DESIGN.md) governs this slice. The approved A layout and C icons introduce a scoped visual variant. Navigation uses the nine original three-layer 20 × 16 drawings. Resource colors, rarity, stage drawing, item generation and activity logic retain their existing owners. The remaining surfaces will migrate in subsequent slices.
 
@@ -54,3 +54,50 @@ DESIGN.md governs the five workspaces. Each occupies the same position between t
 - **Craft** separates materials, queued jobs, repairs and recipes. Render the first 35 matches initially and let the player expand to all matching recipes. Show All clears the category, text and craftable-only filters. Quantity and the separate legacy preference are preserved.
 
 After building with the mock backend, run `node scripts/check-activities.mjs` with the Chromium setup above. This checks interaction and layout across all five workspaces at four widths. It uses a disposable offline session. It does not verify fees, server eligibility, payouts or native WebView behavior.
+
+## Phases 5–10 • Screen coverage
+
+[DESIGN.md](../DESIGN.md) governs the remaining screens. These changes keep the WL services, reward calculations and animations in place.
+
+| Area | What to check |
+| --- | --- |
+| Gear | Search, sort, grid and compare stay on the toolbar. Open **Filters & bulk** for rarity, slot, element, maker, lock state, filter presets, salvage and junk actions. EQP covers all hunters. Swipes and item actions remain on the list. Garage and belt retain their own tabs. |
+| Inspection | Open a weapon from Gear or a listing. Its existing art, stats, manufacturer effects and item actions should agree across sources. Public loadouts stay read-only. |
+| Hunter | Selecting a node puts the detail panel at its tier. Test planner and committed views separately. The active roster card links to Trees. |
+| Market | The six lanes share one selector. Buy and Sell retain their subviews. The supply counter uses the pixel icon catalogue and the existing offer prices, quantities and refresh times. |
+| Rewards | Test cache sealing, skip, reveal, inspection and return. Check the capped and empty recap paths separately. Total gains and hourly rates use separate visual groups. |
+| Secondary | Start with a hunter or defer selection. Settings includes audio, display, automation, alerts, help and account controls. Provider choices still depend on build flags. |
+
+## Phase 11 • Regression checks
+
+Run the offline setup above in a disposable checkout. These scripts require Playwright Core and Chromium. They do not contact a game service. The packaged checks expect a mock build in dist. Run the normal build last to replace it.
+
+~~~sh
+set -e
+npm run typecheck:wl
+bash scripts/guard-architecture.sh
+VITE_BACKEND_MODE=mock npm run build
+for area in ink home activities gear inspection hunter market rewards secondary capacity
+do
+  node "scripts/check-$area.mjs"
+done
+VITE_BUILD_FLAVOUR=crazygames npm run build
+npm run build
+~~~
+
+The first nine checks use 320, 360, 412 and 1024 CSS pixels. The capacity check uses a temporary 2,000-item inventory with both build flags at 320 × 640 and 412 × 915. It checks the first and last item, bounded DOM size, viewport identity and all twelve controls behind the disclosure. Keep bagPitch and the CSS row geometry in sync.
+
+For optional historical comparison, use the capture script from [#702](https://github.com/michaelhmiv/CyberCache/pull/702) in the original and candidate checkouts. Keep the historical baseline intact. Line numbers and references in its static index describe the original revision. Use a disposable copy to regenerate the candidate index.
+
+~~~sh
+node scripts/ui-baseline/inventory.mjs --write candidate
+node scripts/ui-baseline/inventory.mjs --check candidate
+node scripts/ui-baseline/capture.mjs candidate
+node scripts/ui-baseline/report.mjs candidate
+node scripts/check-ui-coverage.mjs original/screens.json candidate/screens.json
+node scripts/check-capacity.mjs
+~~~
+
+This pass compared 112 first viewports, including all 44 sheet types, with 22 independent navigation checks. A second pass expanded the bag tools in list, grid, comparison and empty states. All 238 distinct original control keys were accounted for on their respective screens. Matching keys do not prove that every control works in every conditional state. Direct captures can include unreachable fixture combinations.
+
+Before release, exercise account linking, actual offline settlement, purchases, rewarded ads, portal login, Android safe areas and low-end device performance. Some legacy inline labels still use small type. The offline tests do not certify accessibility or server behavior.

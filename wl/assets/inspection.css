@@ -6,7 +6,7 @@
 #app-shell #modal-sheet:has(.inspect-head) .modal-body{padding:7px;gap:6px}
 #app-shell #modal-sheet:has(.inspect-head) .inspect-head{background:none;border:0;border-left:4px solid var(--accent);padding:5px}
 #app-shell #modal-sheet:has(.inspect-head) .inspect-head .row-between>div:first-child{font:italic 900 22px/1 var(--ink-face)!important;text-transform:uppercase}
-#app-shell #modal-sheet:has(.inspect-head) .tag{font-size:10px}
+#app-shell #modal-sheet:has(.inspect-head) .tag{font-size:11px}
 #app-shell #modal-sheet:has(.inspect-head) .weapon-showcase-wrap{border:2px solid var(--accent);background:#21170f;border-radius:0}
 #app-shell #modal-sheet:has(.inspect-head) .inspect-stats{gap:3px;grid-template-columns:repeat(3,minmax(0,1fr))}
 #app-shell #modal-sheet:has(.inspect-head) .inspect-stats .stat-cell{background:#30211a;border-bottom:2px solid #88432c}
