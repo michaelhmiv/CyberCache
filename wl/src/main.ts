@@ -47,7 +47,7 @@ const ACTION_DATASET_KEYS = new Set([
   'useBelt', 'useStack', 'openBeltLedger', 'clearBelt', 'encChoice', 'dismissEncounter', 'rerollMutator', 'cycleSubzone', 'setRisk',
   'dismissDisplacement', 'dismissResearch', 'dismissMajor', 'equipMajor', 'salvageMajor', 'salvageFeed', 'salvageCrack', 'skipCacheAnim',
   'bankEndless', 'extractSite', 'extractMethod', 'resumeExtract', 'abandonExtract',
-  'craftCat', 'craftQty', 'queueRecipe', 'cancelJob', 'workService', 'workBenchInstead', 'triggerOverclock', 'bankAdBench', 'claimCraft',
+  'craftCat', 'expandRecipes', 'craftQty', 'queueRecipe', 'cancelJob', 'workService', 'workBenchInstead', 'triggerOverclock', 'bankAdBench', 'claimCraft',
   'resumeLast', 'cyclePinnedGoal', 'toggleAutofire', 'toggleAutoequip', 'repeatCraft', 'moveJob', 'toggleLegacy', 'favRecipe',
   'closeModal', 'openStat', 'openModal', 'infoPill', 'openMaker', 'toggleMute', 'toggleMasterMute', 'toggleTickLog', 'inspect', 'inspectListing', 'inspectStack', 'inspectRecipe', 'inspectCourse', 'inspectProof',
   'openSlotPicker', 'openWeaponShowcase', 'showcaseFire', 'slotGrid', 'openProfile', 'exactNum', 'tourNext', 'tourSkip', 'startTour', 'copyBuild', 'copyLog', 'oddsTip', 'togglePinProof', 'togglePinWeapon', 'confirmReforge', 'autoDispatch',
@@ -652,7 +652,10 @@ class CyberCacheApp {
           sharedSnapshot,
           getQualityRange: (baseQ) => this.api.getRecipeQualityRange(baseQ),
         };
+        // A regular tick must not fold the boss mechanics while the player reads them.
+        const intelOpen = mainEl.querySelector('.boss-intel[open]');
         mainEl.innerHTML = renderHomeTab(state, stats, this.homeUi, homeMeta);
+        if (intelOpen) mainEl.querySelector('.boss-intel')?.setAttribute('open', '');
       } else if (this.activeTab === 'gear') {
         mainEl.innerHTML = renderGearTab(state, stats, this.gearUi, {
           previewPresetDiff: (id) => this.api.previewPresetDiff(id),
@@ -1576,11 +1579,11 @@ class CyberCacheApp {
         return;
       }
       if (d.extractSite) {
-        this.api.setExtractConfig(d.extractSite, this.api.getState().run.extractMethod);
+        this.handleResult(this.api.setExtractConfig(d.extractSite, this.api.getState().run.extractMethod));
         return;
       }
       if (d.extractMethod) {
-        this.api.setExtractConfig(this.api.getState().run.extractSiteId, d.extractMethod as 'surface' | 'deep');
+        this.handleResult(this.api.setExtractConfig(this.api.getState().run.extractSiteId, d.extractMethod as 'surface' | 'deep'));
         return;
       }
       if (d.resumeExtract) {
@@ -1591,7 +1594,16 @@ class CyberCacheApp {
         this.handleResult(this.api.abandonExtract());
         return;
       }
+      if (d.expandRecipes) {
+        this.homeUi.craftExpanded = true;
+        this.renderAll();
+        return;
+      }
       if (d.craftCat) {
+        if (d.resetFilters) {
+          this.homeUi.craftSearch = '';
+          this.homeUi.craftOnlyCraftable = false;
+        }
         this.homeUi.craftCategory = d.craftCat;
         this.renderAll();
         return;

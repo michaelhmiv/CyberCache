@@ -49,6 +49,7 @@ export interface HomeUiState {
   craftCategory: string;
   craftSearch: string;
   craftOnlyCraftable: boolean;
+  craftExpanded?: boolean;
   craftQty: number;
   tickLogExpanded?: boolean;
 }
@@ -535,7 +536,9 @@ export function renderHomeTab(
         ${liveRaceStripHtml}
       </div>
       <div class="desktop-col-secondary stack" style="gap:6px">
-        ${workspaceHtml}
+        <section class="activity activity-${viewMode}" aria-label="${viewMode} controls">
+          ${workspaceHtml}
+        </section>
         ${deckHtml}
       </div>
     </div>
@@ -747,15 +750,21 @@ function renderModeWorkspace(
   skillSelected: boolean,
   skillDesc: string,
 ): string {
+  const riskControls = () => `
+    <div class="seg-bar risk-options" role="group" aria-label="Risk level">
+      ${RISK_SETTINGS.map((r) => `<button class="seg-btn ${state.run.riskSetting === r.id ? 'active' : ''}" data-set-risk="${r.id}" aria-pressed="${state.run.riskSetting === r.id}" title="${r.desc}">${r.label}</button>`).join('')}
+    </div>
+    <div class="risk-readout">${escHtml(RISK_SETTINGS.find(r => r.id === state.run.riskSetting)?.desc ?? '')}</div>
+  `;
   const skillReady = state.run.actionSkillCharge >= 100;
   const skillArmed = Boolean(state.run.actionSkillArmed) && skillReady;
   const skillControls = `
-    <div class="row" style="gap:4px;flex:1">
+    <div class="row skill-controls">
       <button class="btn skill-btn btn-xs ${skillReady ? 'ready' : ''} ${skillArmed ? 'btn-amber' : ''}" data-trigger-skill="1" title="${escHtml(skillDesc)}">
         <span class="skill-fill" style="width:${state.run.actionSkillCharge}%"></span>
         <span style="position:relative;z-index:1">${icon('bolt', 10)} ${!skillSelected ? 'No Skill' : skillArmed ? `ARMED · ${skillName}` : skillReady ? skillName : `${Math.floor(state.run.actionSkillCharge)}%`}</span>
       </button>
-      <button class="btn btn-xs ${state.run.actionSkillAutoFire ? 'btn-cyan' : ''}" data-toggle-autofire="1" title="Auto-fire Action Skill at 100% charge">
+      <button class="btn btn-xs ${state.run.actionSkillAutoFire ? 'btn-cyan' : ''}" data-toggle-autofire="1" aria-pressed="${state.run.actionSkillAutoFire}" title="Auto-fire Action Skill at 100% charge">
         Auto: ${state.run.actionSkillAutoFire ? 'ON' : 'OFF'}
       </button>
     </div>
@@ -781,7 +790,7 @@ function renderModeWorkspace(
               <button class="btn btn-xs" style="padding:1px 5px" data-dismiss-encounter="1" title="Pass" aria-label="Pass">${icon('close', 12)}</button>
             </div>
           </div>
-          <div style="font-size:10px;color:var(--text-dim)">${escHtml(enc.body)}</div>
+          <div style="font-size:11px;color:var(--text-dim)">${escHtml(enc.body)}</div>
           <div class="row wrap" style="gap:4px">
             ${enc.choices
               .map((c) => {
@@ -806,16 +815,17 @@ function renderModeWorkspace(
           ? `
         <div class="panel-hi row-between" style="border-color:var(--red);background:rgba(255,85,102,0.12)">
           <span style="font-size:11px;color:var(--red);font-weight:700">${icon('alert', 12, 'var(--red)')} Paused until next kill</span>
-          <span style="font-size:9.5px;color:var(--text-dim)">No kill since death</span>
+          <span style="font-size:11px;color:var(--text-dim)">No kill since death</span>
         </div>
       `
           : ''
       }
       ${encounterHtml}
 
-      <div class="panel stack">
+      <div class="panel stack sector">
         <div class="section-head">
           <span class="section-title" style="color:var(--amber)">
+            ${icon('roam', 25)}
             <span class="run-dot ${state.run.killedSinceLastDeath ? '' : 'paused'}" title="Kill-since-death status"></span>
             ${escHtml(area.name)} Lv.${area.level}
             ${area.hotDay ? `<span class="hot-flame" title="Hot Area (+25%)">${icon('flame', 12, 'var(--amber)')}</span>` : ''}
@@ -861,11 +871,11 @@ function renderModeWorkspace(
             <div class="v" style="color:${stats.liveKillsPerTick >= 1.2 ? 'var(--amber)' : 'var(--cyan)'}">${stats.liveKillsPerTick.toFixed(2)}/t</div>
           </button>
         </div>
-        <button class="row-between" data-open-stat="killSpeed" style="width:100%;text-align:left;cursor:pointer;font-family:var(--font-mono);font-size:10px;color:var(--text-dim);background:var(--panel-lo);border:1px solid var(--border);padding:4px 7px;border-radius:3px" title="Tap for Encounter Speed & Kill Frequency breakdown">
+        <button class="row-between sector-effects" data-open-stat="killSpeed" style="width:100%;text-align:left;cursor:pointer;font-family:var(--font-mono);font-size:11px;color:var(--text-dim);background:var(--panel-lo);border:1px solid var(--border);padding:4px 7px;border-radius:3px" title="Tap for Encounter Speed & Kill Frequency breakdown">
           <span>Spill <strong style="color:var(--amber)">${stats.overkillSpilloverPct}%</strong> · Exec <strong style="color:var(--red)">${stats.executeThresholdPct}%</strong> · Amb <strong style="color:var(--cyan)">${stats.ambushChancePct}%</strong></span>
           <span style="color:${stats.isAoeWeapon ? 'var(--green)' : 'var(--text-muted)'}">${stats.isAoeWeapon ? 'AoE' : 'Single'} · Pack ${stats.packSpawnChancePct}%</span>
         </button>
-        <div class="row-between" style="font-family:var(--font-mono);font-size:10.5px;color:var(--cyan);background:var(--panel-lo);border:1px solid var(--border);padding:4px 7px;border-radius:3px">
+        <div class="row-between sector-sync" style="font-family:var(--font-mono);font-size:11px;color:var(--cyan);background:var(--panel-lo);border:1px solid var(--border);padding:4px 7px;border-radius:3px">
           <span>${state.run.running && state.run.activeMode === 'roam' ? state.run.syncStalled ? 'Rewards paused · Retrying' : `${meta.tickIntervalSec}s combat tick` : 'Paused'} · ${fmtTimestamp(state.run.lastTickSyncedAt)}</span>
           <span>${cov ? `${cov.name.split(' ')[0]} ${fmtTime(cov.remainingSec)} (x${covQty})` : `Away ${stats.offlineCapHours}h`}</span>
         </div>
@@ -924,9 +934,9 @@ function renderModeWorkspace(
     if (inFight) {
       const hpPct = hpPercent(state.run.enemyHp, state.run.enemyMaxHp);
       return `
-        <div class="panel stack" style="border-color:var(--red)">
+        <div class="panel stack boss-live" style="border-color:var(--red)">
           <div class="section-head">
-            <span class="section-title" style="color:var(--red)">Boss #${boss.order}/13</span>
+            <span class="section-title" style="color:var(--red)">${icon('boss', 25)} Boss #${boss.order}/${BOSSES.length}</span>
             <div class="row">${skillControls}<button class="btn btn-xs btn-danger" data-leave-boss="1">Leave</button></div>
           </div>
           <div class="row-between">
@@ -934,7 +944,7 @@ function renderModeWorkspace(
             <span id="boss-hp" style="font-family:var(--font-mono);font-size:11px">${fmtNum(state.run.enemyHp)} / ${fmtNum(state.run.enemyMaxHp)}</span>
           </div>
           <div class="mini-bar" style="height:6px"><div id="boss-hp-fill" class="mini-bar-fill" style="width:${hpPct}%;background:var(--red)"></div></div>
-          <div style="font-size:10px;color:var(--text-dim)">
+          <div style="font-size:11px;color:var(--text-dim)">
             ${boss.mechanics.map((m) => `<div>• ${escHtml(m)}</div>`).join('')}
           </div>
         </div>
@@ -946,10 +956,10 @@ function renderModeWorkspace(
     const wbCap = state.worldBoss?.dailyAttemptCap ?? 10;
     const wbAttemptsLeft = Math.max(0, wbCap - (state.worldBoss?.attemptsUsedToday ?? 0));
     return `
-      <div class="panel-hi stack" style="border-color:var(--red);background:linear-gradient(135deg, rgba(255,85,102,0.12), var(--panel-hi));gap:4px">
+      <div class="panel-hi stack raid" style="border-color:var(--red);background:linear-gradient(135deg, rgba(255,85,102,0.12), var(--panel-hi));gap:4px">
         <div class="row-between" style="gap:6px">
           <div style="min-width:0;flex:1">
-            <div style="font-weight:700;font-size:11.5px;color:var(--red);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            <div style="font-weight:700;font-size:11.5px;color:var(--red);overflow-wrap:anywhere">
               ${icon('skull', 11, 'var(--red)')} T${state.worldBoss?.currentTier ?? 1} ${escHtml(wb.bossName.replace(/\s*\[.*\]/, ''))} · ${wbPct}%
             </div>
           </div>
@@ -960,21 +970,21 @@ function renderModeWorkspace(
 
       <div class="panel stack">
         <div class="section-head">
-          <span class="section-title">Boss #${boss.order}/13</span>
+          <span class="section-title">${icon('boss', 25)} Boss #${boss.order}/${BOSSES.length}</span>
           <div class="row">
-            <button class="icon-btn" style="width:20px;height:20px;font-size:10px;font-weight:700" data-open-modal="elementCheatSheet" title="Elemental Matchups">?</button>
-            <button class="btn btn-xs btn-cyan" data-open-modal="bossSelector">All 13</button>
+            <button class="icon-btn" data-open-modal="elementCheatSheet" title="Elemental Matchups" aria-label="Elemental matchups">${icon('book', 16)}</button>
+            <button class="btn btn-xs btn-cyan" data-open-modal="bossSelector">All ${BOSSES.length}</button>
             <button class="btn btn-xs" data-open-modal="switchAction">Switch</button>
           </div>
         </div>
-        <div class="row-between">
+        <div class="row-between boss-target">
           <div>
-            <div style="font-weight:700;font-size:13px;color:var(--red)">${escHtml(boss.name)} <span style="color:var(--text-muted)">Lv.${boss.level}</span></div>
-            <div style="font-size:10px;color:var(--text-dim)">HP ${fmtNum(boss.hp)} · +${fmtNum(boss.rewardCr)} Cr · +${fmtNum(boss.rewardXp)} XP</div>
+            <div class="target-name">${escHtml(boss.name)} <span style="color:var(--text-muted)">Lv.${boss.level}</span></div>
+            <div style="font-size:11px;color:var(--text-dim)">HP ${fmtNum(boss.hp)} · +${fmtNum(boss.rewardCr)} Cr · +${fmtNum(boss.rewardXp)} XP</div>
           </div>
           <div class="row" style="gap:3px">
-            <span class="tag green">W: ${ELEMENT_LABELS[boss.weakness].slice(0, 4)}</span>
-            <span class="tag red">R: ${boss.resistance ? ELEMENT_LABELS[boss.resistance].slice(0, 4) : 'None'}</span>
+            <span class="tag green">Weak · ${ELEMENT_LABELS[boss.weakness]}</span>
+            <span class="tag red">Resists · ${boss.resistance ? ELEMENT_LABELS[boss.resistance] : 'None'}</span>
           </div>
         </div>
         <div class="rival-bench-bar">
@@ -986,12 +996,10 @@ function renderModeWorkspace(
           <span class="ico-pill ${rematchMult >= 4 ? 'red' : ''}" title="${firstCleared ? `Same-Day Rematch ×${rematchMult} Fee` : 'First Clear 50% Fee Discount'}">${firstCleared ? `×${rematchMult}` : '50% 1st'}</span>
           <span class="ico-pill gold" title="Dedicated Drop: ${escHtml(boss.signatureDrop)} (${BOSS_DROP_RATES.dedicatedLegendaryPct.toFixed(0)}%)">${icon('trophy', 10, 'var(--r-legendary)')}${BOSS_DROP_RATES.dedicatedLegendaryPct.toFixed(0)}%</span>
         </div>
-        <div class="seg-bar">
-          ${RISK_SETTINGS.map((r) => `<button class="seg-btn ${state.run.riskSetting === r.id ? 'active' : ''}" data-set-risk="${r.id}" title="${r.desc}">${r.label}</button>`).join('')}
-        </div>
-        <details class="collapse-panel">
+        ${riskControls()}
+        <details class="collapse-panel boss-intel">
           <summary>Intel &amp; Dedicated Drop</summary>
-          <div class="collapse-body" style="font-size:10px;color:var(--text-dim)">
+          <div class="collapse-body" style="font-size:11px;color:var(--text-dim)">
             ${boss.mechanics.map((m) => `<div>• ${escHtml(m)}</div>`).join('')}
             <div style="color:var(--r-legendary)">Drop: ${escHtml(boss.signatureDrop)} (${BOSS_DROP_RATES.dedicatedLegendaryPct.toFixed(0)}% dedicated roll)</div>
           </div>
@@ -1016,12 +1024,12 @@ function renderModeWorkspace(
     return `
       <div class="panel stack">
         <div class="section-head">
-          <span class="section-title">Endless · D-250</span>
+          <span class="section-title">${icon('endless', 25)} Endless · D-250</span>
           <div class="row">${isActive ? skillControls : ''}<button class="btn btn-xs" data-open-modal="switchAction">Switch</button></div>
         </div>
         <div class="rival-bench-bar">
           <span>${icon('target', 10, 'var(--amber)')} Rival ${handleLink(endlessRival.handle)}: <strong style="color:var(--amber)">Depth ${endlessRival.depth}</strong></span>
-          <span style="color:${endlessRival.beaten ? 'var(--green)' : 'var(--cyan)'}">${endlessRival.beaten ? 'Beaten ✓' : `Best: D-${state.lifetime.bestEndlessDepth}`}</span>
+          <span style="color:${endlessRival.beaten ? 'var(--green)' : 'var(--cyan)'}">${endlessRival.beaten ? 'Beaten' : `Best: D-${state.lifetime.bestEndlessDepth}`}</span>
         </div>
         <div class="rundown-grid">
           <div class="stat-cell"><div class="k">Depth</div><div class="v" style="color:var(--amber)">D-${state.run.endlessDepth}</div></div>
@@ -1030,31 +1038,23 @@ function renderModeWorkspace(
           <div class="stat-cell"><div class="k">Escrow Sc</div><div class="v">${fmtNum(state.run.endlessEscrowScrap)}</div></div>
         </div>
         <div class="panel-hi row-between" style="border-color:var(--border-hi);gap:5px">
-          <span style="font-size:10px;color:var(--text-dim)">
+          <span style="font-size:11px;color:var(--text-dim)">
             Scaling: +6% HP / +3% DPS / +4% reward per depth · Milestone gear every 5 depths
           </span>
           <span class="tag cyan">Intel Only</span>
         </div>
-        <div class="seg-bar">
-          ${RISK_SETTINGS.map((r) => `<button class="seg-btn ${state.run.riskSetting === r.id ? 'active' : ''}" data-set-risk="${r.id}" title="${r.desc}">${r.label}</button>`).join('')}
-        </div>
-        <div class="panel-hi stack" style="gap:3px">
-          <div class="row-between" style="font-size:10px">
-            <span style="color:var(--red)">50% Death: <strong>${fmtNum(deathCr)}</strong></span>
-            <span style="color:var(--green)">100% Bank: <strong>${fmtNum(bankCr)}</strong></span>
-          </div>
-          <div class="mini-bar" style="height:5px;display:flex;background:var(--bg-base)">
-            <div style="width:50%;background:var(--red);height:100%"></div>
-            <div style="width:50%;background:var(--green);height:100%"></div>
-          </div>
-          <div style="font-size:9.5px;color:var(--text-dim)">
+        ${riskControls()}
+        <div class="panel-hi stack escrow-outcomes">
+          <div class="payout loss">On death · 50% <strong>${fmtNum(deathCr)} Cr</strong></div>
+          <div class="payout bank">Bank now · 100% <strong>${fmtNum(bankCr)} Cr</strong></div>
+          <div style="font-size:11px;color:var(--text-dim)">
             D-${nextBossDepth}: Epic+ (${ENDLESS_DROP_RATES.bossWaveBaseLegendaryPct.toFixed(1)}% Leg) · Best: D-${state.lifetime.bestEndlessDepth}
           </div>
         </div>
         <div class="section-title" style="margin-top:2px">Escrow (${items.length})</div>
         ${
           items.length === 0
-            ? '<div style="font-size:10.5px;color:var(--text-muted)">Clear waves to build Escrow (+4%/depth).</div>'
+            ? '<div style="font-size:11px;color:var(--text-muted)">Clear waves to build Escrow (+4%/depth).</div>'
             : `<div class="stack" style="gap:3px">${items.slice(0, 4).map((it) => renderCompactItemRow(it)).join('')}</div>`
         }
         <div class="row">
@@ -1078,7 +1078,7 @@ function renderModeWorkspace(
     return `
       <div class="panel stack">
         <div class="section-head">
-          <span class="section-title">Extract · 10m</span>
+          <span class="section-title">${icon('extract', 25)} Extract · ${fmtTime(site.passSec)}</span>
           <div class="row" style="gap:3px">
             <button class="ico-pill ${meta.idleEfficiency >= 80 ? 'green' : 'amber'}" data-open-modal="idleEfficiency" title="Idle Efficiency">${icon('gauge', 10)}${meta.idleEfficiency}%</button>
             <span class="ico-pill ${rawFactor < 0.8 ? 'red' : 'cyan'}" title="Gear Factor ×${gearFactor.toFixed(2)} · Mastery Rk.${siteMastery}">×${gearFactor.toFixed(2)} · Rk.${siteMastery}</span>
@@ -1086,30 +1086,40 @@ function renderModeWorkspace(
         </div>
         ${
           state.account.isGuest
-            ? `<div class="panel-hi row-between" style="border-color:var(--cyan)"><span style="font-size:10.5px;color:var(--cyan)">${icon('lock', 11)} Link handle for Extraction</span><button class="btn btn-xs btn-cyan" data-open-modal="authPrompt">Link</button></div>`
+            ? `<div class="panel-hi row-between" style="border-color:var(--cyan)"><span style="font-size:11px;color:var(--cyan)">${icon('lock', 11)} Link handle for Extraction</span><button class="btn btn-xs btn-cyan" data-open-modal="authPrompt">Link</button></div>`
             : ''
         }
-        <div class="mini-bar" style="height:5px"><div class="mini-bar-fill" style="width:${pct}%;background:var(--cyan)"></div></div>
-        <div class="row-between" style="font-size:10px;color:var(--text-dim)">
-          <span>${fmtTime(site.passSec - curSec)} (${pct}%)</span>
-          <span>Away ${stats.offlineCapHours}h · +20 Mast</span>
+        <div class="pass-progress">
+          <div class="row-between">
+            <strong>${escHtml(site.name)}</strong>
+            <span>${pct}%</span>
+          </div>
+          <div class="mini-bar" role="progressbar" aria-label="Extraction pass" aria-valuenow="${pct}">
+            <div class="mini-bar-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="row-between">
+            <span>${fmtTime(site.passSec - curSec)} left</span>
+            <span>Away ${stats.offlineCapHours}h · +20 Mast</span>
+          </div>
         </div>
         <div class="grid-2">
           ${EXTRACT_SITES.map((s) => {
             const rk = state.areaMastery[s.id]?.rank ?? 0;
             return `
-              <button class="btn btn-sm ${s.id === site.id ? 'btn-cyan' : ''}" data-extract-site="${s.id}" style="justify-content:flex-start;flex-direction:column;align-items:flex-start;gap:1px">
-                <span>${escHtml(s.name)}</span>
-                <span style="font-size:9.5px;color:var(--text-muted)">Lv.${s.level} · Rk.${rk}</span>
+              <button class="site-choice" data-extract-site="${s.id}" aria-pressed="${s.id === site.id}">
+                <strong>${escHtml(s.name)}</strong>
+                <span>Lv.${s.level} · Rk.${rk}</span>
+                ${s.id === site.id ? icon('check', 16) : ''}
+
               </button>
             `;
           }).join('')}
         </div>
         <div class="row">
-          <button class="btn btn-sm ${state.run.extractMethod === 'surface' ? 'btn-cyan' : ''}" data-extract-method="surface" style="flex:1">Surface (192/h)</button>
-          <button class="btn btn-sm ${state.run.extractMethod === 'deep' ? 'btn-danger' : ''}" data-extract-method="deep" style="flex:1">Deep 1.5x (Rk.5+)</button>
+          <button class="btn btn-sm ${state.run.extractMethod === 'surface' ? 'btn-cyan' : ''}" data-extract-method="surface" aria-pressed="${state.run.extractMethod === 'surface'}" style="flex:1">Surface (192/h)</button>
+          <button class="btn btn-sm ${state.run.extractMethod === 'deep' ? 'btn-danger' : ''}" data-extract-method="deep" aria-pressed="${state.run.extractMethod === 'deep'}" style="flex:1">Deep 1.5x (Rk.5+)</button>
         </div>
-        <div style="font-size:10px;color:${state.run.extractMethod === 'deep' ? 'var(--amber)' : 'var(--text-dim)'}">
+        <div style="font-size:11px;color:${state.run.extractMethod === 'deep' ? 'var(--amber)' : 'var(--text-dim)'}">
           ${escHtml(state.run.extractMethod === 'deep' ? site.deepWarning : site.essenceYield)}
         </div>
         <div class="row">
@@ -1146,21 +1156,21 @@ function renderModeWorkspace(
     const why = state.run.running && state.run.activeMode ? `you're in ${state.run.activeMode.toUpperCase()}` : 'bench is stopped';
     truthBanner = `
       <div class="row-between" data-bench-truth="paused" style="background:rgba(255,160,31,0.1);border:1px solid var(--amber);border-radius:3px;padding:5px 7px;gap:6px">
-        <span style="font-size:10.5px;color:var(--amber)">Bench Paused — ${why}. ${waitingJobs.length} job(s) waiting.</span>
+        <span style="font-size:11px;color:var(--amber)">Bench Paused — ${why}. ${waitingJobs.length} job(s) waiting.</span>
         <button class="btn btn-primary btn-xs" data-work-bench-instead="1" style="flex-shrink:0">Work Bench</button>
       </div>
     `;
   } else if (isServiceActive && activeJob) {
     truthBanner = `
       <div class="row-between" data-bench-truth="service" style="background:rgba(63,214,232,0.1);border:1px solid var(--cyan);border-radius:3px;padding:5px 7px;gap:6px">
-        <span style="font-size:10.5px;color:var(--cyan)">Service Running — ${escHtml(activeJob.name)}.</span>
+        <span style="font-size:11px;color:var(--cyan)">Service Running — ${escHtml(activeJob.name)}.</span>
         ${waitingCraftJobs.length > 0 ? `<button class="btn btn-primary btn-xs" data-work-bench-instead="1" style="flex-shrink:0">Work Bench instead</button>` : ''}
       </div>
     `;
   } else if (isWorkshopRunning && activeJob) {
     truthBanner = `
       <div class="row-between" data-bench-truth="running" style="background:rgba(95,217,95,0.1);border:1px solid var(--green);border-radius:3px;padding:5px 7px;gap:6px">
-        <span style="font-size:10.5px;color:var(--green)">Bench Running — Forging ${escHtml(activeJob.name)} (${activeJob.unitsDone}/${activeJob.unitsTotal}).</span>
+        <span style="font-size:11px;color:var(--green)">Bench Running — Forging ${escHtml(activeJob.name)} (${activeJob.unitsDone}/${activeJob.unitsTotal}).</span>
         <button class="btn btn-xs" data-start-mode="roam" style="flex-shrink:0" title="Switch back to Roaming (pauses bench)">Roam</button>
       </div>
     `;
@@ -1179,6 +1189,7 @@ function renderModeWorkspace(
   const cats = ['All', 'Consumables', 'Vehicle', 'Refining', 'Frames', 'Relics', 'Batch', 'Standing', 'Cosmetics', 'Tint'];
   const getStackQty = (id: string) => state.stacks.find((s) => s.id === id)?.qty ?? 0;
   const essOwned = getStackQty('stk_essence');
+  const initialRecipeCount = 35;
   const filteredRecipes = CRAFT_RECIPES.filter((r) => {
     if (!state.craft.showLegacyRecipes && ui.craftCategory !== 'Cosmetics' && r.category === 'Cosmetics') return false;
     if (ui.craftCategory !== 'All' && r.category !== ui.craftCategory) return false;
@@ -1210,11 +1221,11 @@ function renderModeWorkspace(
         <div class="row-between wrap" style="gap:4px">
           <div>
             <div class="section-title" style="display:flex;align-items:center;gap:5px">
-              ${icon('wrench', 12, 'var(--amber)')} Workshop Bench
-              <span class="tag ${isWide ? 'cyan' : ''}" style="font-size:8.5px">${isWide ? `Wide ${runLim}+${qLim}` : `Std ${runLim}+${qLim}`}</span>
-              <span class="tag ${headerStatus.cls}" style="font-size:8.5px">${headerStatus.label}</span>
+              ${icon('craft', 25)} Workshop Bench
+              <span class="tag ${isWide ? 'cyan' : ''}" style="font-size:11px">${isWide ? `Wide ${runLim}+${qLim}` : `Std ${runLim}+${qLim}`}</span>
+              <span class="tag ${headerStatus.cls}" style="font-size:11px">${headerStatus.label}</span>
             </div>
-            <div style="font-size:10px;color:var(--text-dim);margin-top:2px">
+            <div style="font-size:11px;color:var(--text-dim);margin-top:2px">
               XP: 0.775x Roam (~${meta.craftXpPerUnit} XP/u) · Banked: <strong style="color:var(--cyan)">${bankHrs}h / ${bankCapHrs}h</strong>
             </div>
           </div>
@@ -1229,8 +1240,8 @@ function renderModeWorkspace(
 
       <div class="stack" style="gap:3px">
         <div class="row-between">
-          <span class="section-title" style="font-size:10px">Upgrade Materials Pantry</span>
-          <button class="btn btn-xs" data-craft-cat="Refining" style="font-size:9px;padding:2px 6px">Refine Materials →</button>
+          <span class="section-title">Upgrade Materials Pantry</span>
+          <button class="btn btn-xs" data-craft-cat="Refining" style="font-size:11px;padding:2px 6px">Refine Materials</button>
         </div>
         <div class="craft-pantry-grid">
           <button class="craft-mat-chip" style="--mat-accent:var(--amber)" data-craft-cat="Refining" title="Raw Scrap — looted from Roam, Salvage & Bosses">
@@ -1256,7 +1267,7 @@ function renderModeWorkspace(
         <span class="section-title">Crafting Queue (${craftJobs.length})</span>
         <div class="row" style="gap:4px">
           ${craftJobs.length > 0 ? `<span class="tag cyan">Batch ETA: ${fmtTime(meta.craftQueueEtaSec)}</span>` : ''}
-          ${lastCraft ? `<button class="btn btn-xs btn-primary" data-repeat-craft="1" title="Repeat last craft">↻ ${escHtml(lastCraft.name.split(' ')[0])} x${state.craft.lastCrafted!.units}</button>` : ''}
+          ${lastCraft ? `<button class="btn btn-xs btn-primary" data-repeat-craft="1" title="Repeat last craft">Repeat ${escHtml(lastCraft.name.split(' ')[0])} x${state.craft.lastCrafted!.units}</button>` : ''}
         </div>
       </div>
       <div class="stack" style="gap:5px">
@@ -1274,7 +1285,7 @@ function renderModeWorkspace(
                   const statusCls = j.status === 'ready' ? 'is-ready' : j.status === 'running' ? 'is-running' : j.status === 'paused' ? 'is-paused' : '';
                   const statusBadge =
                     j.status === 'ready'
-                      ? '<span class="tag green">✓ READY</span>'
+                      ? '<span class="tag green">READY</span>'
                       : j.status === 'running'
                         ? `<span class="tag amber">FORGING · ${overallPct}%</span>`
                         : j.status === 'paused'
@@ -1283,19 +1294,19 @@ function renderModeWorkspace(
                   return `
                     <div class="craft-job-card ${statusCls}">
                       <div class="row-between" style="gap:6px">
-                        <div style="min-width:0;flex:1">
+                        <div class="job-description">
                           <div class="row wrap" style="gap:4px">
                             <span style="font-weight:700;font-size:11.5px">${escHtml(j.name)}</span>
                             ${statusBadge}
                           </div>
-                          <div style="font-size:9.5px;color:var(--text-dim);margin-top:1px">
+                          <div style="font-size:11px;color:var(--text-dim);margin-top:1px">
                             Unit <strong style="color:var(--text)">${j.unitsDone}/${j.unitsTotal}</strong> · ${j.secPerUnit}s/u${j.status !== 'ready' ? ` · ~${fmtTime(remSec)} left` : ' · Ready to claim'}
                           </div>
                         </div>
                         <div class="row" style="gap:2px;flex-shrink:0">
-                          <button class="btn btn-xs" data-move-job="${j.id}:-1" ${idx === 0 || j.status === 'ready' ? 'disabled' : ''} title="Move up">▲</button>
-                          <button class="btn btn-xs" data-move-job="${j.id}:1" ${idx === craftJobs.length - 1 || j.status === 'ready' ? 'disabled' : ''} title="Move down">▼</button>
-                          <button class="btn btn-xs ${armed ? 'btn-confirm' : 'btn-danger'}" data-cancel-job="${j.id}" title="Cancel & refund uncrafted units">${armed ? 'Refund?' : '✕'}</button>
+                          <button class="btn btn-xs" data-move-job="${j.id}:-1" ${idx === 0 || j.status === 'ready' ? 'disabled' : ''} title="Move up" aria-label="Move job up">${icon('disclosure', 12)}</button>
+                          <button class="btn btn-xs" data-move-job="${j.id}:1" ${idx === craftJobs.length - 1 || j.status === 'ready' ? 'disabled' : ''} title="Move down" aria-label="Move job down">${icon('disclosure', 12)}</button>
+                          <button class="btn btn-xs ${armed ? 'btn-confirm' : 'btn-danger'}" data-cancel-job="${j.id}" title="Cancel & refund uncrafted units">${armed ? 'Refund?' : 'Cancel'}</button>
                         </div>
                       </div>
                       <div class="craft-progress-track">
@@ -1311,7 +1322,7 @@ function renderModeWorkspace(
       <div class="section-title" style="margin-top:2px;color:var(--cyan)">Repairs &amp; Service (${serviceJobs.length}/3)</div>
       ${
         serviceJobs.length === 0
-          ? `<div class="row-between" style="background:var(--panel-lo);border:1px solid var(--border);padding:5px 6px;border-radius:3px"><span style="font-size:10.5px;color:var(--text-muted)">No vehicle or shield service jobs queued.</span><button class="btn btn-xs btn-cyan" data-go-garage="1">Garage</button></div>`
+          ? `<div class="row-between" style="background:var(--panel-lo);border:1px solid var(--border);padding:5px 6px;border-radius:3px"><span style="font-size:11px;color:var(--text-muted)">No vehicle or shield service jobs queued.</span><button class="btn btn-xs btn-cyan" data-go-garage="1">Garage</button></div>`
           : serviceJobs
               .map((j) => {
                 const cKey = `cancel_job_${j.id}`;
@@ -1322,9 +1333,9 @@ function renderModeWorkspace(
                     <div class="row-between">
                       <div>
                         <div style="font-weight:700;font-size:11.5px">${escHtml(j.name)} <span class="tag cyan">${j.kind === 'repair' ? 'Vehicle' : 'Shield Tech'}</span></div>
-                        <div style="font-size:10px;color:var(--text-dim)">Kits/Cores: ${j.kitsApplied ?? 1} · ${escHtml(j.restoreLabel ?? 'Full')}</div>
+                        <div style="font-size:11px;color:var(--text-dim)">Kits/Cores: ${j.kitsApplied ?? 1} · ${escHtml(j.restoreLabel ?? 'Full')}</div>
                       </div>
-                      <span style="font-family:var(--font-mono);font-size:10px">${pct}%</span>
+                      <span style="font-family:var(--font-mono);font-size:11px">${pct}%</span>
                     </div>
                     <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%;background:var(--cyan)"></div></div>
                     <div class="row-between">
@@ -1340,25 +1351,25 @@ function renderModeWorkspace(
       <div class="section-head" style="margin-top:4px">
         <span class="section-title">Blueprints (${filteredRecipes.length})</span>
         <div class="row" style="gap:3px">
-          <button class="btn btn-xs ${state.craft.showLegacyRecipes ? 'btn-amber' : ''}" data-toggle-legacy="1" title="Toggle 26 retired cosmetic blueprints">Legacy (26)</button>
-          ${[1, 3, 5, 10].map((q) => `<button class="btn btn-xs ${ui.craftQty === q ? 'btn-primary' : ''}" data-craft-qty="${q}">x${q}</button>`).join('')}
+          <button class="btn btn-xs ${state.craft.showLegacyRecipes ? 'btn-amber' : ''}" data-toggle-legacy="1" aria-pressed="${state.craft.showLegacyRecipes}" title="Toggle 26 retired cosmetic blueprints">Legacy (26)</button>
+          ${[1, 3, 5, 10].map((q) => `<button class="btn btn-xs ${ui.craftQty === q ? 'btn-primary' : ''}" data-craft-qty="${q}" aria-pressed="${ui.craftQty === q}">x${q}</button>`).join('')}
         </div>
       </div>
       <div class="row">
-        <input class="inp" placeholder="Search blueprints..." value="${escHtml(ui.craftSearch)}" data-craft-search="1" style="flex:1" />
-        <label style="font-size:10px;color:var(--text-dim);display:inline-flex;align-items:center;gap:3px;white-space:nowrap">
+        <input class="inp" aria-label="Search blueprints" placeholder="Search blueprints..." value="${escHtml(ui.craftSearch)}" data-craft-search="1" style="flex:1" />
+        <label style="font-size:11px;color:var(--text-dim);display:inline-flex;align-items:center;gap:3px;white-space:nowrap">
           <input type="checkbox" data-craft-only="1" ${ui.craftOnlyCraftable ? 'checked' : ''} /> Craftable
         </label>
       </div>
       <div class="seg-bar" data-scroll-key="home-craft-cats">
-        ${cats.map((c) => `<button class="seg-btn ${ui.craftCategory === c ? 'active' : ''}" data-craft-cat="${c}">${c}</button>`).join('')}
+        ${cats.map((c) => `<button class="seg-btn ${ui.craftCategory === c ? 'active' : ''}" data-craft-cat="${c}" aria-pressed="${ui.craftCategory === c}">${c}</button>`).join('')}
       </div>
       <div class="stack" data-scroll-key="home-craft-list" style="gap:4px">
         ${
           filteredRecipes.length === 0
-            ? `<div class="panel-hi row-between"><span style="font-size:11px;color:var(--text-muted)">No blueprints match filters.</span><button class="btn btn-xs btn-primary" data-craft-cat="All">Show All</button></div>`
+            ? `<div class="panel-hi row-between"><span style="font-size:11px;color:var(--text-muted)">No blueprints match filters.</span><button class="btn btn-xs btn-primary" data-craft-cat="All" data-reset-filters="1">Show All</button></div>`
             : filteredRecipes
-                .slice(0, 35)
+                .slice(0, ui.craftExpanded ? filteredRecipes.length : initialRecipeCount)
                 .map((r) => {
                   const qty = ui.craftQty;
                   const locked = state.account.level < r.unlockLevel;
@@ -1375,15 +1386,15 @@ function renderModeWorkspace(
                   const isFav = favIds.includes(r.id);
                   return `
                     <div class="craft-recipe-card ${isFav ? 'is-fav' : ''} ${locked ? 'is-locked' : ''}">
-                      <button class="icon-btn" style="width:20px;height:20px;border:none;background:transparent;color:${isFav ? 'var(--amber)' : 'var(--text-muted)'}" data-fav-recipe="${r.id}" title="Pin blueprint">
-                        ${isFav ? '★' : '☆'}
+                      <button class="icon-btn" data-fav-recipe="${r.id}" aria-pressed="${isFav}" aria-label="Pin ${escHtml(r.name)}" title="Pin blueprint">
+                        ${icon('star', 16)}
                       </button>
                       <div style="min-width:0;cursor:pointer;flex:1" data-inspect-recipe="${r.id}">
                         <div class="row wrap" style="gap:4px">
-                          <span style="font-weight:700;font-size:11.5px">${escHtml(r.name)}</span>
-                          <span class="tag" style="font-size:8px">${r.category}</span>
-                          <span style="font-size:9px;color:var(--text-muted)">${fmtTime(r.secPerUnit)}/u</span>
-                          ${locked ? `<span class="tag red" style="font-size:8px">Lv.${r.unlockLevel}</span>` : ''}
+                          <span class="recipe-name">${escHtml(r.name)}</span>
+                          <span class="tag" style="font-size:11px">${r.category}</span>
+                          <span style="font-size:11px;color:var(--text-muted)">${fmtTime(r.secPerUnit)}/u</span>
+                          ${locked ? `<span class="tag red" style="font-size:11px">Lv.${r.unlockLevel}</span>` : ''}
                         </div>
                         <div class="row wrap" style="gap:3px;margin-top:3px">
                           ${scrapNeed > 0 ? `<span class="craft-cost-pill ${shortScrap ? 'short' : 'ok'}">${scrapNeed} Scrap</span>` : ''}
@@ -1410,6 +1421,10 @@ function renderModeWorkspace(
                 .join('')
         }
       </div>
+
+      ${!ui.craftExpanded && filteredRecipes.length > initialRecipeCount
+        ? `<button class="btn btn-sm" data-expand-recipes="1">Show ${filteredRecipes.length - initialRecipeCount} more blueprints</button>`
+        : ''}
 
       ${
         state.craft.recentCompletions.length > 0

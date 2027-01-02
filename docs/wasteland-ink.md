@@ -42,3 +42,15 @@ Use the existing top bar for wallet state. Balances live in one horizontal scrol
 The Home stylesheet is scoped to the existing Home grid and stage IDs. The loot feed continues to use renderCompactItemRow, rarity classes, inspect and swipe actions, equip, salvage confirmation and lock protection. The activity-specific workspace redesign is a separate pass. Do not move derived combat calculations or timers into the stylesheet or preview code.
 
 After the mock build, run `node scripts/check-home.mjs` with the browser setup above. It exercises stopping and restarting Roam, expanding the tick log, opening stat, consumable and item sheets, and switching through all five activity views. It checks the stage and controls for overflow at four widths. It does not verify server settlement, purchase or equipment mutations.
+
+## Phase 4 • Activity workspaces
+
+DESIGN.md governs the five workspaces. Each occupies the same position between the shared stage and the launcher deck. The stylesheet in assets/activities.css uses the actual width of the activity column so that a split desktop layout can use the compact controls too. Mode colors are reserved for activity context. Item rarity and service-owned values retain their original meaning.
+
+- **Roam** keeps the sector, hourly rates, kill metrics, action skill, cache and contracts together. The SOS and loot actions retain their original destinations.
+- **Boss** separates the weekly raid from the selected boss. Expanded mechanics survive updates while viewing boss intel. The active-fight branch retains the existing HP IDs and leave action.
+- **Endless** displays the existing death and bank credit amounts side by side. Boss and Endless share one risk selector using the existing risk descriptions.
+- **Extract** shows pass progress, selection, mastery and site levels. Pass configuration results through the normal action handler so rejected choices produce feedback. The service still determines eligibility.
+- **Craft** separates materials, queued jobs, repairs and recipes. Render the first 35 matches initially and let the player expand to all matching recipes. Show All clears the category, text and craftable-only filters. Quantity and the separate legacy preference are preserved.
+
+After building with the mock backend, run `node scripts/check-activities.mjs` with the Chromium setup above. This checks interaction and layout across all five workspaces at four widths. It uses a disposable offline session. It does not verify fees, server eligibility, payouts or native WebView behavior.
