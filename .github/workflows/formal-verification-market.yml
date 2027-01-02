@@ -1,0 +1,75 @@
+name: Formal Verification — Market Transactions
+
+# Property harness for the CyberCache player market
+# (verification/market-transactions). Runs the REAL PL/pgSQL market
+# functions on a real Postgres under seeded scenarios with true
+# concurrency, then re-runs against a deliberately broken variant
+# that MUST fail (falsifiability). Rerun contract:
+#   gh workflow run formal-verification-market.yml
+#   gh run download <run-id>   (artifact: fv-market-evidence)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: 'Scenarios per run'
+        required: false
+        default: '240'
+      seed:
+        description: 'Scenario seed'
+        required: false
+        default: '20261230'
+  pull_request:
+    paths:
+      - 'verification/market-transactions/**'
+      - 'db/migrations/**'
+      - '.github/workflows/formal-verification-market.yml'
+
+jobs:
+  verify-market:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      FV_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+      FV_SCENARIOS: ${{ inputs.scenarios || '240' }}
+      FV_SEED: ${{ inputs.seed || '20261230' }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.1.0
+        with:
+          node-version: '22.11.0'
+          cache: npm
+      - name: Install dependencies (pinned by package-lock)
+        run: npm ci
+      - name: Run harness against the REAL market code (must pass)
+        run: |
+          mkdir -p evidence
+          FV_VARIANT=real FV_EVIDENCE=evidence/real.json \
+            node verification/market-transactions/harness.mjs 2>&1 | tee evidence/real.log
+      - name: Run harness against the BROKEN variant (must fail)
+        run: |
+          set -o pipefail
+          if FV_VARIANT=broken FV_EVIDENCE=evidence/broken.json \
+            node verification/market-transactions/harness.mjs 2>&1 | tee evidence/broken.log; then
+            echo "::error::Falsifiability failure — the harness PASSED against the deliberately broken cc_accept_listing. The check proves nothing."
+            exit 1
+          fi
+          echo "Broken variant caught, as required. Counterexample is in evidence/broken.log and evidence/broken.json."
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: fv-market-evidence
+          path: evidence/
+          if-no-files-found: warn
