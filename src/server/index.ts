@@ -51,12 +51,19 @@ app.use('/api', (req, res, next) => {
     if (typeof serialized !== 'string' || serialized.length < 1024) {
       return origJson(body);
     }
-    const compressed = zlib.gzipSync(Buffer.from(serialized, 'utf8'));
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Content-Encoding', 'gzip');
-    res.setHeader('Vary', 'Accept-Encoding');
-    res.setHeader('Content-Length', String(compressed.length));
-    return res.send(compressed);
+    zlib.gzip(Buffer.from(serialized, 'utf8'), (err, compressed) => {
+      if (res.headersSent) return;
+      if (err || !compressed) {
+        origJson(body);
+        return;
+      }
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(compressed.length));
+      res.send(compressed);
+    });
+    return res;
   }) as typeof res.json;
   next();
 });
@@ -86,7 +93,15 @@ async function boot(): Promise<void> {
     try {
       // Lazy import keeps `pg` out of the boot path until Route B is configured.
       const { Pool } = await import('pg');
-      const pool = new Pool({ connectionString: databaseUrl });
+      const pgPoolMax = Number(process.env.PG_POOL_MAX) || 15;
+      const pgIdleTimeoutMs = Number(process.env.PG_IDLE_TIMEOUT_MS) || 30_000;
+      const pgConnectionTimeoutMs = Number(process.env.PG_CONNECTION_TIMEOUT_MS) || 5_000;
+      const pool = new Pool({
+        connectionString: databaseUrl,
+        max: pgPoolMax,
+        idleTimeoutMillis: pgIdleTimeoutMs,
+        connectionTimeoutMillis: pgConnectionTimeoutMs,
+      });
       const googleClientIds = (process.env.GOOGLE_OAUTH_CLIENT_IDS ?? '')
         .split(',').map((v) => v.trim()).filter(Boolean);
       const appleClientIds = (process.env.APPLE_OAUTH_CLIENT_IDS ?? '')
