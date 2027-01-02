@@ -2376,8 +2376,7 @@ function renderItemInspect(
   return {
     title: `${RARITY_LABELS[item.rarity]} ${item.weaponType ?? SLOT_LABELS[item.slot]}`,
     body: `
-      ${inspectShowcaseHtml}
-      <div class="panel-hi row" style="gap:8px">
+      <div class="panel-hi row inspect-head bl-${item.rarity}" style="gap:8px">
         ${isWeapon ? `<span class="loadout-weapon-trigger" data-open-weapon-showcase="${item.id}" title="Open Full Close-Up Showcase">${inspectArt}</span>` : inspectArt}
         <div class="stack" style="gap:3px;flex:1;min-width:0">
           <div class="row-between">
@@ -2399,6 +2398,21 @@ function renderItemInspect(
           </div>
         </div>
       </div>
+      ${inspectShowcaseHtml}
+      <div class="grid-3 inspect-stats">
+        <div class="stat-cell"><div class="k">Power</div><div class="v">${item.stats.power}</div></div>
+        ${item.stats.damage ? `<div class="stat-cell"><div class="k">Damage</div><div class="v">${item.stats.damage}${item.stats.pelletCount && item.stats.pelletCount > 1 ? ` ×${item.stats.pelletCount}` : ''}</div></div>` : ''}
+        ${item.stats.fireRate ? `<div class="stat-cell"><div class="k">Fire Rate</div><div class="v">${item.stats.fireRate}/s</div></div>` : ''}
+        ${item.stats.critChance ? `<div class="stat-cell"><div class="k">Crit</div><div class="v">${item.stats.critChance}%</div></div>` : ''}
+        ${item.stats.statusChance ? `<div class="stat-cell"><div class="k">Status</div><div class="v">${item.stats.statusChance}%</div></div>` : ''}
+        ${item.stats.magSize ? `<div class="stat-cell"><div class="k">Mag / Rel</div><div class="v">${item.stats.magSize} · ${item.stats.reloadSec ?? 1.8}s</div></div>` : ''}
+        ${item.stats.shieldCap ? `<div class="stat-cell"><div class="k">Shield Cap</div><div class="v">${item.stats.shieldCap}</div></div>` : ''}
+        ${item.stats.mitigationPct ? `<div class="stat-cell"><div class="k">Mitigation</div><div class="v">${item.stats.mitigationPct}%</div></div>` : ''}
+        ${item.stats.armor ? `<div class="stat-cell"><div class="k">Armor</div><div class="v">${item.stats.armor}</div></div>` : ''}
+        <div class="stat-cell"><div class="k">Eff. DPS${item.slot === 'secondary' ? ' (×0.30)' : ''}</div><div class="v" style="color:var(--amber)">${fmtNum(stdDps)}</div></div>
+      </div>
+
+
       ${highRollLeg ? `<div style="font-size:10px;color:var(--amber)">Protected Roll: ${item.rollQuality}% Pristine Legendary — reforging requires two-tap confirmation.</div>` : ''}
       ${classModLine}
       ${item.shieldBehavior ? `<div style="font-size:10.5px;color:var(--cyan)">${escHtml(SHIELD_BEHAVIOR_DESCS[item.shieldBehavior])}</div>` : ''}
@@ -2434,7 +2448,7 @@ function renderItemInspect(
         item.legendaryEffect
           ? `
         <div class="stack" style="gap:3px;font-size:11px;color:var(--r-legendary);padding:5px 7px;background:rgba(255,210,31,0.08);border:1px solid rgba(255,210,31,0.3);border-radius:3px">
-          <div>${escHtml(item.legendaryEffect)}</div>
+          <div class="effect-title">Legendary effect</div><div>${escHtml(item.legendaryEffect)}</div>
           ${bestWith ? `<div style="font-size:9.5px;color:var(--cyan)"><strong>Best With:</strong> ${escHtml(bestWith)}</div>` : ''}
         </div>
       `
@@ -2467,19 +2481,6 @@ function renderItemInspect(
       `
           : ''
       }
-
-      <div class="grid-3">
-        <div class="stat-cell"><div class="k">Power</div><div class="v">${item.stats.power}</div></div>
-        ${item.stats.damage ? `<div class="stat-cell"><div class="k">Damage</div><div class="v">${item.stats.damage}${item.stats.pelletCount && item.stats.pelletCount > 1 ? ` ×${item.stats.pelletCount}` : ''}</div></div>` : ''}
-        ${item.stats.fireRate ? `<div class="stat-cell"><div class="k">Fire Rate</div><div class="v">${item.stats.fireRate}/s</div></div>` : ''}
-        ${item.stats.critChance ? `<div class="stat-cell"><div class="k">Crit</div><div class="v">${item.stats.critChance}%</div></div>` : ''}
-        ${item.stats.statusChance ? `<div class="stat-cell"><div class="k">Status</div><div class="v">${item.stats.statusChance}%</div></div>` : ''}
-        ${item.stats.magSize ? `<div class="stat-cell"><div class="k">Mag / Rel</div><div class="v">${item.stats.magSize} · ${item.stats.reloadSec ?? 1.8}s</div></div>` : ''}
-        ${item.stats.shieldCap ? `<div class="stat-cell"><div class="k">Shield Cap</div><div class="v">${item.stats.shieldCap}</div></div>` : ''}
-        ${item.stats.mitigationPct ? `<div class="stat-cell"><div class="k">Mitigation</div><div class="v">${item.stats.mitigationPct}%</div></div>` : ''}
-        ${item.stats.armor ? `<div class="stat-cell"><div class="k">Armor</div><div class="v">${item.stats.armor}</div></div>` : ''}
-        <div class="stat-cell"><div class="k">Eff. DPS${item.slot === 'secondary' ? ' (×0.30)' : ''}</div><div class="v" style="color:var(--amber)">${fmtNum(stdDps)}</div></div>
-      </div>
 
       ${partsAndGimmickHtml}
 

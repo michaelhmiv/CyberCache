@@ -334,7 +334,7 @@ export function renderExternalItemModal(
   return {
     title: `${p.handle}'s ${SLOT_LABELS[slot]}`,
     body: `
-      <div class="panel-hi row" style="gap:8px">
+      <div class="panel-hi row inspect-head bl-${item.rarity}" style="gap:8px">
         ${art}
         <div class="stack" style="gap:3px;flex:1;min-width:0">
           <div class="${rarityClass(item.rarity)}" style="font-size:14px;font-weight:700">${rarityBadge(item.rarity)} ${escHtml(item.name)}</div>
@@ -350,7 +350,7 @@ export function renderExternalItemModal(
       </div>
       ${item.quirk ? `<div style="font-size:10.5px;color:var(--r-epic);padding:4px 6px;background:rgba(240,125,242,0.08);border:1px solid rgba(240,125,242,0.35);border-radius:3px"><strong>✦ Quirk · ${escHtml(item.quirk.name)}:</strong> ${escHtml(item.quirk.desc)}</div>` : ''}
       ${item.legendaryEffect ? `<div style="font-size:10.5px;color:var(--r-legendary);padding:4px 6px;background:rgba(255,210,31,0.08);border:1px solid rgba(255,210,31,0.3);border-radius:3px">${escHtml(item.legendaryEffect)}</div>` : ''}
-      <div class="grid-3">
+      <div class="grid-3 inspect-stats">
         <div class="stat-cell"><div class="k">Power</div><div class="v">${item.stats.power}</div></div>
         ${item.stats.damage ? `<div class="stat-cell"><div class="k">Damage</div><div class="v">${item.stats.damage}</div></div>` : ''}
         ${item.stats.fireRate ? `<div class="stat-cell"><div class="k">Fire Rate</div><div class="v">${item.stats.fireRate}/s</div></div>` : ''}

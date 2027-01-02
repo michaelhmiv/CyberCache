@@ -1,0 +1,35 @@
+/* Bag, listings and public loadouts use the same inspection layout. */
+#app-shell #modal-sheet:has(.inspect-head) {--accent:var(--ink-yellow);max-height:93dvh;border-color:var(--accent)}
+#app-shell #modal-sheet:has(.inspect-head) .modal-head{background:var(--ink-dots),var(--accent);color:#17100c;border-bottom:4px solid #943416;padding:4px 10px}
+#app-shell #modal-sheet:has(.inspect-head) .modal-title{font:italic 900 25px var(--ink-face);letter-spacing:.6px;color:#160f0b;text-transform:uppercase}
+#app-shell #modal-sheet:has(.inspect-head) .modal-head .icon-btn{background:#201614;color:white;width:36px;height:34px;clip-path:var(--ink-cut)}
+#app-shell #modal-sheet:has(.inspect-head) .modal-body{padding:7px;gap:6px}
+#app-shell #modal-sheet:has(.inspect-head) .inspect-head{background:none;border:0;border-left:4px solid var(--accent);padding:5px}
+#app-shell #modal-sheet:has(.inspect-head) .inspect-head .row-between>div:first-child{font:italic 900 22px/1 var(--ink-face)!important;text-transform:uppercase}
+#app-shell #modal-sheet:has(.inspect-head) .tag{font-size:10px}
+#app-shell #modal-sheet:has(.inspect-head) .weapon-showcase-wrap{border:2px solid var(--accent);background:#21170f;border-radius:0}
+#app-shell #modal-sheet:has(.inspect-head) .inspect-stats{gap:3px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#app-shell #modal-sheet:has(.inspect-head) .inspect-stats .stat-cell{background:#30211a;border-bottom:2px solid #88432c}
+#app-shell #modal-sheet:has(.inspect-head) .stat-cell .v{font:italic 900 21px/1.1 var(--ink-face);color:var(--ink-paper);white-space:normal}
+#app-shell #modal-sheet:has(.inspect-head) .effect-title{font:italic 900 19px var(--ink-face);text-transform:uppercase;letter-spacing:.4px}
+#app-shell #modal-sheet:has(.inspect-head) .modal-foot{padding:7px;background:#110e0c;border-top:2px solid #653720}
+#app-shell #modal-sheet:has(.inspect-head) .modal-foot .btn{flex:auto}
+#app-shell #modal-sheet:has(.inspect-head) .section-title{font-size:16px}
+#app-shell  #modal-sheet:has(.inspect-head.bl-rare){--accent:var(--r-rare)}
+#app-shell  #modal-sheet:has(.inspect-head.bl-epic){--accent:var(--r-epic)}
+#app-shell  #modal-sheet .inspect-stats .stat-cell:last-child:nth-child(3n + 1){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding-inline:12px;background:linear-gradient(120deg,#41251a,#241610)}
+#app-shell  #modal-sheet .inspect-stats .stat-cell:last-child:nth-child(3n + 1) .v{font-size:26px}
+
+#app-shell #modal-sheet:has(.inspect-head.bl-common) {--accent:var(--r-common)}
+#app-shell #modal-sheet:has(.inspect-head.bl-uncommon) {--accent:var(--r-uncommon)}
+#app-shell #modal-sheet:has(.inspect-head.bl-legendary) {--accent:var(--r-legendary)}
+#app-shell .inspect-head {overflow-wrap:anywhere}
+#app-shell .inspect-head .row-between {flex-wrap:wrap;gap:4px}
+#app-shell .inspect-stats .stat-cell {min-width:0;overflow-wrap:anywhere}
+#app-shell #modal-sheet:has(.inspect-head) .modal-foot {max-height:34dvh;overflow:auto;flex-wrap:wrap}
+@media (max-width:359px) {
+  #app-shell #modal-sheet:has(.inspect-head) .inspect-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app-shell #modal-sheet .inspect-stats .stat-cell:last-child {grid-column:auto;display:block}
+  #app-shell #modal-sheet .inspect-stats .stat-cell:last-child:nth-child(odd) {grid-column:1/-1}
+}
+
