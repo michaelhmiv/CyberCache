@@ -475,6 +475,7 @@ class CyberCacheApp {
 
     overlay.innerHTML = `
       <div>
+        <img class="title-logo-art" src="assets/brand/cybercache-logo.jpg" alt="CyberCache cache chest logo" />
         <div class="title-logo">CYBER<span>CACHE</span></div>
         <div class="title-sub">WASTELAND LOOT · IDLE ROGUELITE RPG</div>
       </div>
