@@ -33,7 +33,7 @@ import { confirmGate, escHtml, rarityClass, showActionToast, showToast } from '.
 import { LiveStageRenderer } from './ui/stageCanvas';
 import { renderTopBar, updateStrip } from './ui/topBar';
 import { renderHomeTab, updateHomeCombatHud, type HomeComputedMeta, type HomeUiState } from './ui/tabs/homeTab';
-import { renderGearTab, type GearUiState } from './ui/tabs/gearTab';
+import { bagPitch, renderGearTab, type GearUiState } from './ui/tabs/gearTab';
 import { renderMarketTab, type MarketUiState } from './ui/tabs/marketTab';
 import { renderHunterTab, type HunterUiState } from './ui/tabs/hunterTab';
 import { CRACK_AD_BUTTON_LABEL, renderModal, type ModalSpec } from './ui/modals';
@@ -51,7 +51,7 @@ const ACTION_DATASET_KEYS = new Set([
   'resumeLast', 'cyclePinnedGoal', 'toggleAutofire', 'toggleAutoequip', 'repeatCraft', 'moveJob', 'toggleLegacy', 'favRecipe',
   'closeModal', 'openStat', 'openModal', 'infoPill', 'openMaker', 'toggleMute', 'toggleMasterMute', 'toggleTickLog', 'inspect', 'inspectListing', 'inspectStack', 'inspectRecipe', 'inspectCourse', 'inspectProof',
   'openSlotPicker', 'openWeaponShowcase', 'showcaseFire', 'slotGrid', 'openProfile', 'exactNum', 'tourNext', 'tourSkip', 'startTour', 'copyBuild', 'copyLog', 'oddsTip', 'togglePinProof', 'togglePinWeapon', 'confirmReforge', 'autoDispatch',
-  'gearSub', 'equipItem', 'unequipSlot', 'lockItem', 'junkItem', 'quickCompare', 'salvageItem', 'salvageJunk', 'sellJunk', 'reforgeItem', 'confirmReforge', 'pickReforgeAffix', 'recalShield',
+  'gearSub', 'bagTools', 'equipItem', 'unequipSlot', 'lockItem', 'junkItem', 'quickCompare', 'salvageItem', 'salvageJunk', 'sellJunk', 'reforgeItem', 'confirmReforge', 'pickReforgeAffix', 'recalShield',
   'savePreset', 'switchPreset', 'createPreset', 'renamePreset', 'deletePreset', 'applyInvPreset', 'delInvPreset', 'saveInvPreset', 'resetInvFilters', 'toggleAutorefill',
   'equipVehicle', 'refuelVeh', 'repairVeh', 'benchRepairVeh', 'toggleCompare', 'comparePick', 'toggleGrid', 'bulkSalvage', 'assignBelt',
   'marketLane', 'refreshMarket', 'pullRefresh', 'toggleWatchOnly', 'toggleWatchlist', 'resetMktFilters', 'retryBuy', 'simBuyErr', 'mktMore',
@@ -657,25 +657,28 @@ class CyberCacheApp {
         mainEl.innerHTML = renderHomeTab(state, stats, this.homeUi, homeMeta);
         if (intelOpen) mainEl.querySelector('.boss-intel')?.setAttribute('open', '');
       } else if (this.activeTab === 'gear') {
+        let drawWindow: ((top: number, height: number) => string | null) | undefined;
+        const tiersOpen = mainEl.querySelector('.garage details[open]');
         mainEl.innerHTML = renderGearTab(state, stats, this.gearUi, {
+          bindWindow: draw => { drawWindow = draw; },
           previewPresetDiff: (id) => this.api.previewPresetDiff(id),
         });
+        if (tiersOpen) mainEl.querySelector('.garage details')?.setAttribute('open', '');
         const vp = document.getElementById('inv-scroll-viewport');
-        if (vp) {
-          const measuredH = vp.clientHeight;
-          if (measuredH > 100 && Math.abs((this.gearUi.invViewportHeight ?? 0) - measuredH) > 40) {
-            this.gearUi.invViewportHeight = measuredH;
-          }
+        const rows = vp?.querySelector<HTMLElement>('.bag-window');
+        if (vp && rows) {
+          // The bag owns this offset. A generic scroll snapshot would undo a filter reset.
+          scrollSnap.byId.delete(vp.id);
           vp.scrollTop = this.gearUi.invScrollTop;
-          vp.addEventListener(
-            'scroll',
-            () => {
-              this.gearUi.invScrollTop = vp.scrollTop;
-              this.gearUi.invViewportHeight = vp.clientHeight || this.gearUi.invViewportHeight;
-              this.renderAll();
-            },
-            { passive: true },
-          );
+          const update = () => {
+            if (!vp.isConnected || !vp.clientHeight) return;
+            this.gearUi.invScrollTop = vp.scrollTop;
+            this.gearUi.invViewportHeight = vp.clientHeight;
+            const html = drawWindow?.(vp.scrollTop, vp.clientHeight);
+            if (html != null) rows.innerHTML = html;
+          };
+          update();
+          vp.addEventListener('scroll', update, { passive: true });
         }
       } else if (this.activeTab === 'market') {
         mainEl.innerHTML = renderMarketTab(state, this.marketUi, sharedSnapshot);
@@ -1823,6 +1826,11 @@ class CyberCacheApp {
       }
 
       // Gear Actions
+      if (d.bagTools) {
+        this.gearUi.toolsOpen = !this.gearUi.toolsOpen;
+        this.renderAll();
+        return;
+      }
       if (d.gearSub) {
         this.gearUi.subView = d.gearSub as GearUiState['subView'];
         this.renderAll();
@@ -2030,7 +2038,10 @@ class CyberCacheApp {
         return;
       }
       if (d.toggleGrid) {
-        this.gearUi.gridMode = !this.gearUi.gridMode;
+        const grid = this.gearUi.gridMode;
+        const item = Math.floor(this.gearUi.invScrollTop / bagPitch(grid)) * (grid ? 2 : 1);
+        this.gearUi.gridMode = !grid;
+        this.gearUi.invScrollTop = Math.floor(item / (grid ? 1 : 2)) * bagPitch(!grid);
         this.renderAll();
         return;
       }
@@ -2987,6 +2998,7 @@ class CyberCacheApp {
       } else if (d.loadPreset) {
         this.handleResult(this.api.loadPreset(el.value));
       } else if (d.invSort) {
+        this.gearUi.invScrollTop = 0;
         this.gearUi.sortBy = el.value as GearUiState['sortBy'];
         this.renderAll();
       } else if (d.invRarity) {
