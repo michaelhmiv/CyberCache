@@ -675,11 +675,15 @@ export function createSettleOfflineHandler(
       // claimable regardless.
       let holdBlock = (settlement.hold ?? null) as Record<string, unknown> | null;
       try {
+        const MAX_OFFLINE_FEED_EVENTS = 100;
+        const cappedFeedEvents = result.feedEvents.length > MAX_OFFLINE_FEED_EVENTS
+          ? result.feedEvents.slice(-MAX_OFFLINE_FEED_EVENTS)
+          : result.feedEvents;
         const heldItems = (await store.holdOfflineItems(
           playerId,
           body.settlementNonce,
           result.items as unknown as Json,
-          result.feedEvents as unknown as Json,
+          cappedFeedEvents as unknown as Json,
         )) as Record<string, unknown> | null;
         if (heldItems && heldItems.held_items && heldItems.hold) {
           holdBlock = heldItems.hold as Record<string, unknown>;
@@ -731,10 +735,24 @@ export function createSettleOfflineHandler(
       // result is the fallback if the hold read failed above.
       const holdTicks = Number(holdBlock?.ticks ?? settlement.ticks_settled ?? result.rewards.ticks);
       const holdElapsedMs = Number(holdBlock?.elapsed_ms ?? atomicElapsedMs);
+      const rawHoldItems = (holdBlock?.items as unknown[]) ?? result.items;
+      const rawHoldFeedEvents = (holdBlock?.feed_events as unknown[]) ?? result.feedEvents;
+      const responseFeedEvents = rawHoldFeedEvents.length > 100
+        ? rawHoldFeedEvents.slice(-100)
+        : rawHoldFeedEvents;
+      const responseHold = holdBlock
+        ? (() => {
+            const summary: Record<string, unknown> = { ...holdBlock };
+            delete summary.items;
+            delete summary.feed_events;
+            summary.item_count = Number(holdBlock.item_count ?? rawHoldItems.length);
+            return summary;
+          })()
+        : null;
       res.json({
         settled: true,
         held: true,
-        hold: holdBlock,
+        hold: responseHold,
         areaId: area.id,
         areaName: area.name,
         timeAway: formatTimeAway(holdElapsedMs),
@@ -758,8 +776,8 @@ export function createSettleOfflineHandler(
           killsRecorded: Number(holdBlock?.kills ?? result.rewards.killsRecorded),
         },
         vehicle: result.vehicle,
-        items: (holdBlock?.items as unknown[]) ?? result.items,
-        feedEvents: (holdBlock?.feed_events as unknown[]) ?? result.feedEvents,
+        items: rawHoldItems,
+        feedEvents: responseFeedEvents,
         consumedConsumables: (holdBlock?.applied_consumables as Record<string, number>) ?? result.consumedConsumables,
         idempotent: false,
       });
