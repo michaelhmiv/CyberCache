@@ -1,0 +1,198 @@
+/* Wasteland Ink. Shared components only. No stage, inventory or sheet geometry. */
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("fonts/barlow-condensed.woff2") format("woff2");
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --ink-ground: #160f0d;
+  --ink-surface: #221916;
+  --ink-raised: #302522;
+  --ink-line: #84412e;
+  --ink-paper: #ffe5ac;
+  --ink-muted: #dbc5a7;
+  --ink-yellow: #ffbc15;
+  --ink-red: #ea5533;
+  --ink-black: #160e0b;
+  --ink-face: "Barlow Condensed", "ChakraPetch", sans-serif;
+  --ink-poster: italic 900 23px/1.04 var(--ink-face);
+  --ink-action: italic 900 17px/1.08 var(--ink-face);
+  --ink-small: italic 900 14px/1.12 var(--ink-face);
+  --ink-label: 11px;
+  --ink-gap: 4px;
+  --ink-cut: polygon(6px 0, 100% 0, calc(100% - 4px) 88%, calc(100% - 11px) 100%, 0 100%);
+  --ink-dots: radial-gradient(#17070035 .8px, transparent 1px) 0 0 / 4px 4px;
+}
+
+#app-shell {
+  --text: var(--ink-paper);
+  --text-muted: var(--ink-muted);
+  --text-dim: var(--ink-muted);
+  --amber: var(--ink-yellow);
+  --panel: var(--ink-surface);
+  --panel-hi: var(--ink-raised);
+  --border-hi: var(--ink-line);
+  background: repeating-linear-gradient(118deg, var(--ink-ground) 0 12px, #21110e 12px 15px);
+}
+
+#app-shell .section-title {
+  font: var(--ink-action);
+  letter-spacing: .35px;
+}
+#app-shell :is(.inp, .sel) {
+  border-radius: 1px;
+  border-color: var(--ink-line);
+  background-color: var(--ink-ground);
+  color: var(--ink-paper);
+}
+
+/* Reuse existing button roles. Specialized moving controls keep their own paint. */
+#app-shell .btn:not(.skill-btn, .btn-cache-cta, .btn-confirm) {
+  --face-fill: linear-gradient(170deg, #fff0c9, #edc58a);
+  --face-text: var(--ink-black);
+  --lip: #af3922;
+  font: var(--ink-action);
+  letter-spacing: .25px;
+  white-space: normal;
+  overflow-wrap: normal;
+  text-shadow: none;
+  border: 0;
+  border-radius: 0;
+  padding: 7px 11px 10px;
+  clip-path: var(--ink-cut);
+  color: var(--face-text);
+  background: var(--ink-dots), var(--face-fill);
+  box-shadow: inset 0 -3px var(--lip);
+}
+#app-shell .btn.btn-sm { font: var(--ink-small); padding: 6px 9px 9px; }
+#app-shell .btn.btn-xs { font: var(--ink-small); padding: 4px 8px 7px; }
+#app-shell .btn.btn-primary { --face-fill: var(--ink-yellow); --lip: #e35a24; }
+#app-shell .btn.btn-danger { --face-fill: #ff826c; --lip: #a22425; }
+#app-shell .btn.btn-cyan { --face-fill: #a5eced; --lip: #267786; }
+#app-shell .btn.btn-green { --face-fill: #c2ed9e; --lip: #47773a; }
+#app-shell .btn.btn-amber { --face-fill: #ffc880; }
+#app-shell .btn:disabled {
+  --face-fill: #443731;
+  --face-text: #d6c5ae;
+  --lip: #261b16;
+  opacity: .8;
+}
+
+#app-shell .seg-btn {
+  color: var(--ink-muted);
+  font: var(--ink-small);
+  letter-spacing: .25px;
+}
+#app-shell .seg-btn.active {
+  color: var(--ink-yellow);
+  border-color: var(--ink-yellow);
+  background: var(--ink-raised);
+}
+#app-shell [data-scroll-key="home-modes"] {
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#app-shell #bottom-nav {
+  background: var(--ink-ground);
+  gap: var(--ink-gap);
+  padding: var(--ink-gap);
+}
+@media (max-width: 1023px) {
+  #app-shell #bottom-nav {
+    height: calc(75px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(5px + env(safe-area-inset-bottom, 0px));
+  }
+}
+#app-shell :is(.seg-btn[data-view-mode], .nav-btn) {
+  position: relative;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 63px;
+  padding: 5px 3px 9px;
+  border: 0;
+  border-radius: 0;
+  font: var(--ink-action);
+  letter-spacing: .2px;
+  clip-path: var(--ink-cut);
+  background: var(--ink-dots), var(--ink-raised);
+  color: var(--ink-paper);
+  box-shadow: inset 0 -4px #af3922;
+}
+#app-shell .seg-btn[data-view-mode] {
+  flex: 1 0 62px;
+  min-width: max-content;
+  background: var(--ink-dots), linear-gradient(170deg, #fff0c9, #edc58a);
+  color: var(--ink-black);
+}
+#app-shell :is(.seg-btn[data-view-mode], .nav-btn).active {
+  background: var(--ink-dots), var(--ink-yellow);
+  color: var(--ink-black);
+  box-shadow: inset 0 -4px #e35a24;
+}
+#app-shell .nav-btn.active::before { content: none; }
+#app-shell .nav-badge {
+  top: 3px;
+  right: 5px;
+  height: 16px;
+  font: 700 var(--ink-label)/1 var(--font-ui);
+  background: #811f19;
+  color: white;
+}
+#app-shell .seg-btn .run-dot {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  outline: 1px solid var(--ink-black);
+}
+#app-shell :is(.nav-btn, .seg-btn) .ink-glyph {
+  flex: none;
+  width: 36px;
+  height: 28px;
+  pointer-events: none;
+  filter: drop-shadow(1px 0 #140f13) drop-shadow(-1px 0 #140f13)
+    drop-shadow(0 -1px #140f13) drop-shadow(0 2px #140f13);
+}
+#app-shell :is(.btn, .nav-btn, .seg-btn, .inp, .sel):focus-visible {
+  outline: 2px solid white;
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 5px #0d3745;
+}
+@media (hover: hover) {
+  #app-shell :is(.btn, .nav-btn, .seg-btn):enabled:hover { filter: brightness(1.09); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app-shell :is(.btn, .nav-btn, .seg-btn) { transition: none; }
+}
+#app-shell.reduced-motion .btn:enabled:active { transform: none; }
+
+/* Keep wallet actions reachable even with large balances and long localized values. */
+#app-shell .res-row {
+  overflow-x: auto;
+  gap: 3px;
+  padding-block: 4px;
+}
+#app-shell .res-row > button { flex-shrink: 0; }
+#app-shell .res-chip, #app-shell .lvl-chip {
+  font: italic 900 16px/1.1 var(--ink-face);
+  background: transparent;
+  padding-inline: 3px;
+}
+#app-shell .btn[data-set-tint] { border: 2px solid; }
+#app-shell .section-head { flex-wrap: wrap; }
+#app-shell .section-head > .row { flex-wrap: wrap; }
+@media (max-width: 380px) {
+  #app-shell .btn.btn-xs { padding-inline: 6px; font-size: 13px; }
+}
+@media (max-width: 350px) {
+  #app-shell .seg-btn[data-view-mode] {
+    flex-basis: 54px;
+    font-size: 15px;
+    padding-inline: 2px;
+  }
+  #app-shell .seg-btn .ink-glyph { width: 30px; height: 24px; }
+}

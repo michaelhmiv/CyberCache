@@ -297,7 +297,7 @@ export function renderHomeTab(
         return `
           <button class="seg-btn ${viewMode === m.id ? 'active' : ''}" data-view-mode="${m.id}">
             ${roamKillDot}
-            ${m.label}
+            ${icon(m.id, 28)} ${m.label}
           </button>
         `;
       }).join('')}

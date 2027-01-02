@@ -2,17 +2,64 @@
 import type { ElementType, GearSlot, ManufacturerId, Rarity } from '../types';
 import { renderGearThumbHtml, renderWeaponThumbHtml } from './weaponRenderer';
 
+// Wasteland Ink navigation. Each plate has a silhouette, a lit face and an accent.
+// Keep these drawing colors independent of rarity and resource semantics.
+type Plate = readonly [string, string, string];
+const plates = new Map<string, Plate>([
+  ['roam', [
+    '<path fill="#a24530" d="M0 15 6 4H9L10 8 13 1H16L20 15Z"/>',
+    '<path fill="#fca63d" d="M1 14 7 5 6 10 9 9 8 14M10 12 14 2 13 7 16 6 14 11Z"/>',
+    '<path fill="#ffe895" d="M0 14H20V16H0ZM1 2H4V5H1Z"/>',
+  ]],
+  ['boss', [
+    '<path fill="#9c615d" d="M0 1 4 5 7 2H13L16 5 20 1 19 7 17 8V12H14V16H6V12H3V8L1 7Z"/>',
+    '<path fill="#ffe6ac" d="M4 6 8 3H12L16 6V10L13 12V14H7V12L4 10Z"/>',
+    '<path fill="#3a1f36" d="M5 7 9 8 8 10H5ZM15 7 11 8 12 10H15ZM9 12 10 10 11 12ZM8 13H9V16H8ZM11 13H12V16H11Z"/>',
+  ]],
+  ['endless', [
+    '<path fill="#1472bb" d="M0 5 3 2H7L15 10 17 8V6L15 5 13 7 11 5 14 2H17L20 5V11L17 14H13L5 6 3 8V10L5 11 7 9 9 11 6 14H3L0 11Z"/>',
+    '<path fill="#60fff3" d="M1 5 4 3H6L15 12H17L16 13H14L5 4ZM12 5 15 3H17L15 4 13 6Z"/>',
+    '<path fill="#e0ffff" d="M6 10 8 8 10 10 8 12ZM10 6 12 4 14 6 12 8Z"/>',
+  ]],
+  ['extract', [
+    '<path fill="#3279be" d="M0 6 3 2 8 0H12L17 2 20 6H17L14 11H6L3 6ZM5 10H15V16H5Z"/>',
+    '<path fill="#ffc259" d="M1 5 4 2 8 1 6 5ZM9 1H11L13 5H7ZM6 11H14V13H6Z"/>',
+    '<path fill="#102048" d="M4 6H9V10H7ZM11 6H16L13 10H11ZM9 10H11V16H9Z"/>',
+  ]],
+  ['craft', [
+    '<path fill="#8894cb" d="M1 0 5 3 7 1 9 3 8 6 18 14 16 16 5 8 2 7 0 4ZM1 14 13 3 16 5 4 16Z"/>',
+    '<path fill="#f37d42" d="M9 3 12 0H16L20 4 17 7 13 4 12 6ZM1 14 8 8 10 10 4 16Z"/>',
+    '<path fill="#ffe9ad" d="M2 14 8 9 9 10 3 15ZM12 1H16L18 3H16Z"/>',
+  ]],
+  ['home', [
+    '<path fill="#4179bb" d="M1 6 10 0 19 6V8H17V16H3V8H1Z"/>',
+    '<path fill="#ffbe30" d="M0 6 10 0 20 6V8L10 3 0 8ZM4 9H16V15H4Z"/>',
+    '<path fill="#243262" d="M8 10H12V16H8ZM14 1H17V5H14Z"/>',
+  ]],
+  ['gear', [
+    '<path fill="#337aaa" d="M1 3 6 0H8V3H12V0H14L19 3V9H16V16H4V9H1Z"/>',
+    '<path fill="#66e7f1" d="M2 3 6 1V5H14V1L18 3V7H15V10H5V7H2ZM6 12H14V14H6Z"/>',
+    '<path fill="#fffec5" d="M8 6H12V8H8ZM3 3H5V5H3Z"/>',
+  ]],
+  ['market', [
+    '<path fill="#a26845" d="M1 5 4 0H16L19 5V8H17V16H3V8H1Z"/>',
+    '<path fill="#ee5251" d="M1 5 4 0H16L19 5V7H1ZM4 13H16V15H4Z"/>',
+    '<path fill="#fff2c4" d="M6 0H9L8 7H4ZM11 0H14L16 7H12ZM5 8H15V12H5Z"/>',
+  ]],
+  ['hunter', [
+    '<path fill="#40518e" d="M3 6 6 1H14L17 5V12L13 16H7L3 12Z"/>',
+    '<path fill="#8b99cf" d="M4 6 7 2H13L16 5H9L6 7ZM5 10H8L9 14 5 12ZM11 14 12 10H15V12Z"/>',
+    '<path fill="#4bffff" d="M7 6H17V8L12 10H9ZM2 7H5V11H2Z"/>',
+  ]],
+]);
+
 export function icon(name: string, size = 14, color = 'currentColor'): string {
+  const plate = plates.get(name);
+  if (plate) {
+    return `<svg class="ink-glyph" aria-hidden="true" focusable="false" width="${size}" height="${Math.round(size * 0.8)}" viewBox="0 0 20 16" shape-rendering="crispEdges">${plate.join('')}</svg>`;
+  }
   const s = `width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" style="display:inline-block;vertical-align:middle;flex-shrink:0"`;
   switch (name) {
-    case 'home':
-      return `<svg ${s}><path d="M2 8L8 2.5L14 8"/><path d="M4 7.5V13.5H12V7.5"/><path d="M7 13.5V10H9V13.5"/></svg>`;
-    case 'gear':
-      return `<svg ${s}><rect x="2.5" y="4.5" width="11" height="9" rx="1"/><path d="M5.5 4.5V3H10.5V4.5"/><path d="M6 8.5H10"/></svg>`;
-    case 'market':
-      return `<svg ${s}><path d="M2 6H14L13 13.5H3L2 6Z"/><path d="M5 6V4C5 2.8 6.3 2 8 2C9.7 2 11 2.8 11 4V6"/></svg>`;
-    case 'hunter':
-      return `<svg ${s}><circle cx="8" cy="5.2" r="2.7"/><path d="M3 14C3.4 10.6 5.4 9.2 8 9.2C10.6 9.2 12.6 10.6 13 14"/></svg>`;
     case 'credits':
       return `<svg ${s}><circle cx="8" cy="8" r="5.5"/><path d="M6.5 6.2H9.8M6.5 9.8H9.8M8 4.8V11.2"/></svg>`;
     case 'scrap':
