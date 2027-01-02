@@ -30,6 +30,7 @@
  * so B2 does not widen that. Routes that take a :playerId return only
  * the public projections, exactly as the RPCs do today.
  */
+import { createHash } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { chefPlayerId, type AuthConfig } from '../auth/routes';
 import {
@@ -361,7 +362,35 @@ export function mountReadRoutes(app: Express, store: ReadStore, config: AuthConf
     const id = caller(config, req, res);
     if (!id) return;
     try {
-      res.json(await store.getMyRuntimeItems(id));
+      let items = await store.getMyRuntimeItems(id);
+      const sinceRaw = typeof req.query.since === 'string' ? req.query.since.trim() : '';
+      if (sinceRaw) {
+        const sinceMs = Date.parse(sinceRaw);
+        if (!Number.isNaN(sinceMs)) {
+          items = items.filter((row) => {
+            const r = row as unknown as Record<string, unknown>;
+            const ts = typeof r.updated_at === 'string' ? r.updated_at : typeof r.created_at === 'string' ? r.created_at : '';
+            const ms = ts ? Date.parse(ts) : NaN;
+            return Number.isNaN(ms) || ms > sinceMs;
+          });
+        }
+      }
+      const total = items.length;
+      if (typeof req.query.limit === 'string') {
+        const limit = parseLimit(req.query.limit, 200, 1000);
+        const offsetRaw = typeof req.query.offset === 'string' ? Number.parseInt(req.query.offset, 10) : 0;
+        const offset = Number.isNaN(offsetRaw) || offsetRaw < 0 ? 0 : offsetRaw;
+        items = items.slice(offset, offset + limit);
+        res.setHeader('X-Total-Count', String(total));
+      }
+      const etag = `W/"${createHash('sha256').update(JSON.stringify(items)).digest('hex').slice(0, 16)}"`;
+      res.setHeader('ETag', etag);
+      res.setHeader('Cache-Control', 'private, no-cache');
+      if (req.headers['if-none-match'] === etag) {
+        res.status(304).end();
+        return;
+      }
+      res.json(items);
     } catch (err) { fail(res, err); }
   });
 
