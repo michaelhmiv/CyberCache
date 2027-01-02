@@ -2,6 +2,11 @@
 
 Per-release notes for CyberCache, newest first. Entries are written by hand in the same PR as any release, grouped by day and theme. The merge ledger at the foot of this page is generated from master's merge history (Wiki Phase 4) and lists every pull request the entries summarize — and the freshness gate fails if a master merge ever lands without this page catching up, so the list cannot silently lapse again.
 
+## 2027-01-02 — Wasteland Ink UI redesign & combat fixes
+
+- **Wasteland Ink UI redesign** — Refreshed the mobile HUD, four-tab navigation (Home, Gear, Market, Hunter), five-stop Home mode rail, item inspection sheets, and reward/cache flows with the Wasteland Ink visual system while preserving full control parity and 320px/412px responsiveness.
+- **Enemy HP bar & backend stability** — Restored the enemy HP bar display during combat, trimmed API payload overhead, and guarded World Boss settlement foreign-key handling.
+
 ## 2026-12-24 — Live combat and loot displays
 
 - **Roaming HP bars** — When a hit lands, the monster's health bar shows the damage. On a killing blow, you see the bar empty before the next target appears. Last Dmg and the combat log use the hits confirmed in each three-second update.
